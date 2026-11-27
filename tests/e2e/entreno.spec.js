@@ -4,7 +4,18 @@
 // El plan decide la sesión del día (y puede incluir bloque de cardio), así que
 // el test lee el total de bloques de la UI y completa los que haya.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, completeTimedBlock, completePrefs } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, completeTimedBlock, completePrefs, registerRemainingSets, registerAllStrength } from "./helpers.js";
+
+// REQ-417: una serie a la vez. Registra `count` series con un toque cada una y
+// salta el descanso que corre después de cada una.
+async function registerSets(page, count) {
+  for (let i = 0; i < count; i++) {
+    await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
+    const skip = page.getByRole("button", { name: "Saltar descanso", exact: true });
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+  }
+}
+const setPills = (page) => page.locator("#app .set-track .set-pill:not(.add)");
 
 test.describe("Entreno", () => {
   test("sesión guiada completa: todos los bloques registrados y cierre guardado", async ({ page, context }) => {
@@ -42,14 +53,21 @@ test.describe("Entreno", () => {
       const finalizar = page.getByRole("button", { name: "Finalizar y guardar entreno" });
       if (await finalizar.isVisible().catch(() => false)) break;
 
-      const siguiente = page.getByRole("button", { name: "Siguiente ejercicio" }).first();
-      if (await siguiente.isVisible().catch(() => false)) {
+      const registrar = page.getByRole("button", { name: "Registrar serie", exact: true });
+      if (await registrar.isVisible().catch(() => false)) {
         sawStrengthBlock = true;
-        const series = page.locator('#app button.set-done[aria-label^="Serie"]');
-        const n = await series.count();
+        const n = await setPills(page).count();
         expect(n).toBeGreaterThanOrEqual(2); // un ejercicio de fuerza tiene ≥2 series
-        for (let s = 0; s < n; s++) await series.nth(s).click();
-        await siguiente.click();
+        // REQ-417: una serie por pantalla y un solo toque para registrarla.
+        for (let s = 1; s <= n; s++) {
+          await expect(app.locator(".set-focus-n")).toContainText(`Serie ${s} de ${n}`);
+          await expect(app.locator(".set-focus input")).toHaveCount(3); // carga, repeticiones y esfuerzo (plegado)
+          await expect(app.locator(".set-effort")).not.toHaveAttribute("open", /.*/);
+          await registrar.click();
+          const rest = page.locator(".rest-screen");
+          if (s < n) await expect(rest.locator(".rest-next")).toContainText(`Serie ${s + 1} de ${n}`);
+          if (await rest.isVisible().catch(() => false)) await page.getByRole("button", { name: "Saltar descanso" }).click();
+        }
       } else {
         await completeTimedBlock(page);
       }
@@ -173,22 +191,30 @@ test.describe("Entreno", () => {
     let strength = 0;
     let firstExercise = "";
     for (let bloque = 0; bloque < total; bloque++) {
-      const siguiente = page.getByRole("button", { name: "Siguiente ejercicio" }).first();
-      if (await siguiente.isVisible().catch(() => false)) {
+      const registrar = page.getByRole("button", { name: "Registrar serie", exact: true });
+      if (await registrar.isVisible().catch(() => false)) {
         strength++;
-        const series = page.locator('#app button.set-done[aria-label^="Serie"]');
-        const n = await series.count();
+        // Al pasar de ejercicio corre el descanso entre ejercicios: se salta.
+        const skip = page.getByRole("button", { name: "Saltar descanso", exact: true });
+        if (await skip.isVisible().catch(() => false)) await skip.click();
+        const siguiente = page.getByRole("button", { name: "Siguiente ejercicio" });
+        const n = await setPills(page).count();
         if (strength === 1) {
           firstExercise = (await app.locator(".player-step h3").first().innerText()).trim();
-          for (let s = 0; s < n - 1; s++) await series.nth(s).click();
+          await registerSets(page, n - 1);
           await siguiente.click();
           const overlay = page.locator("#overlay");
           await expect(overlay).toContainText("Te queda 1 serie sin marcar");
           await overlay.getByRole("button", { name: "Seguir sin registrarla" }).click();
-        } else {
-          for (let s = 0; s < n; s++) await series.nth(s).click();
-          if (strength === 2) await page.getByRole("button", { name: "+ Añadir serie" }).click();
+        } else if (strength === 2) {
+          // Una serie extra sin hacer no cuenta como pendiente.
+          await page.getByRole("button", { name: "Añadir serie", exact: true }).click();
+          await expect(setPills(page)).toHaveCount(n + 1);
+          await registerSets(page, n);
+          await expect(app.locator(".set-focus-n")).toContainText("extra");
           await siguiente.click();
+        } else {
+          await registerRemainingSets(page);
         }
       } else {
         await completeTimedBlock(page);
@@ -249,8 +275,8 @@ test.describe("Entreno", () => {
 
     // Antes no había salida: 0 bloques pendientes ⇒ sin "Continuar entreno".
     await page.getByRole("button", { name: "Marcar 1 serie sin registrar" }).click();
-    await page.locator('#app button.set-done:not(.on)').first().click();
-    await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
+    // REQ-417: la serie que falta queda en foco; registrarla cierra el ejercicio.
+    await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
     await page.getByRole("button", { name: "Finalizar y guardar entreno" }).click();
     await expect(page.locator("#overlay")).not.toContainText("por marcar");
     await answerAndSave(page);
@@ -269,9 +295,8 @@ test.describe("Entreno", () => {
     await completeTimedBlock(page);
     await expect(page.getByRole("button", { name: "Siguiente ejercicio" })).toBeVisible();
 
-    // Marcar una serie dispara dos guardados seguidos (serie hecha, luego
-    // descanso). Con red irregular el primero puede responder después del
-    // segundo: se retrasa solo ese.
+    // Registrar una serie guarda la serie y su descanso. Con red irregular un
+    // guardado puede responder después del siguiente: se retrasa solo el primero.
     let delayed = false;
     await context.route("**/rest/v1/day_log*", async (route) => {
       if (route.request().method() === "POST" && !delayed) {
@@ -280,7 +305,7 @@ test.describe("Entreno", () => {
       }
       await route.fallback();
     });
-    await page.locator("#app button.set-done").first().click();
+    await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
     const timer = app.locator(".workout-timer-value");
     await expect(timer).toBeVisible();
     const start = (await timer.innerText()).trim();
@@ -307,7 +332,7 @@ test.describe("Entreno", () => {
     const app = page.locator("#app");
     await startGuidedSession(page);
     await completeTimedBlock(page);
-    await page.locator("#app button.set-done").first().click();
+    await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
     await expect(app.locator(".workout-timer-value")).toBeVisible();
     const restSeconds = await page.evaluate(() => normalizedWorkoutExecution(current).timer.totalSeconds);
 
@@ -326,6 +351,7 @@ test.describe("Entreno", () => {
 
     // Sin avanzar ningún intervalo, la vuelta ya cerró el descanso.
     await expect(app.locator(".workout-timer-value")).toHaveCount(0);
+    await expect(app.locator(".rest-screen")).toHaveCount(0);
     expect(await page.evaluate(() => normalizedWorkoutExecution(current).timer)).toBeNull();
     expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
   });
@@ -341,57 +367,63 @@ test.describe("Entreno", () => {
     await startGuidedSession(page);
     await completeTimedBlock(page);
 
-    const series = page.locator('#app button.set-done[aria-label^="Serie"]');
-    const timerBox = app.locator(".player-timer");
-    const timerValue = app.locator(".workout-timer-value");
-    const n = await series.count();
-    for (let s = 0; s < n - 1; s++) await series.nth(s).click();
-    await expect(timerBox).toContainText("Descanso"); // entre series, como antes
-    await expect(timerBox).not.toContainText("entre ejercicios");
-    await series.nth(n - 1).click();
-    // Última serie: arranca el descanso entre ejercicios con 2:00.
-    await expect(timerBox).toContainText("Descanso entre ejercicios");
-    await expect(timerValue).toHaveText(/^(02:00|01:5\d)$/);
+    const registrar = page.getByRole("button", { name: "Registrar serie", exact: true });
+    const rest = page.locator(".rest-screen");
+    const timerValue = rest.locator(".workout-timer-value");
+    const skip = rest.getByRole("button", { name: "Saltar descanso" });
+    const n = await setPills(page).count();
     const ejercicio1 = (await app.locator(".player-step h3").first().innerText()).trim();
-
-    // Pasa al siguiente ejercicio y el descanso sigue corriendo (no se reinicia).
-    await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
-    await expect(app.locator(".player-step h3").first()).not.toHaveText(ejercicio1);
-    await expect(timerBox).toContainText("Descanso entre ejercicios");
+    for (let s = 0; s < n - 1; s++) {
+      await registrar.click();
+      await expect(rest).toContainText("Descanso"); // entre series, como antes
+      await expect(rest).not.toContainText("entre ejercicios");
+      await skip.click();
+    }
+    await registrar.click();
+    // Última serie: el ejercicio queda hecho y arranca el descanso entre
+    // ejercicios con 2:00, que ya dice cuál sigue.
+    await expect(rest).toContainText("Descanso entre ejercicios");
+    await expect(timerValue).toHaveText(/^(02:00|01:5\d)$/);
+    const ejercicio2 = await page.evaluate(() => { const ex = normalizedWorkoutExecution(current); return workoutStepName(ex.steps[ex.currentStep]); });
+    expect(ejercicio2).not.toBe(ejercicio1);
+    await expect(rest.locator(".rest-next")).toContainText(ejercicio2);
+    await expect(rest.locator(".rest-next")).toContainText(/Serie 1 de \d/);
     await page.waitForTimeout(1500);
     await expect(timerValue).toHaveText(/^01:5\d$/);
 
-    // Marcar la primera serie del ejercicio 2 lo reemplaza por el descanso entre series.
-    await series.first().click();
-    await expect(timerBox).not.toContainText("entre ejercicios");
-    await expect(timerBox).toContainText("Descanso");
+    // Al saltarlo se ve el ejercicio 2; su primera serie arranca el descanso entre series.
+    await skip.click();
+    await expect(app.locator(".player-step h3").first()).toHaveText(ejercicio2);
+    await registrar.click();
+    await expect(rest).not.toContainText("entre ejercicios");
+    await expect(rest).toContainText("Descanso");
 
-    // Omitir lo quita.
-    await timerBox.getByRole("button", { name: "Omitir" }).click();
-    await expect(timerBox).toHaveCount(0);
+    // ±15 s ajustan el descanso; saltarlo lo quita.
+    const before = await page.evaluate(() => WORKOUT_PLAYER.timerRemaining(normalizedWorkoutExecution(current).timer, Date.now()));
+    await rest.getByRole("button", { name: "+15 s" }).click();
+    await rest.getByRole("button", { name: "+15 s" }).click();
+    await rest.getByRole("button", { name: "−15 s" }).click();
+    const after = await page.evaluate(() => WORKOUT_PLAYER.timerRemaining(normalizedWorkoutExecution(current).timer, Date.now()));
+    expect(after - before).toBeGreaterThanOrEqual(13);
+    expect(after - before).toBeLessThanOrEqual(15);
+    await skip.click();
+    await expect(rest).toHaveCount(0);
 
-    // Tras el último ejercicio de fuerza no arranca ningún descanso.
+    // Tras el último ejercicio de fuerza no arranca ningún descanso entre ejercicios.
     for (;;) {
-      const siguiente = page.getByRole("button", { name: "Siguiente ejercicio" });
-      if (!(await siguiente.isVisible().catch(() => false))) break;
+      if (!(await registrar.isVisible().catch(() => false))) break;
       const isLast = await page.evaluate(() => {
         const ex = normalizedWorkoutExecution(current);
-        return !ex.steps.slice(ex.currentStep + 1).some((step) => step.type === "strength" && step.status === "pending");
+        return !ex.steps.some((step, i) => i !== ex.currentStep && step.type === "strength" && step.status === "pending");
       });
-      const pending = page.locator('#app button.set-done:not(.on)');
-      while (await pending.count()) await pending.first().click();
+      await registerRemainingSets(page, { keepLastRest: true });
       if (isLast) {
-        // Puede seguir el descanso entre series de la serie anterior, pero no
-        // arranca un descanso entre ejercicios: sigue la vuelta a la calma.
-        expect(await page.evaluate(() => {
-          const timer = normalizedWorkoutExecution(current).timer;
-          return !!(timer && timer.transition);
-        })).toBe(false);
-        await expect(app).not.toContainText("Descanso entre ejercicios");
-        await siguiente.click();
+        expect(await page.evaluate(() => normalizedWorkoutExecution(current).timer)).toBeNull();
+        await expect(rest).toHaveCount(0);
         break;
       }
-      await siguiente.click();
+      await expect(rest).toContainText("Descanso entre ejercicios");
+      await skip.click();
     }
     expect(await page.evaluate(() => normalizedWorkoutExecution(current).timer)).toBeNull();
     expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
@@ -483,13 +515,11 @@ test.describe("Última carga", () => {
     await expect(last).toContainText("esfuerzo 8-9/10");
 
     // Hoy registra 45 kg; el siguiente ejercicio (sin historial) invita a anotar la carga.
-    await app.locator('input[aria-label^="Carga o asistencia, serie 1"]').fill("45");
-    await app.locator('input[aria-label^="Carga o asistencia, serie 1"]').blur();
+    await app.locator('input[aria-label^="Carga, serie 1"]').fill("45");
+    await app.locator('input[aria-label^="Carga, serie 1"]').blur();
     expect(await page.evaluate(() => normalizedWorkoutExecution(current).steps.find((s) => s.type === "strength").sets[0].load)).toBe("45");
     const first = (await app.locator(".player-step h3").innerText()).trim();
-    const pending = app.locator("button.set-done:not(.on)");
-    while (await pending.count()) await pending.first().click();
-    await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
+    await registerRemainingSets(page);
     await expect(app.locator(".player-step h3")).not.toHaveText(first);
     await expect(app.locator(".player-step")).not.toContainText("Última vez");
     await expect(app.locator(".last-perf-hint")).toBeVisible();
@@ -524,20 +554,23 @@ test.describe("Series precargadas", () => {
     await completeTimedBlock(page);
 
     const reps = (n) => app.locator(`input[aria-label^="Repeticiones, serie ${n}"]`);
-    const load = (n) => app.locator(`input[aria-label^="Carga o asistencia, serie ${n}"]`);
+    const load = (n) => app.locator(`input[aria-label^="Carga, serie ${n}"]`);
     const rpe = (n) => app.locator(`input[aria-label^="Esfuerzo del 1 al 10, serie ${n}"]`);
+    const sets = () => page.evaluate(() => normalizedWorkoutExecution(current).steps.find((s) => s.type === "strength").sets.map((x) => [x.done, x.reps, x.load, x.rpe]));
+    // REQ-417: se ve solo la serie en curso, con sus valores ya puestos.
     await expect(reps(1)).toHaveValue("8");
     await expect(load(1)).toHaveValue("40");
+    await expect(rpe(1)).toHaveValue("");
+    await expect(reps(2)).toHaveCount(0);
+    // Las demás ya traen lo suyo: una tercera (hoy hay más que la última vez) repite la última.
+    expect((await sets()).slice(0, 3)).toEqual([[false, 8, "40", null], [false, 7, "42.5", null], [false, 7, "42.5", null]]);
+
+    // Un toque registra lo precargado; el esfuerzo no anotado queda vacío.
+    await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
+    expect((await sets())[0]).toEqual([true, 8, "40", null]);
+    await page.getByRole("button", { name: "Saltar descanso" }).click();
     await expect(reps(2)).toHaveValue("7");
     await expect(load(2)).toHaveValue("42.5");
-    // Una tercera serie (hoy hay más que la última vez) repite la última; el esfuerzo no se copia.
-    await expect(load(3)).toHaveValue("42.5");
-    await expect(rpe(1)).toHaveValue("");
-
-    // Marcar hecha registra lo precargado.
-    await app.locator("button.set-done").first().click();
-    const firstSet = await page.evaluate(() => normalizedWorkoutExecution(current).steps.find((s) => s.type === "strength").sets[0]);
-    expect([firstSet.done, firstSet.reps, firstSet.load]).toEqual([true, 8, "40"]);
 
     // Lo que escribe el usuario se queda aunque se vuelva a pintar.
     await load(2).fill("45");
@@ -552,8 +585,11 @@ test.describe("Series precargadas", () => {
       const other = exerciseCatalog(false).find((e) => e.slug !== step.exerciseSlug && e.discipline !== "walking" && ["gym", "strength", "bodyweight"].includes(e.discipline) && !Object.values(S.days).some((d) => d && d.workoutExecution && (d.workoutExecution.steps || []).some((x) => x.exerciseSlug === e.slug)));
       applyExerciseSubstitution(current, other.slug);
     });
-    await expect(load(3)).toHaveValue("");
     await expect(load(2)).toHaveValue("45");
+    expect((await sets())[2][2]).toBe("");
+    // Y la serie hecha con el ejercicio anterior no le pasa su carga.
+    await page.evaluate(() => { const ex = normalizedWorkoutExecution(current); const st = ex.steps.find((s) => s.type === "strength"); st.sets[1].load = ""; st.sets[1].prefilled = {}; persistWorkoutExecution(current, ex, true); });
+    await expect(load(2)).toHaveValue("");
     expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
   });
 });
@@ -574,13 +610,7 @@ test.describe("Bloques opcionales", () => {
     await page.getByRole("button", { name: "Ahora no" }).click();
     await expect(app).toContainText(new RegExp(`ejercicios hechos 0\\/${total - 1}(?!\\d)`, "i"));
     await expect(page.getByRole("button", { name: "Siguiente ejercicio" })).toBeVisible();
-    for (;;) {
-      const siguiente = page.getByRole("button", { name: "Siguiente ejercicio" });
-      if (!(await siguiente.isVisible().catch(() => false))) break;
-      const pending = app.locator("button.set-done:not(.on)");
-      while (await pending.count()) await pending.first().click();
-      await siguiente.click();
-    }
+    await registerAllStrength(page);
     await expect(app.locator(".optional-offer")).toContainText("¿Quieres cerrar con unos minutos suaves?");
     await page.getByRole("button", { name: "Ahora no" }).click();
     await expect(app).toContainText(new RegExp(`ejercicios hechos ${total - 2}\\/${total - 2}(?!\\d)`, "i"));
@@ -612,13 +642,7 @@ test.describe("Bloques opcionales", () => {
     await page.getByRole("button", { name: "Sí, calentar" }).click();
     await page.getByRole("button", { name: "Omitir bloque" }).click();
     await expect(app).toContainText(new RegExp(`ejercicios hechos 0\\/${total - 1}(?!\\d)`, "i"));
-    for (;;) {
-      const siguiente = page.getByRole("button", { name: "Siguiente ejercicio" });
-      if (!(await siguiente.isVisible().catch(() => false))) break;
-      const pending = app.locator("button.set-done:not(.on)");
-      while (await pending.count()) await pending.first().click();
-      await siguiente.click();
-    }
+    await registerAllStrength(page);
     await page.getByRole("button", { name: "Sí, hacerlo" }).click();
     await page.getByRole("button", { name: "Omitir bloque" }).click();
     await page.getByRole("button", { name: "Finalizar y guardar entreno" }).click();
@@ -833,15 +857,16 @@ test.describe("Sustituir ejercicio", () => {
     await search.fill("plancha frontal");
     await overlay.locator("#exercise-search-results button.opt").first().click();
     await expect(app.locator(".player-title h3")).toHaveText("Plancha frontal");
-    await expect(app.locator(".player-dose")).toContainText("30-45 s");
+    await expect(app.locator(".set-focus-goal")).toContainText("Objetivo 30-45 s");
+    await expect(app.locator(".set-field label").filter({ hasText: "Segundos" })).toHaveCount(1);
     expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
   });
 });
 
-// REQ-240 (Jonathan): la demostración al final de las series quedaba escondida;
-// se abre desde un botón junto al nombre del ejercicio.
+// REQ-240 (Jonathan): la demostración al final de las series quedaba escondida.
+// REQ-417: se abre desde el chip «Técnica», junto a Sustituir y Molestia.
 test.describe("Cómo se hace", () => {
-  test("el botón junto al nombre abre la demostración y los pasos", async ({ page, context }) => {
+  test("el chip Técnica abre la demostración y los pasos", async ({ page, context }) => {
     await installMocks(context);
     await seedLoggedInUser(page);
     await autoDismissNudges(page);
@@ -855,8 +880,9 @@ test.describe("Cómo se hace", () => {
     const step = app.locator(".player-step");
     const name = (await step.locator(".player-title h3").innerText()).trim();
     await expect(step.locator(".exercise-card")).toHaveCount(0);
-    const howto = step.locator(".player-title").getByRole("button", { name: `Cómo se hace ${name}: demostración y pasos` });
+    const howto = step.locator(".player-chips").getByRole("button", { name: `Técnica: cómo se hace ${name}` });
     await expect(howto).toBeVisible();
+    await expect(howto).toHaveText("▶ Técnica");
     await howto.click();
     const overlay = page.locator("#overlay");
     await expect(overlay.locator("h3")).toHaveText(name);
@@ -867,8 +893,9 @@ test.describe("Cómo se hace", () => {
 });
 
 // REQ-237 (Jonathan): la tarjeta "3-1-1 tempo" no se entendía.
+// REQ-417: el ritmo va junto al objetivo de la serie y al tocarlo se explica.
 test.describe("Tempo", () => {
-  test("la tarjeta dice qué es cada número y al tocarla lo explica", async ({ page, context }) => {
+  test("el ritmo junto al objetivo explica qué es cada número", async ({ page, context }) => {
     await installMocks(context);
     await seedLoggedInUser(page);
     await autoDismissNudges(page);
@@ -879,10 +906,9 @@ test.describe("Tempo", () => {
     await startGuidedSession(page);
     await page.getByRole("button", { name: "Ahora no" }).click();
 
-    const card = app.getByRole("button", { name: /^Qué significa el ritmo / });
-    const tempo = (await card.locator(".n").innerText()).trim();
+    const card = app.locator(".set-focus-goal").getByRole("button", { name: /^ritmo / });
+    const tempo = (await card.innerText()).trim().replace(/^ritmo\s+/, "");
     expect(tempo).toMatch(/^\d+-\d+-\d+$/);
-    await expect(card.locator(".l")).toHaveText("baja · pausa · sube ⓘ");
     await card.click();
     const overlay = page.locator("#overlay");
     await expect(overlay.locator("h3")).toHaveText("Ritmo de cada repetición");
@@ -959,10 +985,9 @@ test.describe("Ejercicio anterior", () => {
     const first = (await app.locator(".player-step h3").innerText()).trim();
     await app.locator('input[aria-label^="Carga"]').first().fill("40");
     await app.locator('input[aria-label^="Carga"]').first().dispatchEvent("change");
-    const pending = app.locator("button.set-done:not(.on)");
-    const sets = await pending.count();
-    while (await pending.count()) await pending.first().click();
-    await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
+    const sets = await setPills(page).count();
+    // REQ-417: la segunda serie hereda la carga de la primera; registrar la última pasa al siguiente.
+    expect(await registerRemainingSets(page)).toBe(sets);
     await expect(app).toContainText(new RegExp(`ejercicios hechos 1\\/${total - 1}(?!\\d)`, "i"));
     const second = (await app.locator(".player-step h3").innerText()).trim();
     expect(second).not.toBe(first);
@@ -1027,7 +1052,7 @@ test.describe("Hacer otro ejercicio primero", () => {
 
     // Primer ejercicio: marca una serie y pasa a otro sin terminarlo.
     const first = (await app.locator(".player-step h3").innerText()).trim();
-    await app.locator("button.set-done:not(.on)").first().click();
+    await registerSets(page, 1);
     await page.getByRole("button", { name: "Hacer otro ejercicio primero" }).click();
     const picker = page.locator("#overlay");
     await expect(picker).toContainText(`${first} queda pendiente con 1 serie ya marcada`);
@@ -1042,12 +1067,11 @@ test.describe("Hacer otro ejercicio primero", () => {
     await expect(app).toContainText(new RegExp(`ejercicios hechos 0\\/${total - 1}(?!\\d)`, "i"));
 
     // Al terminar el elegido, vuelve al pendiente con su serie marcada.
-    const pending = app.locator("button.set-done:not(.on)");
-    while (await pending.count()) await pending.first().click();
-    await page.getByRole("button", { name: "Siguiente ejercicio" }).click();
+    await registerRemainingSets(page);
     await expect(app).toContainText(new RegExp(`ejercicios hechos 1\\/${total - 1}(?!\\d)`, "i"));
     await expect(app.locator(".player-step h3")).toHaveText(first);
-    await expect(app.locator("button.set-done.on")).toHaveCount(1);
+    await expect(app.locator(".set-track .set-pill.done")).toHaveCount(1);
+    await expect(app.locator(".set-focus-n")).toContainText("Serie 2");
     await expect(app.locator(".postponed-note")).toHaveCount(0);
 
     // El hecho fuera de orden se puede revisar.
@@ -1107,7 +1131,7 @@ test.describe("Añadir ejercicio", () => {
     await overlay.locator("#exercise-search-results button.opt").first().click();
     await page.getByRole("button", { name: "Hacer otro ejercicio primero" }).click();
     await overlay.locator("button.opt").last().click();
-    await app.locator("button.set-done:not(.on)").first().click();
+    await registerSets(page, 1);
     await expect(page.getByRole("button", { name: "Omitir ejercicio" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Quitar ejercicio" })).toHaveCount(0);
     expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);

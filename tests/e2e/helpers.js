@@ -521,6 +521,50 @@ export async function completeTimedBlock(page) {
   await page.getByRole("button", { name: /^(Ya calenté|Ya terminé|Marcar completado)$/ }).click();
 }
 
+/**
+ * REQ-417: el reproductor muestra una serie a la vez. Registra con un toque
+ * («Registrar serie», con lo que traen los campos) cada serie que falta del
+ * ejercicio en curso y salta los descansos, hasta que el ejercicio queda hecho.
+ * Con `keepLastRest` deja corriendo el descanso entre ejercicios del final.
+ * Devuelve cuántas series registró.
+ */
+export async function registerRemainingSets(page, { keepLastRest = false } = {}) {
+  const state = (i) => page.evaluate((index) => {
+    const ex = normalizedWorkoutExecution(current);
+    return {
+      index: ex.currentStep,
+      pending: index == null ? true : ex.steps[index].status === "pending",
+      rest: !!(ex.timer && ex.timer.kind === "rest"),
+    };
+  }, i);
+  const start = (await state(null)).index;
+  const skip = page.getByRole("button", { name: "Saltar descanso", exact: true });
+  let registered = 0;
+  for (let guard = 0; guard < 40; guard++) {
+    const now = await state(start);
+    if (!now.pending) {
+      if (now.rest && !keepLastRest) await skip.click();
+      break;
+    }
+    if (now.rest) { await skip.click(); continue; }
+    if (now.index !== start) break;
+    await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
+    registered++;
+  }
+  return registered;
+}
+
+/** Registra todos los ejercicios de fuerza que quedan, uno tras otro (REQ-417). */
+export async function registerAllStrength(page) {
+  const register = page.getByRole("button", { name: "Registrar serie", exact: true });
+  let exercises = 0;
+  while (await register.isVisible().catch(() => false)) {
+    await registerRemainingSets(page);
+    exercises++;
+  }
+  return exercises;
+}
+
 // REQ-329: el ingreso manual es un camino explícito dentro del editor existente.
 export async function openManualEntry(root) {
   const panel = root.locator('#f_manual');

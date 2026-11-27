@@ -57,7 +57,7 @@ En Evolv, «alumno» es la persona que usa la app (no hay un panel de coach huma
 ## Orden de implementación
 
 1. REQ-415 y REQ-416 (Hoy), REQ-422 (Avisos en ventana emergente) y REQ-423 (Perfil arriba, menú de cuatro): mayor impacto diario, sin cambios de datos. **Implementados en esta rama.**
-2. REQ-417 (reproductor) y REQ-418 (vista previa). REQ-418 muestra «Hoy» cuando exista REQ-409; antes, solo «La última vez».
+2. REQ-417 (reproductor, **implementado el 2026-11-26**) y REQ-418 (vista previa). REQ-418 muestra «Hoy» cuando exista REQ-409; antes, solo «La última vez».
 3. REQ-419 (comida), REQ-420 (progreso) y REQ-421 (perfil), independientes entre sí.
 
 Todos son de interfaz: no cambian esquemas, no agregan dependencias ni llamadas pagadas y no envían datos nuevos a analytics.
@@ -80,3 +80,21 @@ Todos son de interfaz: no cambian esquemas, no agregan dependencias ni llamadas 
 - «Semana pasada: N % · a de b» cuando la semana anterior tiene días del plan.
 - Sin nada que ya tocara y sin semana anterior (primer día, temprano), la tarjeta no se muestra.
 - Se calcula leyendo el historial sin crear días (`FITBUD_DAY_MODEL.dayState`); no envía nada a analytics.
+
+## Diseño de REQ-417 (implementado)
+
+**Serie en foco** (`renderSetEntry()`, dentro de la tarjeta del ejercicio):
+
+- Arriba, el ejercicio, «Última vez» (REQ-232) o, la primera vez, cómo elegir la carga y para qué anotarla en una línea, y «A continuación» (REQ-328). Las seis tarjetas de dosis desaparecen: el objetivo va junto a la serie («Objetivo 6-10 · ritmo 3-1-1», el ritmo se explica al tocarlo).
+- «Serie N de M», dos campos grandes ya llenos (Carga y Repeticiones/Segundos; en peso corporal, repeticiones primero y carga opcional) y un solo botón lima, «Registrar serie». Valores: lo que la serie ya tiene (escrito o precargado de la última vez, REQ-337); si no, lo de la serie anterior de hoy; si no, las repeticiones objetivo. Tras sustituir el ejercicio no se arrastra la carga del anterior.
+- El esfuerzo es opcional y va plegado («+ Esfuerzo (opcional)», con su objetivo). Si no se anota queda vacío: no se inventa.
+- Una fila de píldoras: series hechas («40 × 8», se tocan para corregir), la actual resaltada, las que faltan y «+» para añadir otra.
+- Chips: Técnica (demostración y pasos), Sustituir, Molestia y la versión más fácil o la progresión. Debajo, en gris, «Omitir ejercicio», «Siguiente ejercicio» (terminar antes, con el aviso de series sin marcar de REQ-185) y «Hacer otro ejercicio primero».
+- **Molestia** abre una hoja: versión más fácil (si hay), cambiar por otro ejercicio del mismo músculo, omitir este ejercicio o terminar el entreno con «Molestia que alteró la técnica» ya elegida en el cierre.
+
+**Descanso a pantalla completa** (`renderRestScreen()`):
+
+- Cubre la barra de pestañas. Anillo con la cuenta atrás, «−15 s / Pausar / +15 s», «Sigue» (la próxima serie con sus valores o, entre ejercicios, el siguiente con «Serie 1 de M»), «Saltar descanso» en lima y «Editar la serie anterior».
+- Editar abre una hoja con carga, repeticiones y esfuerzo; «Desmarcar esta serie» vuelve a ella y, si su ejercicio ya estaba hecho, lo reabre.
+
+**Flujo:** registrar una serie con más pendientes inicia el descanso entre series; registrar la última cierra el ejercicio y, si sigue otro de fuerza, corre el descanso entre ejercicios (REQ-187) mostrando cuál. Una sesión guardada con todas las series marcadas y el ejercicio abierto muestra «Registraste N series» y «Siguiente ejercicio». Retomar (recargar, pausar o continuar una parcial) conserva series y descanso: el formato de `workoutExecution` no cambia.

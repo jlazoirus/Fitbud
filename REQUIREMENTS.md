@@ -2528,26 +2528,7 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-417 - Entreno: el reproductor muestra una serie a la vez
 
-**Estado: pendiente.** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
-
-### Origen
-Jonathan, 2026-11-24, misma serie.
-### Problema
-Mientras se entrena se ven seis tarjetas de dosis y todas las series con tres campos.
-### Causa raíz
-`renderStrengthSet()` (`app/index.html:7455`) pinta cada serie abierta; el esfuerzo es obligatorio a la vista.
-### Objetivo
-Una serie por pantalla con carga y repeticiones precargadas y un solo «Registrar serie».
-### Alcance
-Descanso a pantalla completa con «Sigue» y «Editar la serie anterior». Sustituir, técnica y molestia en chips. Esfuerzo opcional.
-### Fuera de alcance
-Sugerencia de carga (REQ-409), cierre del entreno.
-### Riesgos
-Ejecuciones guardadas con el formato actual; `entreno.spec.js`.
-### Criterios de aceptación
-Registrar una serie correcta: 1 toque. Retomar conserva las series.
-### Verificación sugerida
-`validate-workout-player.mjs`, `entreno.spec.js`, `repetir-entreno.spec.js`.
+**Estado: implementado.** Fuerza en modo foco: «Serie N de M» con carga y repeticiones ya puestas (lo de la última vez, la serie anterior o el objetivo) y un solo «Registrar serie» (`registerWorkoutSet()`); esfuerzo opcional y plegado. La última serie cierra el ejercicio. Descanso a pantalla completa con ±15 s, «Sigue» y «Editar la serie anterior» (corregir o desmarcar). Técnica, Sustituir y Molestia en chips. Mismo `workoutExecution`. PWA v268. ✓ `reproductor-foco.spec.js`, `entreno.spec.js`, `validate-workout-player.mjs`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-418 - Entreno: vista previa por bloques con la última vez
 

@@ -41,6 +41,11 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Sin operación manual pendiente.
 - Aprendizaje: en la nube hace falta `npm ci`; `registro-extra-visible.spec.js` escribe en `/Users/jonathan/.fitbros/qa-archive/req-330` (créala con `mkdir -p` para correrlo). El release gate incluye la suite E2E completa: lánzalo en segundo plano.
 
+### 2026-11-19T00:15Z · operación · Claude Code (Mac) · REQ-357 fusionado (copiada de la bitácora local)
+- PR #127 (REQ-357) fusionado por Jonathan en `f9e559c`. Gate sobre `e30733c`: 133/135; fallaban «rama main» (worktree desacoplado) y specs de alimentos que buscaban «Agregar comida / snack», renombrado por REQ-397 a «Registrar algo que comí». Sin commit.
+- Pendiente de entonces: decidir si Recientes sigue como pestaña inicial del registro (`comidas-guardadas.spec.js` la esperaba).
+- Aprendizaje: `work/*.png` (6 capturas) entraron a `main` con `d96de21` (REQ-396) y la suite las regenera.
+
 ### 2026-11-19T11:10Z · desarrollador · Claude Code (nube) · REQ-398
 - Pedido por Jonathan («implementa el REQ-398»). Rama `claude/loving-volta-meuwnr`, base `main` `d1976bb`; PR borrador.
 - Onboarding: `onboardingStepErrors()` devuelve todos los errores del paso con su campo; `showOnboardingErrors()` los pone bajo cada control (`aria-invalid`, `aria-describedby`), enfoca el primero y resume junto al botón (`#obErrorSummary`). Sin toast de validación. PWA v261.
@@ -64,6 +69,11 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Tienda: «Iniciar sesión» → `/app/` en `headerHtml()` (`tienda/layout.js`); a ≤360 px se oculta la palabra del logo para que quepa en una línea. Sin cambio de PWA (la tienda no es shell).
 - Sin operación manual pendiente.
 - Aprendizaje: el release gate corta la suite E2E a los 15 min (`E2E_TIMEOUT_MS`, por defecto 900000); en la nube la suite tarda ~25 min, así que hay que subirlo (`E2E_TIMEOUT_MS=1800000`) o correr el resto aparte. Las E2E reescriben `work/plan-*.png`: no los incluyas en el commit.
+
+### 2026-11-19..21 · operación · Claude Code (Mac, sesión lateral) · REQ-255 WhatsApp (copiada de la bitácora local)
+- Número y cuenta de WhatsApp Business registrados; secretos en Vercel (los pegó Jonathan), webhook verificado y suscrito, app de Meta publicada. Commits `df9aa21`, `758d45f`, `51b606d`, `cac7952`, `fe09247`, `2f5e073`, `bd0d1cc`, `cc7eabd`, `bd99bf9`, `63f5c7a`, `112d85c`, `105e8e5`.
+- Error 10 de Meta en las respuestas: el usuario del sistema necesitaba la cuenta de mensajes asignada (con OK de Jonathan). Plantilla `recordatorio_diario` aprobada como Utility el 20-nov; REQ-255 activo.
+- La noche del 20 no salió WhatsApp: el journey eligió `comeback`, correcto por diseño. Pendiente de entonces: confirmar el primer aviso `day`/`rescue`.
 
 ### 2026-11-23T10:30Z · desarrollador · Claude Code (nube) · REQ-402
 - Pedido por Jonathan («go con 401» → confirmó REQ-402; 401 ya estaba en `main` por #134). Rama `claude/keen-albattani-fov2ft` desde `main` `392c42a`; PR borrador.
@@ -93,3 +103,10 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Selector: `implement`, lock local, base `5fd1a53`. «Así comes» resume días completos y guarda solo las sugerencias confirmadas al preparar el menú.
 - Verificación: 11 E2E de primeros días, validadores de análisis, dominio y hábitos, subida de caché PWA y chequeo de diff. El gate completo conserva fallos de entorno Windows en pruebas ajenas al flujo.
 - Sin operación manual de datos. El uso de los cambios aceptados en el primer menú corresponde a REQ-406.
+
+### 2026-11-27T03:55Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-417
+- Pedido por Jonathan («sigue con REQ-417»). Lock local `claude-code-req-417` (el de `codex-press-415` estaba vencido). Base `main` `6861561`; un commit directo en `main`, publicado el 2026-12-02 tras su OK.
+- Fuerza en modo foco: una serie por pantalla con valores precargados y un «Registrar serie»; descanso a pantalla completa con «Sigue» y «Editar la serie anterior»; chips Técnica/Sustituir/Molestia; esfuerzo opcional. Mismo `workoutExecution`. PWA v268.
+- Verificación: gate 136/136 sobre el commit, 463 E2E (3 workers, ~9 min). Antes, `perfil.spec.js` REQ-108 falló una vez bajo carga y pasó aislado 2/2.
+- Sin operación manual pendiente.
+- Aprendizajes: la suite regenera `work/*.png`: archivarlas y restaurarlas antes de `check-publish`. `check-publish` exige árbol limpio también de no versionados (`.claude/skills/ux-heuristics/` se apartó y se devolvió). `CONTEXT.md` está en su tope de 2500 palabras. Specs de entreno: `registerRemainingSets()` y `registerAllStrength()` en `helpers.js`.
