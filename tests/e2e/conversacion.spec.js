@@ -49,9 +49,10 @@ test("con el enlace de prueba: entreno, peso y comidas desde el hilo, y vuelta a
     await prepare.click();
     await page.getByRole("button", { name: "Aplicar al día" }).click();
   }
-  const firstCheck = meals.locator(".meal .chk").first();
+  // REQ-419: un solo «Registrar» por comida; registrada queda pulsado.
+  const firstCheck = meals.locator(".meal .meal-log").first();
   await firstCheck.click();
-  await expect(meals.locator(".meal .chk").first()).toHaveAttribute("aria-pressed", "true");
+  await expect(meals.locator(".meal .meal-log").first()).toHaveAttribute("aria-pressed", "true");
 
   // Volver a la vista normal
   await app.getByRole("button", { name: "Vista normal" }).click();

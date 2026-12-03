@@ -122,3 +122,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Vista previa por bloques numerados con miniatura, dosis y «La última vez»; «Iniciar entreno» fijo como única acción lima; volver al plan, cambiar, editar, adaptar, registrar otra actividad y personalizar en «···» (`openWorkoutMore()`). PWA v269.
 - Sin operación manual pendiente.
 - Aprendizajes: las acciones secundarias del entreno ya no están en `#app`: en specs usar `workoutMore(page, "<opción>")` de `helpers.js`. La sección «Vista previa de ejercicios» solo queda para sesiones sin fuerza; las filas `.wk-ex` llevan `data-exercise`.
+
+### 2026-12-03T06:52Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-419
+- Pedido por Jonathan («avanza con tantos requerimientos como puedas»). Lock local `claude-code-req-419` (el selector sigue deteniéndose por la carpeta sin versionar). Base `main` `db4f92a`; un commit directo en `main`.
+- Comida como tarjeta: plato con «gramos · kcal», «Cambiar» por línea vía el editor de ingredientes (REQ-271), P/C/G y un solo «Registrar»; otra opción, volver al plan, ordenar y saltar en «···». PWA v270.
+- Sin operación manual pendiente.
+- Aprendizaje: en zsh una lista de specs en variable necesita `${=FILES}` para separarse en argumentos. El botón de la comida ya no usa `.chk` (tiene estilo de círculo); en specs, `.meal-log`.

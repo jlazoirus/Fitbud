@@ -225,6 +225,19 @@
   .meal .nums b{color:var(--txt);font-weight:500}
   .meal-empty-hint{font-size:13px;color:var(--muted);line-height:1.4}
   .meal-actions{display:flex;gap:7px;margin-top:11px;flex-wrap:wrap}
+  /* REQ-419: la comida es una tarjeta con su plato y un solo «Registrar» */
+  .meal-top{display:flex;align-items:flex-start;gap:10px}
+  .meal-id{flex:1;min-width:0}
+  .meal-more{flex:0 0 auto;min-width:44px;font-size:16px;letter-spacing:1px;line-height:1}
+  .meal-card .recipe.plate{margin-top:10px;padding-top:10px}
+  .plate .r-row{align-items:baseline}
+  .plate .pl-name{flex:1;min-width:0;overflow-wrap:anywhere}
+  .plate .pl-change{flex:0 0 auto;font-size:12px;min-height:32px;padding:0 0 0 4px}
+  .meal-card .nums{margin-top:8px}
+  .meal-log{width:100%;min-height:48px;border-radius:var(--r-md);border-color:var(--border-acc);font-weight:700}
+  .meal-log.on{background:var(--good-dim);border-color:rgba(34,197,94,.45);color:var(--txt)}
+  .swap-note{margin:4px 0 8px;line-height:1.4}
+  @media(pointer:coarse){.plate .pl-change{min-height:44px}}
   .activity-row{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;background:var(--surf2);border:1px solid var(--border-2);border-radius:var(--r-md);padding:12px;margin-bottom:8px}
   .activity-main{min-width:0}
   .activity-notes{font-size:13px;color:var(--txt);margin-top:4px;overflow-wrap:anywhere}
@@ -9099,34 +9112,68 @@ function mealCard(ds,b,order){
     <div class="meal-actions"><button class="btn btn-sm" onclick="retryNutritionPreferences()">Buscar otra vez</button>
     <button class="btn btn-sm" onclick="openFoodRegistration('${ds}','${b.id}')">Registrar lo que comí</button>
     <button class="btn btn-sm" onclick="setView('perfil')">Revisar preferencias</button></div></div>`;
-  const recipeHtml=r?`
-    <div class="recipe">
-      ${r.lines.map(l=>`<div class="r-row"><span>${esc(l.name)}</span><span class="g">${esc(l.label||l.grams+" g")}</span></div>`).join("")}
-      <div class="r-foot">${r.lines.length} ingredientes · ${r.components?"cantidades que registraste":r.generated?"opción de tu coach":"macros calculados desde la receta"}</div>
+  // REQ-419: la comida es su plato: ingredientes con gramos y kcal («Cambiar»
+  // por línea si la receta está en el catálogo), P/C/G en una fila y un solo
+  // «Registrar». Otra opción, volver al plan, ordenar y saltar van en «···».
+  const lines=r?mealPlateLines(ds,b,ms,r):[];
+  const canChange=!ms.done&&lines.some(l=>l.change!=null);
+  const plateHtml=lines.length?`
+    <div class="recipe open plate">
+      ${lines.map(l=>`<div class="r-row"><span class="pl-name">${esc(l.name)}</span><span class="g">${esc(l.qty)}${l.kcal!=null?` · ${l.kcal} kcal`:""}</span>${canChange&&l.change!=null?`<button class="link-btn pl-change" aria-label="Cambiar ${esc(l.name)}" onclick="changeMealLine('${ds}','${b.id}',${l.change})">Cambiar</button>`:""}</div>`).join("")}
+      <div class="r-foot">${lines.length} ingredientes · ${r.components?"cantidades que registraste":r.generated?"opción de tu coach":"macros calculados desde la receta"}</div>
     </div>`:"";
-  return `<div class="meal meal-tap ${ms.done?'done':''}" onclick="mealCardTap(event,'${ds}','${b.id}')">
-    <div class="meal-head">
-      <button class="chk ${ms.done?'on':''}" aria-label="${esc(b.slot)}: ${ms.done?'hecha, tocar para desmarcar':'marcar como hecha'}" aria-pressed="${ms.done?'true':'false'}" ${!ms.done&&!mealHasContent(v)?'disabled title="Registra lo que comiste antes de marcarla como hecha"':''} onclick="toggleMeal('${ds}','${b.id}')">${ms.done?'✓':''}</button>
-      <div>
+  const has=mealHasContent(v);
+  const logBtn=!has
+    ?`<button class="btn meal-log" aria-label="Registrar ${esc(b.slot)}" onclick="openFoodRegistration('${ds}','${b.id}')">Registrar</button>`
+    :ms.done
+      ?`<button class="btn meal-log on" aria-pressed="true" aria-label="${esc(b.slot)} registrada: tocar para desmarcar" onclick="toggleMeal('${ds}','${b.id}')">✓ Registrada</button>`
+      :`<button class="btn meal-log" aria-pressed="false" aria-label="Registrar ${esc(b.slot)}" onclick="toggleMeal('${ds}','${b.id}')">Registrar</button>`;
+  return `<div class="meal meal-tap meal-card ${ms.done?'done':''}" onclick="mealCardTap(event,'${ds}','${b.id}')">
+    <div class="meal-top">
+      <div class="meal-id">
         <div class="slot">${b.slot}</div>
-        ${mealHasContent(v)
-          ?`<div class="name">${v.name?esc(v.name):'<span class="muted">Comida sin nombre</span>'}</div>
-        ${mealNumsHtml(v)}`
-          // REQ-195: un hueco vacío no muestra "0 kcal · P 0 · C 0 · G 0 g"
-          // REQ-397: dice qué falta, no un estado interno.
+        ${has?`<div class="name">${v.name?esc(v.name):'<span class="muted">Comida sin nombre</span>'}</div>`
+          // REQ-195/397: un hueco vacío no muestra macros en cero; dice qué falta.
           :`<div class="name muted">Nada registrado</div>
         <div class="meal-empty-hint">Registra lo que comiste. El menú es opcional.</div>`}
       </div>
+      <button class="btn btn-sm meal-more" aria-label="Más opciones de ${esc(b.slot)}" aria-haspopup="dialog" onclick="openMealMore('${ds}','${b.id}')">···</button>
     </div>
-    <div class="meal-actions">
-      ${!mealHasContent(v)?`<button class="btn btn-sm" aria-label="Registrar ${esc(b.slot)}" onclick="openFoodRegistration('${ds}','${b.id}')">Registrar</button>`:""}
-      <button class="btn btn-sm" onclick="openChangeMeal('${ds}','${b.id}')" ${ms.done?"disabled title=\"Desmarca la comida si necesitas cambiarla\"":""}>${mealHasContent(v)?"Otra opción":"Ver opciones"}</button>
-      ${canUndoSubst(ms)?`<button class="btn btn-sm" onclick="undoMealSubstitution('${ds}','${b.id}')">Deshacer cambio</button>`:ms.ovr?`<button class="btn btn-sm" onclick="revertMeal('${ds}','${b.id}')">Volver al plan</button>`:""}
-      <button class="btn btn-sm" aria-label="Más opciones de ${esc(b.slot)}" onclick="openMealMore('${ds}','${b.id}')">···</button>
-    </div>
-    ${recipeHtml}
-    ${reorderHtml}
+    ${plateHtml}
+    ${has?mealNumsHtml(v):""}
+    <div class="meal-actions">${logBtn}</div>
   </div>`;
+}
+// REQ-419: líneas del plato con cantidad y kcal. «change» es el índice de la
+// línea en el editor de ingredientes (null si no se puede cambiar).
+function mealPlateLines(ds,b,ms,r){
+  if(r.components){
+    const all=normalizeComponents(ms.ovr&&ms.ovr.components);
+    return all.map((c,index)=>({c,index})).filter(x=>x.c.unit!=="portion")
+      .map(({c,index})=>({name:c.name,qty:componentAmountLabel(c),kcal:Math.round(componentValues(c).kcal),change:index}));
+  }
+  const byKey=new Map((DB.ingredients||[]).map(i=>[catalogSlug(i.name),i]));
+  const editable=!!recipeComponentsFor(ds,b.id);
+  return r.lines.map((l,index)=>{
+    const ing=byKey.get(catalogSlug(l.name));
+    return {name:l.name,qty:l.label||`${Math.round(+l.grams||0)} g`,kcal:ing&&+l.grams>0?Math.round((+ing.kcal||0)*(+l.grams)/100):null,change:editable?index:null};
+  });
+}
+// «Cambiar» un ingrediente: abre el editor con la receta como ingredientes, sin
+// esa línea, y el buscador listo para elegir el reemplazo y su cantidad.
+function changeMealLine(ds,id,index){
+  const ms=mealState(ds,id);
+  if(ms.done){toast("Desmarca la comida si necesitas cambiarla");return;}
+  const preset=ms.ovr&&normalizeComponents(ms.ovr.components).length;
+  const list=preset?normalizeComponents(ms.ovr.components):recipeComponentsFor(ds,id);
+  const line=list&&list[index];if(!line)return;
+  openEditor("meal",ds,id,{title:`Cambiar ${line.name}`,initialTab:"food"});
+  if(!preset)loadRecipeComponents();
+  removeComponent(index);
+  const box=$("#f_components");
+  if(box)box.insertAdjacentHTML("beforebegin",`<p class="muted small swap-note" id="f_swapNote">Quitaste <b>${esc(line.name)} ${esc(componentAmountLabel(line))}</b>. Busca con qué lo reemplazas y elige la cantidad; el resto del plato se mantiene.</p>`);
+  // modal() enfoca «Cerrar» en el siguiente ciclo; el buscador va después.
+  setTimeout(()=>{const search=$("#qpSearch");if(search)search.focus({preventScroll:true});},0);
 }
 // REQ-233: tocar la tarjeta (fuera de sus botones) abre el mismo menú que "···".
 function mealCardTap(event,ds,id){
@@ -12766,20 +12813,23 @@ function applyChangeMeal(i){
 }
 function openMealMore(ds,id){
   const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base)return;
-  const ms=mealState(ds,id);const r=mealRecipe(base,ms);const v=mealValue(base,ms);
-  const recHtml=r?`<div class="recipe open" style="margin:6px 0 10px">${r.lines.map(l=>`<div class="r-row"><span>${esc(l.name)}</span><span class="g">${esc(l.label||l.grams+" g")}</span></div>`).join("")}<div class="r-foot">${r.lines.length} ingredientes · ${r.components?"cantidades que registraste":r.generated?"opción de tu coach":"macros calculados desde la receta"}</div></div>`:"";
+  const ms=mealState(ds,id);const v=mealValue(base,ms);
+  // REQ-419: lo que salió de la tarjeta (otra opción, volver al plan, ordenar) vive aquí.
+  const order=dayEffectiveOrder(ds).map(dayItemKey),key="meal:"+id,pos=order.indexOf(key);
+  const reorder=canReorderDay(ds)&&pos>=0&&order.length>1;
   const custom=ms.ovr&&ms.ovr.kcal!=null&&ms.ovr.dishName==null;
   const meta=custom?normalizeNutritionMeta(ms.ovr.nutritionMeta):null;
   const note=meta&&meta.estimate&&meta.estimate.note;
   const originHtml=custom?`<div class="muted small meal-origin">Origen: ${esc(nutritionMetaLabel(meta))}${note?` — ${esc(note)}`:""}</div>`:"";
   modal(`<h3>${esc(base.slot)}</h3>
-    ${recHtml}
     ${originHtml}
-    ${canUndoSubst(ms)?`<button class="opt" onclick="undoMealSubstitution('${ds}','${id}')">↩ Deshacer la sustitución<div class="o-meta">Vuelve a como estaba antes de registrar «${esc(ms.ovr.name)}».</div></button>`:""}
+    <button class="opt" ${ms.done?"disabled":""} onclick="closeModal();openChangeMeal('${ds}','${id}')">⇄ ${mealHasContent(v)?"Otra opción":"Ver opciones"}<div class="o-meta">${ms.done?"Desmarca la comida si necesitas cambiarla.":mealHasContent(v)?"Otro plato del menú para esta comida.":"Platos del menú para esta comida."}</div></button>
+    ${canUndoSubst(ms)?`<button class="opt" onclick="undoMealSubstitution('${ds}','${id}')">↩ Deshacer cambio<div class="o-meta">Vuelve a como estaba antes de registrar «${esc(ms.ovr.name)}».</div></button>`:ms.ovr?`<button class="opt" onclick="closeModal();revertMeal('${ds}','${id}')">↩ Volver al plan<div class="o-meta">Deja lo que el menú tenía para esta comida.</div></button>`:""}
     <button class="opt" onclick="closeModal();openEditor('meal','${ds}','${id}')">✎ Editar valores / comida personalizada</button>
     ${mealHasContent(v)?`<button class="opt" onclick="closeModal();openCopyMeals('${ds}','meal:${id}')">⧉ Copiar a otro día</button>`:""}
     ${v.name?`<button class="opt" onclick="blockCurrentMealDish('${ds}','${id}')">🚫 No me gusta este plato — no lo sugieras más</button>`:""}
     ${!ms.done?`<button class="opt" onclick="skipMeal('${ds}','${id}')">⏭ Saltar esta comida — no la haré hoy</button>`:""}
+    ${reorder?`<div class="row meal-order" style="gap:8px"><button class="btn" style="flex:1" ${pos>0?"":"disabled"} onclick="closeModal();moveDayItem('${ds}','${key}',-1)">↑ Subir</button><button class="btn" style="flex:1" ${pos<order.length-1?"":"disabled"} onclick="closeModal();moveDayItem('${ds}','${key}',1)">↓ Bajar</button></div>`:""}
     <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Cerrar</button>`);
 }
 // REQ-120: bloquea el plato actualmente asignado a esta comida desde el menú "···".

@@ -2536,26 +2536,7 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-419 - Nutrición: cada comida es una tarjeta con su plato y un solo «Registrar»
 
-**Estado: pendiente.** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
-
-### Origen
-Jonathan, 2026-11-24, misma serie.
-### Problema
-Cada comida trae cuatro controles y flechas de orden; el plato no se ve como lo que se come.
-### Causa raíz
-`mealCard()` (`app/index.html:8395`).
-### Objetivo
-Plato con ingredientes (gramos · kcal), P/C/G en una fila y un botón «Registrar».
-### Alcance
-«Cambiar» por línea con receta; saltar, ordenar y opciones en «···».
-### Fuera de alcance
-Motor de reemplazos, catálogo.
-### Riesgos
-Specs de registro y reemplazo.
-### Criterios de aceptación
-Registrar el plato planificado: 1 toque. Ninguna acción actual se pierde.
-### Verificación sugerida
-`nutricion.spec.js`, `registro*.spec.js`, `sustitucion.spec.js`.
+**Estado: implementado.** `mealCard()` muestra el plato: ingredientes con «gramos · kcal», «Cambiar» por línea cuando la receta está en el catálogo (`changeMealLine()` abre el editor de ingredientes de REQ-271 sin esa línea), P/C/G en una fila y un solo «Registrar» (un toque; otro lo desmarca). Otra opción, deshacer/volver al plan, subir/bajar y saltar van en «···» (`openMealMore()`). PWA v270. ✓ `comida-tarjeta.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-420 - Progreso: una métrica a la vez con su evolución
 

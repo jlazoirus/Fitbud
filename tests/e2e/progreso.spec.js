@@ -99,7 +99,9 @@ test.describe("Progreso", () => {
     const firstMeal = page.locator(".meal").first();
     await expect(firstMeal).toContainText("Nada registrado");
     await expect(firstMeal.locator(".nums")).toHaveCount(0);
-    await expect(firstMeal.getByRole("button", { name: /marcar como hecha/ })).toBeDisabled();
+    // REQ-419: sin nada que marcar, su único botón abre el registro.
+    await expect(firstMeal.locator(".meal-log")).toHaveText("Registrar");
+    await expect(firstMeal.locator(".meal-log")).not.toHaveAttribute("aria-pressed", /.*/);
   });
 
   test("REQ-263: la adherencia a comidas del ciclo activo no se diluye con los días futuros", async ({ page, context }) => {

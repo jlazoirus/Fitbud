@@ -67,9 +67,13 @@ test.describe("Nutrición — comidas sin asignar (REQ-161)", () => {
     const app = page.locator("#app");
     await expect(app).toContainText("Nada registrado");
 
-    // 1) El check debe estar deshabilitado y toggleMeal() debe ignorar el intento
-    // (mismo camino que dispara el botón real).
-    await expect(page.locator(".meal button.chk").first()).toBeDisabled();
+    // 1) REQ-419: una comida vacía no se puede marcar: su «Registrar» abre el
+    // registro de lo que comiste, y toggleMeal() ignora el intento.
+    const empty = page.locator(".meal-card").first();
+    await expect(empty.locator(".meal-log")).not.toHaveAttribute("aria-pressed", /.*/);
+    await empty.locator(".meal-log").click();
+    await expect(page.locator("#overlay #qpSearch")).toBeVisible();
+    await page.evaluate(() => closeModal());
     await page.evaluate(() => toggleMeal(todayStr(), "desayuno"));
     const doneAfterAttempt = await page.evaluate(() => {
       const st = S.days[todayStr()];

@@ -13,7 +13,10 @@ test("REQ-194: Nutrición no muestra vocabulario interno y las fechas no capital
   await expect(app).toContainText("Nada registrado");
   // REQ-397: una comida vacía no dice «Sin asignar» ni ofrece «Otra opción».
   expect(await app.innerText()).not.toMatch(/Sin asignar|Otra opción/);
-  await expect(app.getByRole("button", { name: "Ver opciones", exact: true }).first()).toBeVisible();
+  // REQ-419: el menú sugerido está a dos toques, en «···» de cada comida.
+  await app.getByRole("button", { name: /^Más opciones de / }).first().click();
+  await expect(page.locator("#overlay").getByRole("button", { name: /Ver opciones/ })).toBeVisible();
+  await page.evaluate(() => closeModal());
   const text = await app.innerText();
   expect(text).not.toMatch(/\bslots?\b/i);
   expect(text).not.toMatch(/base de datos/i);

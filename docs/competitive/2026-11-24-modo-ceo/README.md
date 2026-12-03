@@ -58,7 +58,7 @@ En Evolv, «alumno» es la persona que usa la app (no hay un panel de coach huma
 
 1. REQ-415 y REQ-416 (Hoy), REQ-422 (Avisos en ventana emergente) y REQ-423 (Perfil arriba, menú de cuatro): mayor impacto diario, sin cambios de datos. **Implementados en esta rama.**
 2. REQ-417 (reproductor, **implementado el 2026-11-26**) y REQ-418 (vista previa, **implementado el 2026-12-02**). REQ-418 mostrará «Hoy» cuando exista REQ-409; por ahora, solo «La última vez».
-3. REQ-419 (comida), REQ-420 (progreso) y REQ-421 (perfil), independientes entre sí.
+3. REQ-419 (comida, **implementado el 2026-12-03**), REQ-420 (progreso) y REQ-421 (perfil), independientes entre sí.
 
 Todos son de interfaz: no cambian esquemas, no agregan dependencias ni llamadas pagadas y no envían datos nuevos a analytics.
 
@@ -116,3 +116,14 @@ Todos son de interfaz: no cambian esquemas, no agregan dependencias ni llamadas 
 - *Tu plan:* personalizar el plan, «Cuéntame cómo entrenas» o revisar la rutina con el coach, volver al plan sugerido.
 
 La sugerencia suelta «Personalizar» y el bloque vacío de «Actividad registrada» salen de la pestaña cuando hay entreno por iniciar. En descanso, actividad libre o con el entreno hecho no hay botón fijo y el menú muestra solo lo que aplica.
+
+## Diseño de REQ-419 (implementado)
+
+**La comida es su plato** (`mealCard()`):
+
+- Arriba, el momento («Almuerzo»), el nombre del plato y «···». Debajo, sus ingredientes uno por línea: nombre, «150 g · 248 kcal» y «Cambiar» cuando todos están en el catálogo (o son líneas que la persona registró). Luego «495 kcal · P 49 · C 56 · G 8 g» en una fila y un solo botón ancho, «Registrar».
+- **Registrar** marca la comida planificada como hecha en un toque; queda «✓ Registrada» y otro toque la desmarca. Con la comida vacía, «Registrar» abre el registro de lo que comiste.
+- **Cambiar** abre el editor de ingredientes (REQ-271) con la receta cargada, sin esa línea, con una nota («Quitaste Pechuga de pollo 150 g…») y el buscador listo: se elige el reemplazo y su cantidad, y el resto del plato se mantiene. No hay un motor nuevo de reemplazos.
+- **«···»** reúne lo que salió de la tarjeta: otra opción del menú (deshabilitada si ya está registrada, y lo dice), deshacer el cambio o volver al plan, editar valores, copiar, no me gusta este plato, saltar y subir/bajar en el orden del día.
+
+Las comidas extra y las saltadas conservan su tarjeta actual.

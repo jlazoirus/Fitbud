@@ -44,7 +44,9 @@ test("en lugar del almuerzo pendiente: reemplaza solo esa comida, cuenta una vez
   expect(st.contingencyLog.at(-1)).toMatchObject({ type: "meal_replace", id: "almuerzo", reason: "logged_instead", chosen: { name: "Hamburguesa con papas", kcal: 950 } });
 
   const card = page.locator(".meal", { hasText: "Hamburguesa con papas" });
-  await card.getByRole("button", { name: "Deshacer cambio" }).click();
+  // REQ-419: deshacer está en «···» de la comida.
+  await card.getByRole("button", { name: /^Más opciones de / }).click();
+  await page.locator("#overlay").getByRole("button", { name: /Deshacer cambio/ }).click();
   const back = await page.evaluate(() => mealState(todayStr(), "almuerzo"));
   expect(back.ovr.name).toBe("Arroz con pollo");
   expect(back.done).toBe(false);

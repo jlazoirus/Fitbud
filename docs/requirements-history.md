@@ -14130,6 +14130,31 @@ Una acción destacada; las secundarias a dos toques.
 ### Implementación
 `workoutPlanSummaryHtml()` agrupa la prescripción en bloques; `exerciseThumbHtml()` toma el póster o la primera foto de la demostración (sin demostración, un ícono). La sección «Vista previa de ejercicios» solo queda para sesiones sin fuerza. `workoutMoreItems()`/`openWorkoutMore()` reúnen las acciones que antes eran botones sueltos, con sus mismas condiciones; la sugerencia «Personalizar» (REQ-287) y la entrada «Cuéntame cómo entrenas» (REQ-359) pasan al menú, y el bloque vacío de «Actividad registrada» se oculta si hay entreno por iniciar. `.wk-start-bar` fija «Iniciar entreno» y las señales para detenerse (REQ-287); al empezar, la vista se desplaza al reproductor (antes ocurría por haber bajado hasta el botón). Specs: helper `workoutMore()`.
 
+## REQ-419 - Nutrición: cada comida es una tarjeta con su plato y un solo «Registrar»
+
+**Estado: implementado (2026-12-03).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-419»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+Cada comida trae cuatro controles y flechas de orden; el plato no se ve como lo que se come.
+### Causa raíz
+`mealCard()` (`app/index.html:8395`).
+### Objetivo
+Plato con ingredientes (gramos · kcal), P/C/G en una fila y un botón «Registrar».
+### Alcance
+«Cambiar» por línea con receta; saltar, ordenar y opciones en «···».
+### Fuera de alcance
+Motor de reemplazos, catálogo.
+### Riesgos
+Specs de registro y reemplazo.
+### Criterios de aceptación
+Registrar el plato planificado: 1 toque. Ninguna acción actual se pierde.
+### Verificación sugerida
+`nutricion.spec.js`, `registro*.spec.js`, `sustitucion.spec.js`.
+### Implementación
+`mealCard()` reemplaza el check, «Otra opción», «Volver al plan» y las flechas por una cabecera con «···», el plato (`mealPlateLines()`: kcal por línea desde el catálogo o desde las líneas registradas), la fila de macros y «Registrar» (`toggleMeal()`; vacía: `openFoodRegistration()`). «Cambiar» reutiliza `recipeComponentsFor()`/`loadRecipeComponents()` y `removeComponent()`: no hay motor nuevo de reemplazos. `openMealMore()` suma otra opción (deshabilitada si está registrada), deshacer o volver al plan y subir/bajar (`moveDayItem()`). Las comidas extra y saltadas no cambian.
+
 ## REQ-422 - Avisos en una ventana emergente
 
 **Estado: implementado (2026-11-24).**

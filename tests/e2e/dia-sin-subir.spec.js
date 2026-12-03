@@ -61,7 +61,7 @@ test("lo de ayer que no subió sigue visible al día siguiente y no se pisa al c
   const app = d2.page.locator("#app");
   await expect(app).toContainText("6 huevos con pan con queso y café");
   await expect(app).toContainText("Lomo saltado");
-  await expect(d2.page.getByRole("button", { name: "Desayuno: hecha, tocar para desmarcar" })).toBeVisible();
+  await expect(d2.page.getByRole("button", { name: "Desayuno registrada: tocar para desmarcar" })).toBeVisible();
 
   // Completa la cena que le quedó pendiente: lo que sube conserva desayuno y almuerzo.
   await editMeal(d2.page, ayer, "cena", "Sopa de pollo", 500);
