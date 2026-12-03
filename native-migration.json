@@ -1456,9 +1456,9 @@
         "docs/native-migration/device-smoke.md"
       ],
       "exclusiveGroup": "native-config",
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-20261203",
+      "claimedAt": "2026-12-03T13:48:30.811Z",
       "doneAt": null,
       "note": ""
     },
