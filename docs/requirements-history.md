@@ -14180,6 +14180,31 @@ Con 3 pesos: cifras correctas y diferencias por registro. Sin registros, una sol
 ### Implementación
 `progressMetricCard()`/`metricRecords()`/`metricChart()` leen `S.weights` (peso y % de grasa por semana); el modelo no guarda cintura, así que la métrica de grasa aparece solo con registros. El color del cambio usa `goalAwareDeltaColor()` (REQ-164). «Agregar» enfoca el campo de la semana actual de la tabla (`addProgressRecord()`), que sigue siendo el registro. El gráfico de la sección «Peso corporal» se reemplaza por el de la tarjeta (se quitan `weightChart()`, `startWeightReference()` y `weightAxisDomain()`); la composición y la tabla siguen allí. La invitación duplicada de esa sección se quita.
 
+## REQ-421 - Perfil: resumen arriba y cada sección con su estado
+
+**Estado: implementado (2026-12-03).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-421»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+Perfil son ocho acordeones sin estado.
+### Causa raíz
+`renderProfile()` (`app/index.html:9698`).
+### Objetivo
+Tarjeta con nombre, ciclo, semana y cumplimiento; cada sección dice su estado en una línea.
+### Alcance
+«Recordatorios · 2 activos», «Mi suscripción · …», sin cambiar el acordeón (REQ-105).
+### Fuera de alcance
+Foto de perfil, contenido de cada sección.
+### Riesgos
+REQ-208: sin precios para beta.
+### Criterios de aceptación
+El estado coincide con lo guardado; sin precios en beta.
+### Verificación sugerida
+`perfil.spec.js`, `recordatorios.spec.js`.
+### Implementación
+El estado va dentro del `summary` de cada `details.pf-accordion` (`.pf-status[data-pf-status]`), así que el acordeón y sus selectores no cambian. La suscripción usa `subscriptionStatusLine()`: estado y vigencia, nunca montos. Recordatorios cuenta correo, resumen de la mañana, WhatsApp y avisos del dispositivo; se refresca al cargar o guardar preferencias, al vincular WhatsApp y al cargar la suscripción. REQ anterior a NAT-H10: se implementó en la web como estaba.
+
 ## REQ-422 - Avisos en una ventana emergente
 
 **Estado: implementado (2026-11-24).**

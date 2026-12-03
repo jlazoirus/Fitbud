@@ -133,3 +133,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - REQ-419 (`bee7d9b`) quedó publicado por el push de otra sesión que trabajaba en esta misma carpeta (`bde7f14`, decisiones de la migración nativa) mientras corría su gate; el gate terminó en verde (136/136, 472 E2E).
 - REQ-420: Progreso abre con una métrica a la vez (peso / % grasa), Inicio/Actual/Cambio/Registros y registros con diferencia; sin registros, una sola invitación. PWA v271. Lock local `claude-code-req-420`. Sin operación manual pendiente.
 - Aprendizaje: para sembrar pesos en specs usar `setWeightEntry()` tras abrir Progreso; escribir `S.weights` a mano se pierde con `pullWeights()`. Con otra sesión en la misma carpeta, revisar `git log` antes de publicar: puede subir commits locales ajenos.
+
+### 2026-12-03T13:52Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-421
+- Pedido por Jonathan («continúa todo lo que puedas»). REQ-420 se publicó (`2fd3cf6`) con su OK mientras otra sesión tenía cambios preparados en la carpeta. Luego un agente nativo pasó el checkout principal a `native/NAT-72-device-smoke`, así que REQ-421 se hizo en un worktree propio de `main` (puerto 8973) con el lock compartido del repo.
+- Perfil con resumen arriba (nombre, ciclo, semana, cumplimiento, racha) y el estado de cada sección en una línea, sin precios. PWA v272. Sin operación manual pendiente. Con REQ-421 queda completa la serie REQ-415..423.
+- Aprendizaje: con agentes nativos en el checkout principal, trabajar los REQ web en un worktree de `main` evita pisarse; `agent-next-requirement.mjs` no corre ahí (`.git` es un archivo), el lock se escribe en el `.git` del repo principal.
