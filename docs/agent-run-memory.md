@@ -110,3 +110,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Verificación: gate 136/136 sobre el commit, 463 E2E (3 workers, ~9 min). Antes, `perfil.spec.js` REQ-108 falló una vez bajo carga y pasó aislado 2/2.
 - Sin operación manual pendiente.
 - Aprendizajes: la suite regenera `work/*.png`: archivarlas y restaurarlas antes de `check-publish`. `check-publish` exige árbol limpio también de no versionados (`.claude/skills/ux-heuristics/` se apartó y se devolvió). `CONTEXT.md` está en su tope de 2500 palabras. Specs de entreno: `registerRemainingSets()` y `registerAllStrength()` en `helpers.js`.
+
+### 2026-12-03T06:22Z · sesión interactiva · Claude Code (nube) · REQ-417 (duplicado)
+- Pedido por Jonathan («sigue», luego «termina y merge»). Implementé REQ-417 en `claude/laughing-feynman-h701v5` (#139) a la vez que otra sesión lo fusionaba en `main` (`fbcf932`, más completo: descanso sobre las pestañas, chip «Molestia», funciones puras en `workout-player.js`).
+- Al integrar `main` se conservó su REQ-417 en todos los archivos; #139 solo deja esta entrada. Sin cambios de la app.
+- Sin operación manual pendiente.
+- Aprendizaje: antes de empezar un REQ, volver a leer su estado en `origin/main` y el lock; en la nube no hay `.git/fitbros-agent-loop.lock` compartido con otras sesiones, así que dos agentes pueden tomar el mismo REQ.
