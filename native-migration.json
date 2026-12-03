@@ -67,10 +67,10 @@
       "paths": [
         "docs/native-migration/decisions.md"
       ],
-      "status": "pendiente",
+      "status": "hecho",
       "owner": null,
       "claimedAt": null,
-      "doneAt": null,
+      "doneAt": "2026-12-03",
       "note": "Decidido por Jonathan (2026-11-05): cobro solo en la web (Culqi), sin compra dentro de las apps. Contingencia y validación con tiendas en docs/native-migration/COBRO-WEB.md. Una persona lo cierra tras la beta."
     },
     {
@@ -176,10 +176,10 @@
       "paths": [
         "docs/native-migration/decisions.md"
       ],
-      "status": "pendiente",
+      "status": "hecho",
       "owner": null,
       "claimedAt": null,
-      "doneAt": null,
+      "doneAt": "2026-12-03",
       "note": "Revisión 2026-11-16, D-1 a D-4 (docs/native-migration/REVISION-2026-11-16.md §3). No detiene a los agentes: hay valores conservadores por omisión."
     },
     {
