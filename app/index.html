@@ -5596,7 +5596,7 @@ async function extendNutritionIntake(){
 }
 function nutritionIntakeHistory(dates){
   const ingredients=entry=>entry?.components?.length
-    ?normalizeComponents(entry.components).map(line=>({nombre:line.name,grams:line.unit==="g"?line.amount:0}))
+    ?componentLinesForHabits(entry.components)
     :entry?.ingredientes||[];
   return dates.map(date=>{
     const state=S.days[date],day=buildDay(date);
@@ -14583,6 +14583,11 @@ function habitualMealSlug(b,ms,v){
   const dish=DB.loaded&&v&&v.name?dishByName(v.name):null;
   return dish?dishBlockKey(dish):null;
 }
+// REQ-407: líneas por gramos de una comida registrada, con su base por 100 g,
+// para analizarla y para servirla de nuevo escalada (las porciones no escalan).
+function componentLinesForHabits(components){
+  return normalizeComponents(components).map(line=>({nombre:line.name,grams:line.unit==="portion"?0:line.amount,base:line.unit==="portion"?null:line.base}));
+}
 function habitualMealsHistory(windowDays){
   const today=todayStr(),rows=[];
   for(let i=1;i<=windowDays;i++){
@@ -14593,16 +14598,43 @@ function habitualMealsHistory(windowDays){
       day.meals.forEach(b=>{
         const ms=st.meals[b.id];if(!ms||!ms.done)return;
         const v=mealValue(b,ms);if(!mealHasContent(v)||!v.name)return;
-        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v)});
+        const own=ms.ovr&&normalizeComponents(ms.ovr.components).length?componentLinesForHabits(ms.ovr.components):[];
+        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own});
       });
       if(meals.length)rows.push({date:ds,meals,totals:dayTotals(ds).t,target:day.target});
     }catch(_){/* un día ilegible no impide aprender del resto */}
   }
   return rows;
 }
+// REQ-406: hasta aplicar el primer menú tras «Tus primeros días», los hábitos
+// salen de los días completos del periodo (modo intake) y los cambios aceptados
+// en «Así comes» van encima. Después manda REQ-360 con su ventana de 28 días.
+function intakeFirstMenuActive(prefs){
+  const s=nutritionIntakeState(prefs);
+  return !!s&&s.status==="done"&&!s.firstMenuAt;
+}
+function intakeFirstMenuHabits(){
+  if(!intakeFirstMenuActive())return null;
+  const nd=window.FITBUD_NUTRITION_DOMAIN;
+  if(!nd||!nd.applyIntakeChanges||!S||!S.days)return null;
+  const s=nutritionIntakeState(),today=todayStr();
+  const last=addDays(s.startedAt,INTAKE_RULES.maxDays-1);
+  let end=s.endedAt&&s.endedAt<last?s.endedAt:last;if(end>today)end=today;
+  const days=intakeCompleteDaysBetween(s.startedAt,end);
+  if(!days.length)return null;
+  const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake"});
+  return {...nd.applyIntakeChanges(learned,s.accepted),loggedDays:learned.loggedDays,qualifiedDays:learned.qualifiedDays,intake:true};
+}
+function intakeAdjustments(){const h=intakeFirstMenuHabits();return h?h.adjust:[];}
+function withIntakeAdjustments(comidas){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,adjust=intakeAdjustments();
+  return adjust.length&&nd&&nd.applyIntakeAdjustments?nd.applyIntakeAdjustments(comidas,adjust):comidas;
+}
 function habitualMealsForGeneration(){
   const nd=window.FITBUD_NUTRITION_DOMAIN;
   const empty={ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
+  const intake=intakeFirstMenuHabits();
+  if(intake)return intake;
   if(!nd||!nd.learnHabitualMeals||!S||!S.days)return empty;
   const windowDays=(nd.HABIT_RULES&&nd.HABIT_RULES.windowDays)||28;
   const today=todayStr();
@@ -14658,22 +14690,43 @@ function lockedMealsForDay(ds,day){
 // determinista) pasa por finalizeNutritionDay() antes de mostrarse/aplicarse.
 // No activa el rechazo estricto del contrato: el "ok" visible sigue dependiendo
 // de que cada slot del día haya quedado cubierto, no de DIET_CONTRACT.
+// REQ-407: la comida propia habitual de una franja (sin plato del catálogo) entra
+// como comida fija, con la porción ajustada a la meta de la franja; el cierre
+// del día cuadra el resto. No toca el catálogo compartido.
+function customHabitLockedMeals(ds,day,target,prefs,locked){
+  const nd=window.FITBUD_NUTRITION_DOMAIN;
+  if(!nd||!nd.customHabitMeal)return [];
+  const habits=habitualBySlotForPrefs(prefs);if(!habits)return [];
+  const taken=new Set((locked||[]).map(meal=>meal.slot_id));
+  const workout=plannedWorkoutId(ds,null);
+  const targets=nutritionSlotTargetsForDay(day,target,prefs,!!workout&&workout!=="descanso");
+  const out=[];
+  (day.meals||[]).forEach(m=>{
+    const h=habits[m.id];
+    if(!h||h.dishSlug||taken.has(m.id))return;
+    const meal=nd.customHabitMeal(h,m.id,(targets.find(t=>t.id===m.id)||{}).target);
+    if(meal)out.push(meal);
+  });
+  return out;
+}
 function finalizeDayWithGate(ds,day,target,prefs,proposalComidas,extra){
   const nd=window.FITBUD_NUTRITION_DOMAIN;
   if(!nd||!nd.finalizeNutritionDay||!DB.loaded)return null;
   const opts=extra||{};
+  const locked=opts.lockedMeals||lockedMealsForDay(ds,day);
+  const withHabits=!opts.ignoreHabits&&ds>=todayStr();
   const ctx={
     prefs,dayTarget:target,catalog:DB,
     slots:day.meals.map(m=>({id:m.id,slot:m.slot,time:m.time})),
     proposal:proposalComidas||[],
-    lockedMeals:opts.lockedMeals||lockedMealsForDay(ds,day),
+    lockedMeals:withHabits?[...locked,...customHabitLockedMeals(ds,day,target,prefs,locked)]:locked,
     date:ds,
     varietySeed:uid()||"",
     workoutContext:opts.workoutContext,
     prevDayUsed:opts.prevDayUsed||recentDishSlugs(ds,1),
     recentUsed:opts.recentUsed||recentDishSlugs(ds,3),
     // REQ-360: los días futuros repiten lo que el usuario come en cada franja cuando cumple su meta.
-    habitualBySlot:!opts.ignoreHabits&&ds>=todayStr()?habitualBySlotForPrefs(prefs):null,
+    habitualBySlot:withHabits?habitualBySlotForPrefs(prefs):null,
   };
   return nd.finalizeNutritionDay(ctx);
 }
@@ -15517,7 +15570,7 @@ async function generateOneDay(ds,coachRequest){
   const habitNames=new Set(habits?Object.values(habits).map(h=>coachKey(h.nombre)):[]);
   const recent=[...recentMealNames(ds,5),...((coachRequest&&coachRequest.draftDays)||[]).flatMap(d=>(d.comidas||[]).map(c=>c.nombre))].filter(n=>!habitNames.has(coachKey(n)));
   const habitList=habits?Object.entries(habits).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,h])=>`${slot}: ${h.nombre}`):[];
-  const habitLine=habitList.length?`\nComidas habituales del usuario en los días que cumplió su meta (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?"en sus primeros días registrados":"en los días que cumplió su meta"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
   const lp=(profile&&profile.prefs&&profile.prefs.learnedPatterns)||null;
   const learnedLine=lp&&lp.topIngredients&&lp.topIngredients.length?`\nEl usuario suele disfrutar ingredientes como: ${lp.topIngredients.join(", ")}. Incorpóralos cuando encajen con las metas.`:"";
   const likesLine=coachLikesLine(prefs);
@@ -15668,7 +15721,7 @@ function variedWeekDraftDay(ds,comidas,daysData,previous){
     const dish=c.dishSlug?DB.dishes.find(x=>x.slug===c.dishSlug):dishByName(c.nombre);
     return !context.recentMealNames.has(coachKey(c.nombre))&&(!dish||!context.recentUsed.has(dish.slug||coachKey(dish.name)));
   });
-  const finalized=finalizeDayWithGate(ds,day,target,prefs,proposal,context);
+  const finalized=finalizeDayWithGate(ds,day,target,prefs,previous?proposal:withIntakeAdjustments(proposal),context);
   return{ds,comidas:finalized&&finalized.comidas||comidas||[]};
 }
 function mealAlternativeNoticeHtml(show){
@@ -15688,7 +15741,7 @@ function generateDeterministicWeek(w,days){
   const daysData=days.map((ds,i)=>{
     const planDay=result.days[i]||result.days[result.days.length-1];
     const day=buildDay(ds);
-    const finalized=finalizeDayWithGate(ds,day,target,prefs,planDay.comidas||[]);
+    const finalized=finalizeDayWithGate(ds,day,target,prefs,withIntakeAdjustments(planDay.comidas||[]));
     return{ds,comidas:(finalized&&finalized.comidas)||planDay.comidas||[]};
   });
   const label=w.num?("Semana "+w.num):"Semana de arranque";
@@ -15776,7 +15829,12 @@ function deterministicWeekFromModal(){
   const el=$("#genwOut");if(el)el.innerHTML=genWeekReviewHtml();
 }
 // REQ-360: marca en el borrador la comida que se repite porque el usuario la come en los días que cumple su meta.
-function habitMealTag(c){return c&&c.habit?` <span class="muted small" data-habit="1">· Lo que sueles comer</span>`:"";}
+const CUSTOM_PORTION_LABELS={0.5:"media porción",0.75:"¾ de tu porción",1.25:"tu porción y ¼",1.5:"porción y media"};
+function habitMealTag(c){
+  if(!c||!c.habit)return "";
+  const portion=c.custom&&CUSTOM_PORTION_LABELS[c.portion]?` · ${CUSTOM_PORTION_LABELS[c.portion]}`:"";
+  return ` <span class="muted small" data-habit="1">· Lo que sueles comer${portion}</span>`;
+}
 function genReviewHtml(res,target){
   const t=res.totals||{kcal:0,p:0,c:0,f:0};
   const igStyle="width:52px;padding:2px 4px;text-align:right;background:var(--surf3);border:1px solid var(--border-2);border-radius:var(--r-sm);color:var(--txt);font-size:13px";
@@ -16007,6 +16065,8 @@ async function applyWeekPlan(){
   // Compatibilidad: también escribe overrides para clientes sin DB conectada
   draft.daysData.forEach(d=>applyDayComidas(d.ds,d.comidas));
   trackEvent("diet_week_applied",{count:draft.daysData.length});
+  // REQ-406: aplicado el primer menú tras el periodo, vuelve a mandar REQ-360.
+  if(intakeFirstMenuActive())saveNutritionIntake({firstMenuAt:todayStr()});
   window._genWeek=null;closeModal();render();toast(`${draft.daysData.length} días aplicados a tu plan`+contractNote);
 }
 async function regenerateDayInWeekDraft(index){

@@ -139,6 +139,16 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Perfil con resumen arriba (nombre, ciclo, semana, cumplimiento, racha) y el estado de cada sección en una línea, sin precios. PWA v272. Sin operación manual pendiente. Con REQ-421 queda completa la serie REQ-415..423.
 - Aprendizaje: con agentes nativos en el checkout principal, trabajar los REQ web en un worktree de `main` evita pisarse; `agent-next-requirement.mjs` no corre ahí (`.git` es un archivo), el lock se escribe en el `.git` del repo principal.
 
+### 2026-12-03T14:09Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-421 publicado y REQ-406
+- REQ-421 publicado (`08c5923`, gate 136/136, 479 E2E) desde el worktree de `main`. Serie REQ-415..423 completa.
+- REQ-406: el primer menú tras «Tus primeros días» repite lo registrado (modo `intake` en `learnHabitualMeals()`), con los cambios aceptados encima; luego vuelve REQ-360 (`nutritionIntake.firstMenuAt`). Lógica en el módulo compartido `js/nutrition-domain.js`. PWA v273. Sin operación manual pendiente.
+- Aprendizaje: en E2E de hábitos hace falta sembrar `dishes`/`dish_ingredients` (el mock los trae vacíos) y `window.aiAvailable=()=>false` para el motor local; el patrón está en `comidas-habituales.spec.js`.
+
+### 2026-12-03T14:33Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-406 publicado y REQ-407
+- REQ-406 publicado (`546ab0e`, gate 136/136; 484 E2E + `campana-origen` inestable ajeno).
+- REQ-407: las comidas propias repetidas entran al menú como comida fija de su franja, con porción ajustada (líneas escaladas o ×0,5–1,5). Corregido el historial del periodo, que mandaba en 0 las líneas por gramos (unidad «100g»). PWA v274. Sin operación manual pendiente.
+- Aprendizaje: en specs, tras un guardado de `prefs` esperar al estado en la página (`expect.poll` sobre `page.evaluate`), no a la petición del mock: el perfil en memoria cambia al llegar la respuesta.
+
 ### 2026-12-03T14:30Z · nativo · Claude Code (Mac) · NAT-72
 - Pedido por Jonathan tras registrar las decisiones D-1..D-11. Reclamo `2193b37` en `main` (`claude-mac-20261203`); trabajo en `native/NAT-72-device-smoke`, PR #140.
 - `native-smoke.yml`: APK release x86_64 en emulador API 35 con Maestro; corrida 47120423948 verde con `bienvenida.png`. La rama de prueba (#141, sin `training-plan.js`) falla en el job de Android (la bienvenida no aparece) y en los tests de `src/core`. iOS solo a mano, aún sin correr.

@@ -14038,6 +14038,56 @@ Pruebas: `scripts/test-coach-quota.mjs`, regresiones de administración, trial y
 
 Detalle movido desde `REQUIREMENTS.md` para dejar espacio a REQ-392..395 (Hoy).
 
+## REQ-406 - Nutrición: el primer menú repite lo que registraste
+
+**Estado: implementado (2026-12-03).** Depende de REQ-405. Reglas: `docs/nutrition-first-days.md`.
+
+### Origen
+Jonathan, 2026-11-16: las dietas se generan en base a lo que comes.
+### Problema
+El primer menú sale del catálogo y de preferencias declaradas, no de lo registrado.
+### Causa raíz
+`learnHabitualMeals()` exige 7 días registrados y 3 en meta (`HABIT_RULES`, `js/nutrition-domain.js:748`).
+### Objetivo
+El primer menú lleva en cada franja el plato que la persona ya come, con la porción ajustada.
+### Alcance
+Modo `intake`: aprende de los días completos del periodo, con 2 repeticiones y la mitad de los días, sin exigir meta. Aplica encima los cambios aceptados. Franjas sin hábito, con el catálogo. Solo platos con `dishSlug`.
+### Fuera de alcance
+Comidas fuera del catálogo (REQ-407); REQ-360 tras el primer menú.
+### Riesgos
+Repetir un plato que aleja de la meta: mandan el cierre del día y las restricciones.
+### Criterios de aceptación
+Desayuno repetido 2 de 3 días: el menú lo trae toda la semana con «Lo que sueles comer». Un cambio aceptado se ve en el menú. Un plato vetado no vuelve. Sin periodo, nada cambia.
+### Verificación sugerida
+`scripts/validate-habitual-meals.mjs`, `comidas-habituales.spec.js`, `primeros-dias.spec.js`.
+### Implementación
+Dominio (`js/nutrition-domain.js`, módulo compartido): `INTAKE_HABIT_RULES` (`requireGoal:false`, `minRepeats:2`, `minShare:0.5` sobre todos los días del periodo, `requireSlug:true`), `applyIntakeChanges()` y `applyIntakeAdjustments()`; `analyzeIntakeDays()` guarda el `dishSlug` en los cambios `fill`. App: `intakeFirstMenuHabits()` alimenta `habitualMealsForGeneration()` mientras `status:"done"` y sin `firstMenuAt`; los ajustes se aplican antes del cierre del día (motor local y coach); `applyWeekPlan()` guarda `firstMenuAt`. El prompt del coach nombra «primeros días registrados». Sin SQL.
+
+## REQ-407 - Nutrición: tus comidas propias entran al menú
+
+**Estado: implementado (2026-12-03).** Depende de REQ-406. Reglas: `docs/nutrition-first-days.md`.
+
+### Origen
+Jonathan, 2026-11-16: el menú parte de lo que la persona come, esté o no en el catálogo.
+### Problema
+Lo registrado a mano, por foto o por gramos sin plato del catálogo nunca vuelve como sugerencia.
+### Causa raíz
+REQ-360 dejó fuera del motor local los platos sin `dishSlug`.
+### Objetivo
+Una comida propia repetida se sugiere en su franja con la porción ajustada.
+### Alcance
+Candidata con su nombre y valores. Con líneas por gramos, se escalan con `lineLimits()`/`clampStep()`. Solo con totales, multiplicador de 0,5 a 1,5 en pasos de 0,25. No entra al catálogo compartido.
+### Fuera de alcance
+Convertirla en receta, compartirla, lista de compra.
+### Riesgos
+Valores mal estimados repetidos toda la semana; restricciones sin ingredientes que revisar.
+### Criterios de aceptación
+«Arroz con pollo» registrado a mano 2 de 3 almuerzos aparece en los almuerzos del menú, con porción en rango y macros recalculados. Tras «No me gusta» deja de sugerirse. Otra cuenta no la ve.
+### Verificación sugerida
+`scripts/validate-habitual-meals.mjs`, `primeros-dias.spec.js` y release gate.
+### Implementación
+Dominio: el modo intake ya no exige `dishSlug`; `learnHabitualMeals()` guarda para cada comida propia el promedio de sus valores y las líneas con base por 100 g de la vez más reciente (sin valores no se sirve); `customHabitMeal()` arma la comida escalada. App: `customHabitLockedMeals()` la pasa como comida fija a `finalizeDayWithGate()` (motor local y coach); `habitMealTag()` muestra la porción. También el historial normal (REQ-360) lleva valores y líneas, así que una comida propia habitual de días en meta se sugiere igual. Corrección de paso: el historial del periodo mandaba las líneas por gramos en 0 (comparaba la unidad con «g» en vez de «100g»/«100ml»); ahora el análisis de REQ-405 también ve esos gramos (`componentLinesForHabits()`). «Otra cuenta no la ve»: sale del `day_log` de cada usuario y no se escribe en `dishes`.
+
 ## REQ-415 - Hoy: «Plan de hoy» como lista con avance del día
 
 **Estado: implementado (2026-11-24).** Serie REQ-415→421 (simplicidad de la demo de CEO App). Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
