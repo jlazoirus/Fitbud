@@ -2323,49 +2323,11 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-408 - Entreno: la misma rutina de fuerza todas las semanas del plan
 
-**Estado: pendiente.** Serie REQ-408→410. Diseño: `docs/training-stable-routine.md`.
-
-### Origen
-Jonathan, 2026-11-16: en el gimnasio la rutina no debe cambiar semana a semana.
-### Problema
-Una misma sesión puede traer ejercicios distintos cada semana; así no se progresa en carga.
-### Causa raíz
-Cada semana se prepara por separado: `trainingWeekPrompt()` (`app/index.html:13812`) no recibe las semanas previas y `validatePlan()` (`training-plan.js:209`) no lo comprueba.
-### Objetivo
-Cada sesión de fuerza conserva ejercicios y orden todo el plan; solo cambia la dosis.
-### Alcance
-La semana 1 define los ejercicios; las semanas 2 a N se construyen en la app con la dosis de su fase. `validatePlan()` rechaza diferencias. En la revisión, «Otra sesión» cambia todas las semanas y se retira «Preparar otra semana N» para fuerza.
-### Fuera de alcance
-Deporte, planes activos, ediciones del usuario, rutina del coach (REQ-359).
-### Riesgos
-REQ-336 prepara las semanas en paralelo; la prueba gratis solo personaliza la semana 1.
-### Criterios de aceptación
-Planes de 4 y 10 semanas: cada sesión de fuerza repite ejercicios y orden; la descarga baja series. Una consulta al coach por plan. Un plan con diferencias no valida. Las ediciones de un día siguen funcionando.
-### Verificación sugerida
-`scripts/validate-training-plan.mjs`, `rutina-consistente.spec.js`, `entreno.spec.js`.
+**Estado: implementado.** Solo la semana 1 consulta al coach (o usa el catálogo); `buildRoutineWeeks()` construye las semanas 2 a N con los mismos ejercicios y orden por sesión de fuerza y la dosis de su fase (la descarga baja series); el deporte progresa como antes. `validatePlan()` rechaza una sesión de fuerza que cambie entre semanas. En la revisión, «Otro entreno, en todas las semanas» cambia esa sesión en todo el plan y «Preparar otra semana» solo queda en la semana 1 (rehace la rutina) o en semanas sin fuerza. Planes activos sin cambios. PWA v275. ✓ `validate-training-plan.mjs`, `rutina-estable.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-409 - Entreno: carga y repeticiones sugeridas para hoy
 
-**Estado: pendiente.** Depende de REQ-408. Tabla de reglas: `docs/training-stable-routine.md`.
-
-### Origen
-Jonathan, 2026-11-16: el sistema debe sugerir por defecto subir peso o alguna repetición.
-### Problema
-El usuario ve lo que hizo la última vez, no lo que le toca hoy.
-### Causa raíz
-`suggestedLoad` es un texto fijo (`workout-player.js:54`, `:276`) y `prefillStepFromLastTime()` (`app/index.html:6513`) copia la última vez.
-### Objetivo
-Cada ejercicio de fuerza con historial muestra y precarga la carga y repeticiones de hoy.
-### Alcance
-`progressionSuggestion()` pura: tope del rango completo → sube carga (2,5 kg; 5 kg en pierna pesada; 2 kg en mancuernas; máximo 10 %) y vuelve al inicio; dentro del rango → una repetición más; bajo el mínimo → repite. Resto de casos según el doc. Reproductor y lista del plan.
-### Fuera de alcance
-1RM, deporte, calentamiento, guardar la sugerencia.
-### Riesgos
-Sugerir de más tras una pausa o con mala técnica; chocar con REQ-337/346.
-### Criterios de aceptación
-3×12 con 40 kg en rango 8-12 → «Hoy: 42,5 kg × 8», precargado y editable. 12, 10, 9 → 40 kg y una repetición más. Sin historial no hay número. En descarga no sube. Sin RPE ni RIR en los textos.
-### Verificación sugerida
-`scripts/validate-workout-player.mjs`, `entreno.spec.js`, `repetir-entreno.spec.js`.
+**Estado: implementado.** `WORKOUT_PLAYER.progressionSuggestion()` (pura) usa las dos últimas sesiones del ejercicio (`recentPerformances()`): tope del rango → sube carga (2,5 kg; 5 kg en pierna pesada; 2 kg en mancuernas; máx. 10 %; 0,5 kg) y vuelve al mínimo; dentro del rango → una repetición más; bajo el mínimo → repite; dos veces bajo el mínimo → −5 %. Pausas de 21/42 días, descarga, modo suave, peso corporal y carga no numérica según el doc. Precarga las series (mecanismo de REQ-337) y se ve como «Hoy: 42,5 kg × 8» con su motivo en el reproductor y en la vista previa. No se guarda en el plan. PWA v276. ✓ `validate-workout-player.mjs`, `carga-sugerida.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-410 - Entreno: el plan nuevo conserva tu rutina
 

@@ -218,6 +218,15 @@
       (week.sessions||[]).forEach(session=>dates.push(session.date));
     });
     if(unique(dates).length!==dates.length)issues.push("El plan contiene fechas repetidas.");
+    // REQ-408: cada sesión de fuerza conserva sus ejercicios y su orden todo el
+    // plan; entre semanas solo cambia la dosis de la fase.
+    const routine=new Map();
+    weeks.forEach(week=>(week.sessions||[]).forEach(session=>{
+      if(session.type!=="strength"||!session.role)return;
+      const ids=(session.exercises||[]).map(exercise=>exercise.exerciseId||exercise.exercise_id).join("|");
+      if(!routine.has(session.role))routine.set(session.role,ids);
+      else if(routine.get(session.role)!==ids)issues.push(`La sesión ${session.name||session.role} cambia de ejercicios entre semanas.`);
+    }));
     return {ok:issues.length===0,issues:unique(issues)};
   }
 

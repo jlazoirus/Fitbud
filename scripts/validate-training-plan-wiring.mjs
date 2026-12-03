@@ -133,9 +133,13 @@ assert.ok(
   openGeneratorSrc.includes("trialFirstWeekOnly=hasActivePremiumTrial()&&!entitlement"),
   "El generador debe detectar trial activo sin plan pago."
 );
+// REQ-408: para todos (y por tanto también en trial) solo la semana 1 consulta al
+// coach; las semanas 2 a N se construyen en la app desde su rutina, sin coach.
+const routineWeeksSrc = extractFunctionSource(html, "buildRoutineWeeks");
 assert.ok(
-  openGeneratorSrc.includes("trialFirstWeekOnly&&index>0") && openGeneratorSrc.includes("fallbackOnly:true"),
-  "Durante trial, solo la primera semana debe usar generación premium; las posteriores van por alternativa validada."
+  openGeneratorSrc.includes("expectedWeeks[0]") && openGeneratorSrc.includes("buildRoutineWeeks(") &&
+    routineWeeksSrc.includes("fallbackOnly:true") && !routineWeeksSrc.includes("requestId"),
+  "Solo la primera semana debe usar generación premium; las posteriores se construyen sin coach."
 );
 const reviewHtmlSrc = extractFunctionSource(html, "trainingDraftReviewHtml");
 assert.ok(

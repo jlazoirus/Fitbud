@@ -589,6 +589,117 @@
     }
     return null;
   }
+  // REQ-409: lo registrado en las últimas sesiones de un ejercicio (la más
+  // reciente primero), para sugerir la carga y las repeticiones de hoy.
+  function recentPerformances(days,exerciseSlug,beforeDs,limit){
+    const out=[];
+    if(!days||!exerciseSlug)return out;
+    const dates=Object.keys(days).filter(ds=>!beforeDs||ds<beforeDs).sort().reverse();
+    for(const ds of dates){
+      if(out.length>=(limit||2))break;
+      const execution=days[ds]&&days[ds].workoutExecution;
+      const steps=execution&&Array.isArray(execution.steps)?execution.steps:[];
+      const step=steps.find(item=>item&&item.type==="strength"&&item.exerciseSlug===exerciseSlug&&
+        Array.isArray(item.sets)&&item.sets.some(set=>set&&set.done));
+      if(!step)continue;
+      out.push({date:ds,variation:step.variation||"",unit:step.unit||"reps",sets:step.sets.filter(set=>set&&set.done).map(set=>({
+        reps:set.reps==null?null:number(set.reps,null),
+        load:String(set.load==null?"":set.load).trim(),
+        rpe:set.rpe==null?null:number(set.rpe,null),
+      }))});
+    }
+    return out;
+  }
+  // Rango de repeticiones de la dosis: "8-12", "8-12 por lado", "30-45 s", "12".
+  function repRange(reps){
+    const m=String(reps||"").match(/(\d+)\s*(?:[-–]\s*(\d+))?/);
+    if(!m)return null;
+    const min=Number(m[1]),max=Number(m[2]||m[1]);
+    return min>0&&max>=min?{min,max}:null;
+  }
+  function numericLoad(load){
+    const m=String(load||"").trim().match(/^(\d+(?:[.,]\d+)?)\s*(?:kg)?$/i);
+    return m?Number(m[1].replace(",",".")):null;
+  }
+  function formatLoad(kg){
+    const r=Math.round(kg*2)/2;
+    return String(Number.isInteger(r)?r:r.toFixed(1)).replace(".",",");
+  }
+  const HEAVY_LOWER=/squat|sentadilla|deadlift|peso-muerto|leg-press|prensa|hip-thrust/;
+  // Cuánto subir: 5 kg en sentadilla, peso muerto, prensa y hip thrust; 2 kg en
+  // mancuernas; 2,5 kg el resto. Nunca más del 10 % ni, en modo suave, más de 2,5.
+  function loadIncrement(kg,exercise,gentle){
+    const slug=String(exercise&&exercise.slug||"");
+    const equipment=(Array.isArray(exercise&&exercise.equipment)?exercise.equipment:[]).join(" ").toLowerCase();
+    let inc=HEAVY_LOWER.test(slug)?5:/mancuern|dumbbell/.test(equipment+" "+slug)?2:2.5;
+    if(gentle)inc=Math.min(inc,2.5);
+    return Math.max(0.5,Math.min(inc,Math.floor(kg*0.1*2)/2||0.5));
+  }
+  // REQ-409: primero repeticiones, luego carga. Devuelve null sin historial o
+  // cuando la última vez fue otro ejercicio o variante: no se inventa una carga.
+  // ctx: {exercise, deload, gentle, daysSince, targetRpe}.
+  function progressionSuggestion(history,step,ctx){
+    const c=ctx||{};
+    const last=Array.isArray(history)?history[0]:null;
+    if(!last||!last.sets||!last.sets.length||!step)return null;
+    // Otra variante (más fácil o progresión) no sirve de referencia; sin variante = estándar.
+    const kindOf=v=>!v||v==="standard"||v==="substitution"?"standard":v;
+    if(kindOf(last.variation)!==kindOf(step.variation))return null;
+    if((last.unit||"reps")!==(step.unit||"reps"))return null;
+    const range=repRange(step.reps);
+    if(!range)return null;
+    const count=Array.isArray(step.sets)&&step.sets.length?step.sets.length:Math.max(1,number(step.prescribedSets,last.sets.length));
+    const lastSet=i=>last.sets[i]||last.sets[last.sets.length-1];
+    const reps=last.sets.map(set=>set.reps).filter(v=>v!=null);
+    const loads=last.sets.map(set=>numericLoad(set.load));
+    const numeric=loads.length&&loads.every(v=>v!=null&&v>0);
+    const bodyweight=c.exercise&&c.exercise.discipline==="bodyweight";
+    const rpes=last.sets.map(set=>set.rpe).filter(v=>v!=null);
+    const maxRpe=rpes.length?Math.max(...rpes):null;
+    const target=number(c.targetRpe!=null?c.targetRpe:step.targetRpe,null);
+    const below=set=>set.reps!=null&&set.reps<range.min;
+    const atTop=reps.length===last.sets.length&&reps.every(v=>v>=range.max);
+    const anyBelow=last.sets.some(below)||maxRpe!=null&&maxRpe>=10;
+    const sets=(fn)=>Array.from({length:count},(_,i)=>fn(lastSet(i),i));
+    const keepLoad=set=>String(set.load||"");
+    const days=number(c.daysSince,0);
+    if(days>42&&numeric){
+      return {kind:"comeback",message:"Volviste tras una pausa: baja un poco y vuelve a completar el rango",
+        sets:sets(set=>({reps:range.min,load:formatLoad(numericLoad(set.load)*0.9)}))};
+    }
+    if(days>21){
+      return {kind:"repeat",message:"Repite la carga de la última vez y completa el rango",
+        sets:sets(set=>({reps:Math.max(range.min,set.reps==null?range.min:Math.min(set.reps,range.max)),load:keepLoad(set)}))};
+    }
+    if(c.deload){
+      return {kind:"deload",message:"Semana de descarga: misma carga, sin subir",
+        sets:sets(set=>({reps:set.reps==null?range.min:Math.min(Math.max(set.reps,range.min),range.max),load:keepLoad(set)}))};
+    }
+    if(atTop&&!(target!=null&&maxRpe!=null&&maxRpe>target+1)){
+      if(c.gentle&&target!=null&&maxRpe!=null&&maxRpe>target){
+        return {kind:"repeat",message:"Repite la carga de la última vez y completa el rango",sets:sets(set=>({reps:range.max,load:keepLoad(set)}))};
+      }
+      if(!numeric||bodyweight){
+        return {kind:"reps",message:bodyweight?"Completaste el rango: prueba la progresión del ejercicio":"Completaste el rango: sube un poco la dificultad",
+          sets:sets(set=>({reps:range.max,load:keepLoad(set)})),offerProgression:!!bodyweight};
+      }
+      const base=Math.max(...loads);
+      const next=formatLoad(base+loadIncrement(base,c.exercise,c.gentle));
+      return {kind:"load",message:`Completaste todas las series: sube a ${next} kg`,sets:sets(()=>({reps:range.min,load:next}))};
+    }
+    if(anyBelow){
+      const previous=Array.isArray(history)?history[1]:null;
+      const twice=previous&&previous.sets&&previous.sets.some(below);
+      if(twice&&numeric){
+        return {kind:"down",message:"Baja un poco y vuelve a completar el rango",
+          sets:sets(set=>({reps:range.min,load:formatLoad(numericLoad(set.load)*0.95)}))};
+      }
+      return {kind:"repeat",message:"Repite la carga de la última vez y completa el rango",
+        sets:sets(set=>({reps:range.min,load:keepLoad(set)}))};
+    }
+    return {kind:"reps",message:"Misma carga, busca una repetición más",
+      sets:sets(set=>({reps:Math.min(range.max,(set.reps==null?range.min:set.reps)+1),load:keepLoad(set)}))};
+  }
   // REQ-417: el reproductor muestra una serie a la vez: la primera sin hacer.
   function focusSetIndex(step){
     if(!step||step.type!=="strength"||!Array.isArray(step.sets))return -1;
@@ -648,6 +759,8 @@
     progress,
     strengthTotals,
     lastPerformance,
+    recentPerformances,
+    progressionSuggestion,
     focusSetIndex,
     setEntryDefaults,
     lastLoggedSet,

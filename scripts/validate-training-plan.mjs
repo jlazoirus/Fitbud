@@ -74,6 +74,18 @@ for(const duration of [4,10]){
   }
   const plan={version:domain.VERSION,durationWeeks:duration,weeks};
   assert.equal(domain.validatePlan(plan,{durationWeeks:duration}).ok,true,`El plan de ${duration} semanas debe cerrar completo`);
+  // REQ-408: si una semana cambia los ejercicios o el orden de una sesión de fuerza, el plan no valida.
+  const strengthWeek=weeks.findIndex((week,index)=>index>0&&week.sessions.some(session=>session.type==="strength"));
+  const changed=JSON.parse(JSON.stringify(plan));
+  const session=changed.weeks[strengthWeek].sessions.find(item=>item.type==="strength");
+  session.exercises=[...session.exercises].reverse();
+  const check=domain.validatePlan(changed,{durationWeeks:duration});
+  assert.equal(check.ok,false,"Una sesión de fuerza con otro orden en otra semana no valida");
+  assert.match(check.issues.join(" "),/cambia de ejercicios entre semanas/);
+  // La descarga baja series pero conserva ejercicios: sigue siendo válida.
+  const deload=JSON.parse(JSON.stringify(plan));
+  deload.weeks[strengthWeek].sessions.filter(item=>item.type==="strength").forEach(item=>item.exercises.forEach(exercise=>{exercise.sets=Math.max(1,exercise.sets-1);}));
+  assert.equal(domain.validatePlan(deload,{durationWeeks:duration}).ok,true,"Cambiar la dosis no rompe la rutina");
 }
 
 const expected=expectedWeek(1,4,"strength");

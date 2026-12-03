@@ -2,7 +2,7 @@
 
 Solicitud de Jonathan del 16 de noviembre de 2026: «Los entrenamientos se deberían mantener constantes y deberían sugerirte ir incrementando el peso, sobre todo en el gimnasio. No deberían cambiar semana a semana: se sigue la misma rutina y se aumenta peso o una que otra repetición. El sistema lo debería sugerir por defecto. Hoy no lo hace».
 
-Estado: requerimientos pendientes. Cada REQ es una implementación y un commit. Orden: REQ-408 → 409 → 410.
+Estado: REQ-408 y REQ-409 implementados (2026-12-03); REQ-410 pendiente. Cada REQ es una implementación y un commit. Orden: REQ-408 → 409 → 410.
 
 ## Qué pasa hoy
 
