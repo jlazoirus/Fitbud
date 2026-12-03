@@ -94,7 +94,8 @@ jobs:
             mkdir -p smoke-artifacts
             adb install -r native/android/app/build/outputs/apk/release/app-release.apk
             adb logcat -c
-            cd smoke-artifacts && maestro test ../native/e2e/smoke.yaml --format junit --output maestro-report.xml --test-output-dir maestro || (adb logcat -d > logcat.txt; exit 1)
+            # Un reintento si adb pierde el emulador recién arrancado («device offline»); un cierre real de la app falla las dos veces.
+            cd smoke-artifacts && (maestro test ../native/e2e/smoke.yaml --format junit --output maestro-report.xml --test-output-dir maestro || (adb reconnect offline; adb wait-for-device; sleep 15; maestro test ../native/e2e/smoke.yaml --format junit --output maestro-report.xml --test-output-dir maestro)) || (adb logcat -d > logcat.txt; exit 1)
             adb logcat -d > smoke-artifacts/logcat.txt
             if grep -E "FATAL EXCEPTION|(Dominio|Contrato|Catálogo) compartid[oa] ausente" smoke-artifacts/logcat.txt; then echo "La app registró un error fatal al arrancar" && exit 1; fi
             test -n "$(find smoke-artifacts -name 'bienvenida*.png' -print -quit)"
