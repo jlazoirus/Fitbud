@@ -2315,26 +2315,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-406 - Nutrición: el primer menú repite lo que registraste
 
-**Estado: pendiente.** Depende de REQ-405. Reglas: `docs/nutrition-first-days.md`.
-
-### Origen
-Jonathan, 2026-11-16: las dietas se generan en base a lo que comes.
-### Problema
-El primer menú sale del catálogo y de preferencias declaradas, no de lo registrado.
-### Causa raíz
-`learnHabitualMeals()` exige 7 días registrados y 3 en meta (`HABIT_RULES`, `js/nutrition-domain.js:748`).
-### Objetivo
-El primer menú lleva en cada franja el plato que la persona ya come, con la porción ajustada.
-### Alcance
-Modo `intake`: aprende de los días completos del periodo, con 2 repeticiones y la mitad de los días, sin exigir meta. Aplica encima los cambios aceptados. Franjas sin hábito, con el catálogo. Solo platos con `dishSlug`.
-### Fuera de alcance
-Comidas fuera del catálogo (REQ-407); REQ-360 tras el primer menú.
-### Riesgos
-Repetir un plato que aleja de la meta: mandan el cierre del día y las restricciones.
-### Criterios de aceptación
-Desayuno repetido 2 de 3 días: el menú lo trae toda la semana con «Lo que sueles comer». Un cambio aceptado se ve en el menú. Un plato vetado no vuelve. Sin periodo, nada cambia.
-### Verificación sugerida
-`scripts/validate-habitual-meals.mjs`, `comidas-habituales.spec.js`, `primeros-dias.spec.js`.
+**Estado: implementado.** Hasta aplicar el primer menú tras «Tus primeros días» (`nutritionIntake.firstMenuAt`), los hábitos salen de los días completos del periodo con `learnHabitualMeals(history,{mode:"intake"})`: 2 repeticiones y la mitad de los días, sin exigir meta, solo platos del catálogo. `applyIntakeChanges()`/`applyIntakeAdjustments()` ponen encima los cambios aceptados (swap y fill cambian el plato; add y portion ajustan ingredientes). Restricciones y vetos mandan; luego vuelve REQ-360. PWA v273. ✓ `validate-habitual-meals.mjs`, `primer-menu-habitos.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-407 - Nutrición: tus comidas propias entran al menú
 

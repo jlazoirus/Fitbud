@@ -2,7 +2,7 @@
 
 Solicitud de Jonathan del 16 de noviembre de 2026: «Las dietas se deberían generar en base a lo que comes. Cuando recién comienzas, en vez de sugerirte de frente una dieta, durante unos tres o cinco días recopilamos cuáles son tus comidas diarias. Le avisamos antes al usuario. Luego analizamos qué come y le sugerimos algunos cambios. Eso siempre lo deberíamos hacer».
 
-Estado: REQ-404 y REQ-405 implementados; REQ-406 y REQ-407 pendientes. Decisiones cerradas por Jonathan el 16 de noviembre de 2026. Cada REQ es una implementación y un commit. Orden obligatorio: REQ-404 → 405 → 406 → 407.
+Estado: REQ-404, REQ-405 y REQ-406 implementados; REQ-407 pendiente. Decisiones cerradas por Jonathan el 16 de noviembre de 2026. Cada REQ es una implementación y un commit. Orden obligatorio: REQ-404 → 405 → 406 → 407.
 
 ## Qué pasa hoy
 
@@ -105,7 +105,7 @@ Reglas:
 - Se mantiene la etiqueta «Lo que sueles comer», las restricciones y la regla de no repetir plato en el día.
 - Después del primer menú sigue mandando REQ-360 con su ventana de 28 días.
 
-Alcance de REQ-406: platos que tienen `dishSlug` del catálogo.
+Alcance de REQ-406: platos que tienen `dishSlug` del catálogo. Implementado (2026-12-03): rige hasta aplicar el primer menú (`nutritionIntake.firstMenuAt`); `swap` y `fill` cambian el plato de la franja y `add`/`portion` ajustan ingredientes de ese plato antes del cierre del día.
 
 ## 4. Tus comidas propias entran al menú — REQ-407
 

@@ -847,7 +847,7 @@
         propose("swap",repeated,Object.fromEntries(Object.keys(to).map(key=>[key,to[key]-from[key]])),
           {replacement:meal.nombre,replacementSlug:meal.dishSlug});
       });
-      if(slot.missed>=2&&calorieGap>0)meals.forEach(meal=>propose("fill",meal,mealMacrosForTotals(meal),{}));
+      if(slot.missed>=2&&calorieGap>0)meals.forEach(meal=>propose("fill",meal,mealMacrosForTotals(meal),meal.dishSlug?{dishSlug:meal.dishSlug}:{}));
     });
     const types=new Set();
     const ranked=candidates.sort((a,b)=>(b.type==="add")-(a.type==="add")||b.impact-a.impact);
@@ -863,14 +863,19 @@
   // history: [{date:"YYYY-MM-DD", totals:{kcal,p,c,f}, target:{kcal,p,c,f},
   //            meals:[{slot_id, dishSlug?, nombre}]}] — solo comidas registradas.
   // Devuelve {ready, loggedDays, qualifiedDays, bySlot:{slot:{dishSlug,nombre,count,days,share}}}.
+  // REQ-406: el primer menú tras «Tus primeros días» parte de lo registrado en
+  // el periodo: días completos (ya filtrados por quien llama), sin exigir meta,
+  // con 2 repeticiones en la franja y en al menos la mitad de esos días. Solo
+  // platos del catálogo (con dishSlug); las comidas propias son REQ-407.
+  const INTAKE_HABIT_RULES={minLoggedDays:1,minQualifiedDays:0,minRepeats:2,minShare:0.5,requireGoal:false,requireSlug:true,shareOfAllDays:true};
   function learnHabitualMeals(history,opts){
-    const rules={...HABIT_RULES,...(opts||{})};
+    const rules={...HABIT_RULES,...(opts&&opts.mode==="intake"?INTAKE_HABIT_RULES:{}),...(opts||{})};
     const rows=(Array.isArray(history)?history:[])
       .filter(day=>day&&day.date&&Array.isArray(day.meals)&&day.meals.length)
       .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
     const seenDates=new Set();
     const logged=rows.filter(day=>!seenDates.has(day.date)&&seenDates.add(day.date));
-    const qualified=logged.filter(day=>dayMeetsMacroGoal(day.totals,day.target));
+    const qualified=rules.requireGoal===false?logged:logged.filter(day=>dayMeetsMacroGoal(day.totals,day.target));
     const result={ready:false,loggedDays:logged.length,qualifiedDays:qualified.length,bySlot:{}};
     if(logged.length<rules.minLoggedDays||qualified.length<rules.minQualifiedDays)return result;
     const perSlot=new Map();
@@ -881,7 +886,7 @@
         const nombre=String(meal&&(meal.nombre||meal.name)||"").trim();
         const slug=String(meal&&meal.dishSlug||"").trim();
         const key=slug||solverKey(nombre);
-        if(!slot||!key||seenSlots.has(slot))return;
+        if(!slot||!key||seenSlots.has(slot)||(rules.requireSlug&&!slug))return;
         seenSlots.add(slot);
         if(!perSlot.has(slot))perSlot.set(slot,{days:0,dishes:new Map()});
         const entry=perSlot.get(slot);
@@ -895,12 +900,58 @@
     perSlot.forEach((entry,slot)=>{
       const best=[...entry.dishes.values()].sort((a,b)=>b.count-a.count||a.lastRecency-b.lastRecency)[0];
       if(!best)return;
-      const share=best.count/entry.days;
+      const share=best.count/(rules.shareOfAllDays?qualified.length:entry.days);
       if(best.count<rules.minRepeats||share<rules.minShare)return;
       result.bySlot[slot]={dishSlug:best.dishSlug,nombre:best.nombre,count:best.count,days:entry.days,share:Number(share.toFixed(2))};
     });
     result.ready=Object.keys(result.bySlot).length>0;
     return result;
+  }
+
+  // REQ-406: los cambios aceptados en «Así comes» van encima de los hábitos.
+  // swap y fill cambian el plato de la franja (si es del catálogo); add y portion
+  // quedan como ajustes de ingredientes del plato de esa franja.
+  function applyIntakeChanges(learned,accepted){
+    const bySlot={...((learned&&learned.bySlot)||{})},adjust=[];
+    (Array.isArray(accepted)?accepted:[]).forEach(change=>{
+      if(!change||!change.slot)return;
+      if(change.type==="swap"&&change.replacementSlug){
+        bySlot[change.slot]={dishSlug:change.replacementSlug,nombre:change.replacement,count:0,days:0,share:0,change:"swap"};
+      }else if(change.type==="fill"&&change.dishSlug&&!bySlot[change.slot]){
+        bySlot[change.slot]={dishSlug:change.dishSlug,nombre:change.dish,count:0,days:0,share:0,change:"fill"};
+      }else if(change.type==="add"&&change.ingredient&&num(change.grams)>0){
+        adjust.push({slot:change.slot,dish:change.dish,type:"add",ingredient:change.ingredient,grams:num(change.grams)});
+      }else if(change.type==="portion"){
+        adjust.push({slot:change.slot,dish:change.dish,type:"portion",ingredient:change.ingredient||null,grams:num(change.grams),factor:num(change.factor)||null});
+      }
+    });
+    return {ready:Object.keys(bySlot).length>0||adjust.length>0,bySlot,adjust};
+  }
+  // Aplica los ajustes a las comidas de un día propuesto (antes del cierre del
+  // día). Solo toca la comida de la franja que sigue siendo el mismo plato.
+  function applyIntakeAdjustments(comidas,adjust){
+    const list=(Array.isArray(comidas)?comidas:[]).map(c=>({...c,ingredientes:(c.ingredientes||[]).map(line=>({...line}))}));
+    (Array.isArray(adjust)?adjust:[]).forEach(a=>{
+      const meal=list.find(c=>c.slot_id===a.slot&&solverKey(c.nombre)===solverKey(a.dish));
+      if(!meal)return;
+      const grams=line=>num(line.gramos!=null?line.gramos:line.grams);
+      const setGrams=(line,value)=>{const g=Math.max(5,Math.round(value/5)*5);if(line.gramos!=null)line.gramos=g;else line.grams=g;};
+      if(a.type==="add"){
+        const line=meal.ingredientes.find(l=>solverKey(l.nombre||l.name)===solverKey(a.ingredient));
+        if(line)setGrams(line,grams(line)+a.grams);
+        else meal.ingredientes.push({nombre:a.ingredient,gramos:Math.round(a.grams)});
+        meal.intakeChange=true;
+      }else if(a.type==="portion"){
+        if(a.ingredient){
+          const line=meal.ingredientes.find(l=>solverKey(l.nombre||l.name)===solverKey(a.ingredient));
+          if(line){setGrams(line,grams(line)+a.grams);meal.intakeChange=true;}
+        }else if(a.factor>0){
+          meal.ingredientes.forEach(line=>setGrams(line,grams(line)*a.factor));
+          meal.intakeChange=true;
+        }
+      }
+    });
+    return list;
   }
 
   // Normaliza ctx.habitualBySlot (objeto o Map) a Map slot → dishSlug.
@@ -1942,6 +1993,9 @@
     dayMeetsMacroGoal,
     analyzeIntakeDays,
     learnHabitualMeals,
+    INTAKE_HABIT_RULES,
+    applyIntakeChanges,
+    applyIntakeAdjustments,
   };
   root.FITBUD_NUTRITION_DOMAIN=FITBUD_NUTRITION_DOMAIN;
   // Exponer selectos como globals para call-sites de index.html que lo necesiten.

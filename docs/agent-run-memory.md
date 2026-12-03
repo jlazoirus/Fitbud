@@ -138,3 +138,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Pedido por Jonathan («continúa todo lo que puedas»). REQ-420 se publicó (`2fd3cf6`) con su OK mientras otra sesión tenía cambios preparados en la carpeta. Luego un agente nativo pasó el checkout principal a `native/NAT-72-device-smoke`, así que REQ-421 se hizo en un worktree propio de `main` (puerto 8973) con el lock compartido del repo.
 - Perfil con resumen arriba (nombre, ciclo, semana, cumplimiento, racha) y el estado de cada sección en una línea, sin precios. PWA v272. Sin operación manual pendiente. Con REQ-421 queda completa la serie REQ-415..423.
 - Aprendizaje: con agentes nativos en el checkout principal, trabajar los REQ web en un worktree de `main` evita pisarse; `agent-next-requirement.mjs` no corre ahí (`.git` es un archivo), el lock se escribe en el `.git` del repo principal.
+
+### 2026-12-03T14:09Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-421 publicado y REQ-406
+- REQ-421 publicado (`08c5923`, gate 136/136, 479 E2E) desde el worktree de `main`. Serie REQ-415..423 completa.
+- REQ-406: el primer menú tras «Tus primeros días» repite lo registrado (modo `intake` en `learnHabitualMeals()`), con los cambios aceptados encima; luego vuelve REQ-360 (`nutritionIntake.firstMenuAt`). Lógica en el módulo compartido `js/nutrition-domain.js`. PWA v273. Sin operación manual pendiente.
+- Aprendizaje: en E2E de hábitos hace falta sembrar `dishes`/`dish_ingredients` (el mock los trae vacíos) y `window.aiAvailable=()=>false` para el motor local; el patrón está en `comidas-habituales.spec.js`.
