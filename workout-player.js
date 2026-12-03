@@ -589,6 +589,42 @@
     }
     return null;
   }
+  // REQ-417: el reproductor muestra una serie a la vez: la primera sin hacer.
+  function focusSetIndex(step){
+    if(!step||step.type!=="strength"||!Array.isArray(step.sets))return -1;
+    return step.sets.findIndex(set=>!(set&&set.done));
+  }
+  // Con qué valores llega la serie: lo que ya tiene (escrito o precargado de la
+  // última vez); si no, lo de la serie anterior hecha hoy; si no, las
+  // repeticiones objetivo. Así registrar una serie correcta es un toque.
+  function setEntryDefaults(step,setIndex){
+    const sets=step&&Array.isArray(step.sets)?step.sets:[];
+    const set=sets[setIndex]||{};
+    let prev=null;
+    for(let index=Math.min(setIndex,sets.length)-1;index>=0;index--){
+      if(sets[index]&&sets[index].done){prev=sets[index];break;}
+    }
+    // Una serie hecha con otro ejercicio (antes de sustituirlo) no se arrastra.
+    if(prev&&prev.prefillFor&&step.exerciseSlug&&prev.prefillFor!==step.exerciseSlug)prev=null;
+    const own=set.reps==null||set.reps===""?null:number(set.reps,null);
+    const prevReps=prev&&prev.reps!=null&&prev.reps!==""?number(prev.reps,null):null;
+    const reps=own!=null?own:prevReps!=null?prevReps:number(step&&step.defaultReps,null);
+    const load=String(set.load==null?"":set.load).trim()||(prev?String(prev.load==null?"":prev.load).trim():"");
+    return {reps,load};
+  }
+  // La serie registrada más reciente de la sesión, para «Editar la serie anterior».
+  function lastLoggedSet(execution){
+    let best=null;
+    (execution&&Array.isArray(execution.steps)?execution.steps:[]).forEach((step,stepIndex)=>{
+      if(!step||step.type!=="strength"||!Array.isArray(step.sets))return;
+      step.sets.forEach((set,setIndex)=>{
+        if(!set||!set.done)return;
+        const at=Date.parse(set.completedAt||"")||0;
+        if(!best||at>=best.at)best={stepIndex,setIndex,at};
+      });
+    });
+    return best?{stepIndex:best.stepIndex,setIndex:best.setIndex}:null;
+  }
   function outcome(execution){
     if(!execution)return "pending";
     if(execution.status==="completed")return "completed";
@@ -612,6 +648,9 @@
     progress,
     strengthTotals,
     lastPerformance,
+    focusSetIndex,
+    setEntryDefaults,
+    lastLoggedSet,
     outcome,
   };
 })(typeof window!=="undefined"?window:globalThis);

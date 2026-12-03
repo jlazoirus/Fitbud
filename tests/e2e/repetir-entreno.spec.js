@@ -120,11 +120,12 @@ test("repetir el entreno de otro día, guardarlo, usarlo otro día y quitarlo", 
   await expect(app.locator(".routine-pill")).toHaveText("repetido");
   await startGuidedSession(page);
   await completeTimedBlock(page);
+  // REQ-417: se ve la serie en curso con lo de ese día; las demás ya lo traen guardado.
   const reps = (n) => app.locator(`input[aria-label^="Repeticiones, serie ${n}"]`);
-  const load = (n) => app.locator(`input[aria-label^="Carga o asistencia, serie ${n}"]`);
+  const load = (n) => app.locator(`input[aria-label^="Carga, serie ${n}"]`);
   await expect(reps(1)).toHaveValue("10");
   await expect(load(1)).toHaveValue("40");
-  await expect(reps(4)).toHaveValue("6");
-  await expect(load(4)).toHaveValue("50");
+  const fourth = await page.evaluate(() => { const ex = normalizedWorkoutExecution(current); const s = ex.steps[ex.currentStep].sets[3]; return [s.reps, s.load]; });
+  expect(fourth).toEqual([6, "50"]);
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });

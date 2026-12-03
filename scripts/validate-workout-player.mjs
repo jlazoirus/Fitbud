@@ -235,3 +235,42 @@ console.log("Reproductor validado: fuerza, cardio, plan personalizado, temporiza
   assert.equal(forged.steps.length,strength.steps.length+1,"Solo se conservan ejercicios de fuerza añadidos");
   console.log("REQ-262: ejercicio añadido a la sesión en curso.");
 }
+
+{
+  // REQ-417: una serie a la vez. La serie en foco es la primera sin hacer; llega
+  // con lo que ya tiene, con lo de la serie anterior de hoy o con el objetivo.
+  const execution=player.createExecution(strength,Date.now());
+  const index=execution.steps.findIndex(step=>step.type==="strength");
+  const step=execution.steps[index];
+  assert.equal(player.focusSetIndex(step),0,"Empieza por la primera serie");
+  assert.equal(player.focusSetIndex(execution.steps[0]),-1,"Un bloque por tiempo no tiene series");
+  assert.deepEqual(player.setEntryDefaults(step,0),{reps:step.defaultReps,load:""},"Sin historial: repeticiones objetivo y sin carga");
+
+  Object.assign(step.sets[0],{done:true,reps:9,load:"42,5",completedAt:"2026-11-26T10:00:00.000Z"});
+  assert.equal(player.focusSetIndex(step),1,"Registrada la primera, sigue la segunda");
+  assert.deepEqual(player.setEntryDefaults(step,1),{reps:9,load:"42,5"},"La segunda llega con lo de la primera");
+
+  Object.assign(step.sets[2],{reps:6,load:"50"});
+  assert.deepEqual(player.setEntryDefaults(step,2),{reps:6,load:"50"},"Lo precargado o escrito en la serie manda");
+  Object.assign(step.sets[2],{reps:null,load:""});
+  // Tras sustituir el ejercicio, la serie hecha con el anterior no se arrastra.
+  step.sets[0].prefillFor="otro-ejercicio";
+  assert.deepEqual(player.setEntryDefaults(step,1),{reps:step.defaultReps,load:""},"No hereda carga de otro ejercicio");
+  step.sets[0].prefillFor=step.exerciseSlug;
+  assert.deepEqual(player.setEntryDefaults(step,1),{reps:9,load:"42,5"});
+
+  // Las series hechas fuera de orden no cambian el foco: es la primera pendiente.
+  Object.assign(step.sets[2],{done:true,reps:8,load:"45",completedAt:"2026-11-26T10:04:00.000Z"});
+  assert.equal(player.focusSetIndex(step),1);
+  assert.deepEqual(player.lastLoggedSet(execution),{stepIndex:index,setIndex:2},"La última registrada es la más reciente");
+  Object.assign(step.sets[1],{done:true,reps:8,load:"45",completedAt:"2026-11-26T10:06:00.000Z"});
+  assert.deepEqual(player.lastLoggedSet(execution),{stepIndex:index,setIndex:1});
+
+  // Retomar: normalizar una ejecución guardada conserva las series registradas y el foco.
+  const resumed=player.normalizeExecution(JSON.parse(JSON.stringify(execution)),strength,Date.now());
+  const again=resumed.steps[index];
+  assert.deepEqual(again.sets.slice(0,3).map(set=>[set.done,set.reps,set.load]),[[true,9,"42,5"],[true,8,"45"],[true,8,"45"]],"Retomar conserva las series");
+  assert.equal(player.focusSetIndex(again),3,"Y sigue en la primera sin hacer");
+  assert.equal(player.lastLoggedSet(player.createExecution(strength,Date.now())),null,"Sin series registradas no hay anterior");
+  console.log("REQ-417: serie en foco, valores precargados y última serie registrada.");
+}

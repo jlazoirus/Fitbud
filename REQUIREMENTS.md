@@ -2528,7 +2528,7 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-417 - Entreno: el reproductor muestra una serie a la vez
 
-**Estado: implementado.** La serie en curso (`renderStrengthSet()` con rol) se ve grande con carga y repeticiones precargadas y un solo «Registrar serie»; las hechas y las que vienen, en una línea. Dosis en chips (ritmo con «baja · pausa · sube»), esfuerzo opcional, descanso con «Sigue», lo registrado y «Editar la serie anterior» (`editLastWorkoutSet()`). «Siguiente ejercicio» se destaca al terminar las series. PWA v268. ✓ `tests/e2e/reproductor-foco.spec.js`. Detalle en `docs/requirements-history.md`.
+**Estado: implementado.** Fuerza en modo foco: «Serie N de M» con carga y repeticiones ya puestas (lo de la última vez, la serie anterior o el objetivo) y un solo «Registrar serie» (`registerWorkoutSet()`); esfuerzo opcional y plegado. La última serie cierra el ejercicio. Descanso a pantalla completa con ±15 s, «Sigue» y «Editar la serie anterior» (corregir o desmarcar). Técnica, Sustituir y Molestia en chips. Mismo `workoutExecution`. PWA v268. ✓ `reproductor-foco.spec.js`, `entreno.spec.js`, `validate-workout-player.mjs`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-418 - Entreno: vista previa por bloques con la última vez
 

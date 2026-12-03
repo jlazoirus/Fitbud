@@ -14084,7 +14084,7 @@ Spec E2E nuevo y release gate.
 
 ## REQ-417 - Entreno: el reproductor muestra una serie a la vez
 
-**Estado: implementado (2026-12-03).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
+**Estado: implementado (2026-11-26).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-417»).
 
 ### Origen
 Jonathan, 2026-11-24, misma serie.
@@ -14104,6 +14104,8 @@ Ejecuciones guardadas con el formato actual; `entreno.spec.js`.
 Registrar una serie correcta: 1 toque. Retomar conserva las series.
 ### Verificación sugerida
 `validate-workout-player.mjs`, `entreno.spec.js`, `repetir-entreno.spec.js`.
+### Implementación
+`renderCurrentWorkoutStep()` pinta la serie en foco (`renderSetEntry()`), una fila de series hechas que se tocan para corregir y un «+» para añadir otra; `renderStrengthStepDone()` cubre sesiones guardadas con todas las series marcadas. `renderRestScreen()` corre sobre la barra de pestañas; `addWorkoutTimer()` admite −15 s. `openEditWorkoutSet()`/`undoWorkoutSet()` corrigen o desmarcan (reabre el ejercicio). `openWorkoutDiscomfort()` ofrece versión más fácil, cambiar, omitir o terminar con la molestia anotada. Sin cambios de datos ni migraciones.
 
 ## REQ-422 - Avisos en una ventana emergente
 
