@@ -13,7 +13,7 @@ npm ci
 npm start
 ```
 
-`npm run web` abre una vista local del mismo código React Native. `npm run ios` y `npm run android` abren un cliente de desarrollo instalado en un simulador o dispositivo. Para compilar ese cliente localmente se necesitan Xcode o Android SDK y `npx expo run:ios` / `npx expo run:android`. También puede generarse en EAS tras NAT-H2 y NAT-H5. Expo Go puede ir una versión de SDK por detrás durante la transición a SDK 58.
+`npm run web` abre una vista local del mismo código React Native. `npm run ios` y `npm run android` abren un cliente de desarrollo instalado en un simulador o dispositivo. Para compilar ese cliente localmente se necesitan Xcode o Android SDK y `npx expo run:ios` / `npx expo run:android`. Para probar en un teléfono, emulador o simulador sin cuentas de tienda, ver «Prueba en dispositivo» más abajo. Expo Go puede ir una versión de SDK por detrás durante la transición a SDK 58.
 
 ## Comprobaciones
 
@@ -44,12 +44,26 @@ npx eas-cli@27.9.0 project:info
 
 `native/.env.example` documenta los overrides públicos `EAS_PROJECT_ID` y `EXPO_OWNER` para un proyecto aislado de QA; configurar ambos al cambiar de cuenta. Un UUID inválido o un owner vacío detiene la configuración. No guardar credenciales en esos archivos.
 
-Los identificadores provisionales `club.evolvapp.app` se sustituyen con `IOS_BUNDLE_IDENTIFIER` y `ANDROID_PACKAGE_NAME` cuando NAT-H2 los confirme. Crear el proyecto no cierra NAT-H2/H5: aún faltan cuentas de tiendas, firma y credenciales push. Después de esos gates:
+El bundle id y package `club.evolvapp.app` quedó confirmado en NAT-H2 (2026-12-03); `IOS_BUNDLE_IDENTIFIER` y `ANDROID_PACKAGE_NAME` solo lo sustituyen para un proyecto aislado. Las cuentas de tienda (NAT-H2) y las credenciales push (NAT-H5) siguen pendientes, pero no hacen falta para probar en dispositivo.
 
-```sh
-npx eas-cli@27.9.0 build --profile development --platform android
-npx eas-cli@27.9.0 build --profile preview --platform all
-```
+## Prueba en dispositivo (NAT-72)
+
+Tres caminos, detallados en `../docs/native-migration/device-smoke.md`:
+
+- **CI:** `.github/workflows/native-smoke.yml` compila un APK release y lo arranca en un emulador con el flujo de Maestro `e2e/smoke.yaml`; iOS en simulador solo a mano. Deja la captura de la bienvenida como artefacto. Sin credenciales.
+- **APK en un teléfono o emulador:** solo `eas login`.
+
+  ```sh
+  npx eas-cli@27.9.0 build --profile preview --platform android
+  ```
+
+- **Simulador de iOS:** un Mac con Xcode, `npx expo run:ios --configuration Release`, o en EAS:
+
+  ```sh
+  npx eas-cli@27.9.0 build --profile development-simulator --platform ios
+  ```
+
+El perfil `preview` genera un APK en Android; `development-simulator` extiende `development` con `ios.simulator: true`. Ninguno necesita cuenta de Apple Developer ni Google Play.
 
 Las credenciales de firma se gestionan en EAS. El repositorio solo guarda identificadores públicos. Las actualizaciones quedan asociadas al proyecto de Evolv y conservan la política de compatibilidad `fingerprint`; la vinculación no publica un build ni una actualización OTA.
 
@@ -75,7 +89,7 @@ Las instalaciones npm de la raíz y de `native/` son independientes. `metro.conf
 
 Verificación del puente: TypeScript y ESLint verdes, 10 pruebas Jest en total (6 del puente), exportación de iOS/Android a bytecode Hermes y web completada. La vista web arranca a 390 × 844 sin errores ni desbordamiento, con los siete namespaces presentes y un cálculo de macros comprobado. Los casos de dominio cubren recetas, metas, plan de cuatro semanas, restauración de series/temporizador, pausa por ausencia y merge/conflicto entre dispositivos, conservando los snapshots de entrada.
 
-**NAT-21 conserva pendiente la aceptación en un dispositivo o simulador con Hermes.** Este Mac tiene Command Line Tools, pero no Xcode completo ni Android SDK. La cuenta y el proyecto Expo/EAS ya existen (NAT-29); la autenticación del terminal se comprueba por separado. El compilador `hermesc` incluido permite generar bytecode; no ejecuta la app. Tras NAT-H2/H5, generar un cliente de desarrollo, iniciar la app y comprobar el arranque sin errores en iOS y Android antes de cerrar la tarea. La migración aún no tiene autenticación ni pantallas de producto.
+**NAT-21 conserva pendiente la aceptación en un dispositivo o simulador con Hermes.** Este Mac tiene Command Line Tools, pero no Xcode completo ni Android SDK. La cuenta y el proyecto Expo/EAS ya existen (NAT-29); la autenticación del terminal se comprueba por separado. El compilador `hermesc` incluido permite generar bytecode; no ejecuta la app. La comprobación de arranque en iOS y Android ya no espera a NAT-H2/H5: se hace con los caminos de NAT-72 y su evidencia cierra la tarea. La migración aún no tiene autenticación ni pantallas de producto.
 
 La regresión web que precede al puente pasó 333/333 E2E y todos los checks funcionales del gate (120/121; el único fallo es la rama de trabajo, excepción documentada en `NATIVE_AGENT.md`). El fixture de recordatorios se verificó en las 24 horas UTC. Las evidencias locales están en `/Users/jonathan/.fitbros/qa-archive/native-kickoff/`.
 
