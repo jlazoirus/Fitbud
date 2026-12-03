@@ -138,3 +138,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Pedido por Jonathan («continúa todo lo que puedas»). REQ-420 se publicó (`2fd3cf6`) con su OK mientras otra sesión tenía cambios preparados en la carpeta. Luego un agente nativo pasó el checkout principal a `native/NAT-72-device-smoke`, así que REQ-421 se hizo en un worktree propio de `main` (puerto 8973) con el lock compartido del repo.
 - Perfil con resumen arriba (nombre, ciclo, semana, cumplimiento, racha) y el estado de cada sección en una línea, sin precios. PWA v272. Sin operación manual pendiente. Con REQ-421 queda completa la serie REQ-415..423.
 - Aprendizaje: con agentes nativos en el checkout principal, trabajar los REQ web en un worktree de `main` evita pisarse; `agent-next-requirement.mjs` no corre ahí (`.git` es un archivo), el lock se escribe en el `.git` del repo principal.
+
+### 2026-12-03T14:30Z · nativo · Claude Code (Mac) · NAT-72
+- Pedido por Jonathan tras registrar las decisiones D-1..D-11. Reclamo `2193b37` en `main` (`claude-mac-20261203`); trabajo en `native/NAT-72-device-smoke`, PR #140.
+- `native-smoke.yml`: APK release x86_64 en emulador API 35 con Maestro; corrida 47120423948 verde con `bienvenida.png`. La rama de prueba (#141, sin `training-plan.js`) falla en el job de Android (la bienvenida no aparece) y en los tests de `src/core`. iOS solo a mano, aún sin correr.
+- Pendiente manual: cerrar NAT-21 con evidencia de iOS (lanzar el workflow con `ios` tras fusionar) y la de Android de esta corrida.
+- Aprendizaje: Maestro 2.12 guarda `takeScreenshot` dentro de `--test-output-dir`; el script del emulator-runner corre cada línea por separado, así que los `cd` no se heredan.

@@ -1456,11 +1456,11 @@
         "docs/native-migration/device-smoke.md"
       ],
       "exclusiveGroup": "native-config",
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-mac-20261203",
       "claimedAt": "2026-12-03T13:48:30.811Z",
-      "doneAt": null,
-      "note": ""
+      "doneAt": "2026-12-03",
+      "note": "Android: corrida verde https://github.com/jlazoirus/Fitbud/actions/runs/47120423948 con captura de la bienvenida; fallo comprobado sin un módulo compartido (PR #141). iOS en simulador: workflow_dispatch con platform=ios tras fusionar."
     },
     {
       "id": "NAT-73",
