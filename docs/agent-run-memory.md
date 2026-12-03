@@ -143,3 +143,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - REQ-421 publicado (`08c5923`, gate 136/136, 479 E2E) desde el worktree de `main`. Serie REQ-415..423 completa.
 - REQ-406: el primer menú tras «Tus primeros días» repite lo registrado (modo `intake` en `learnHabitualMeals()`), con los cambios aceptados encima; luego vuelve REQ-360 (`nutritionIntake.firstMenuAt`). Lógica en el módulo compartido `js/nutrition-domain.js`. PWA v273. Sin operación manual pendiente.
 - Aprendizaje: en E2E de hábitos hace falta sembrar `dishes`/`dish_ingredients` (el mock los trae vacíos) y `window.aiAvailable=()=>false` para el motor local; el patrón está en `comidas-habituales.spec.js`.
+
+### 2026-12-03T14:33Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-406 publicado y REQ-407
+- REQ-406 publicado (`546ab0e`, gate 136/136; 484 E2E + `campana-origen` inestable ajeno).
+- REQ-407: las comidas propias repetidas entran al menú como comida fija de su franja, con porción ajustada (líneas escaladas o ×0,5–1,5). Corregido el historial del periodo, que mandaba en 0 las líneas por gramos (unidad «100g»). PWA v274. Sin operación manual pendiente.
+- Aprendizaje: en specs, tras un guardado de `prefs` esperar al estado en la página (`expect.poll` sobre `page.evaluate`), no a la petición del mock: el perfil en memoria cambia al llegar la respuesta.

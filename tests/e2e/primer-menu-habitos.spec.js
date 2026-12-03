@@ -29,11 +29,18 @@ const intakeDays = () => [
 ];
 const done = (accepted, extra = {}) => ({ version: 1, status: "done", startedAt: daysFromToday(-3), endedAt: todayYmd(), cycle: 1, ...(accepted ? { accepted } : {}), ...extra });
 
-async function boot(page, context, { intake, prefs = {}, offlineCoach = true } = {}) {
+// REQ-407: almuerzo registrado a mano (sin plato del catálogo) 2 de 3 días.
+const handLunch = (kcal) => ({ done: true, ovr: { name: "Arroz con pollo casero", kcal, p: 35, c: 80, f: 15 } });
+const ownDays = () => [
+  row(daysFromToday(-3), { desayuno: eaten(106, 450, 15), almuerzo: handLunch(600) }),
+  row(daysFromToday(-2), { desayuno: eaten(105, 450, 15), almuerzo: handLunch(700) }),
+  row(daysFromToday(-1), { desayuno: eaten(101, 450, 15), almuerzo: eaten(103, 600, 40) }),
+];
+async function boot(page, context, { intake, prefs = {}, offlineCoach = true, days } = {}) {
   const prompts = [], errors = collectConsoleErrors(page);
   page.on("request", (r) => { if (r.url().includes("/api/claude")) { try { prompts.push(JSON.stringify(r.postDataJSON())); } catch (_) { prompts.push(""); } } });
   const base = completePrefs({ planStartDate: daysFromToday(-4), planDurationWeeks: 4, planEndDate: daysFromToday(23), diet: ["omnivoro"], ...(intake ? { nutritionIntake: intake } : {}), ...prefs });
-  const mocks = await installMocks(context, { prefs: base, tables: { dishes: { rows: dishes }, dish_ingredients: { rows: lines }, day_log: { rows: intakeDays() }, plan_versions: { rows: [] } } });
+  const mocks = await installMocks(context, { prefs: base, tables: { dishes: { rows: dishes }, dish_ingredients: { rows: lines }, day_log: { rows: days || intakeDays() }, plan_versions: { rows: [] } } });
   await seedLoggedInUser(page); await autoDismissNudges(page); await gotoApp(page);
   await expect.poll(() => page.evaluate(() => nutritionReadyUser === uid() && !_authBusy && DB.loaded)).toBe(true);
   if (offlineCoach) await page.evaluate(() => { window.aiAvailable = () => false; });
@@ -68,7 +75,8 @@ for (const [width, offlineCoach] of [[320, true], [390, false], [1280, true]]) t
   // Aplicado el primer menú, vuelve a mandar REQ-360.
   await page.locator('#genwOut button[onclick="applyWeekPlan()"]').click();
   await expect.poll(() => lastPrefs(calls).nutritionIntake.firstMenuAt).toBe(todayYmd());
-  expect(await page.evaluate(() => habitualMealsForGeneration().intake)).toBeFalsy();
+  // El perfil en memoria se actualiza al responder el guardado.
+  await expect.poll(() => page.evaluate(() => !!habitualMealsForGeneration().intake)).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -102,5 +110,37 @@ test("sin periodo, nada cambia", async ({ page, context }) => {
   // Con el primer menú ya aplicado, tampoco.
   await page.evaluate(() => { profile.prefs.nutritionIntake = { version: 1, status: "done", startedAt: addDays(todayStr(), -3), endedAt: todayStr(), cycle: 1, firstMenuAt: todayStr() }; });
   expect(await page.evaluate(() => habitualMealsForGeneration().intake)).toBeFalsy();
+  expect(errors).toEqual([]);
+});
+
+for (const [width, offlineCoach] of [[320, true], [390, false]]) test(`REQ-407: tu almuerzo propio entra al menú con la porción ajustada (${width}px, ${offlineCoach ? "motor local" : "coach"})`, async ({ page, context }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const { calls, errors } = await boot(page, context, { intake: done(), days: ownDays(), offlineCoach });
+  const learned = await page.evaluate(() => habitualMealsForGeneration());
+  expect(learned.bySlot.almuerzo).toMatchObject({ nombre: "Arroz con pollo casero", dishSlug: null });
+  expect(learned.bySlot.almuerzo.values.kcal).toBe(650);
+  const week = await prepareWeek(page);
+  const lunches = week.map((d) => d.almuerzo);
+  expect(lunches.length).toBeGreaterThan(0);
+  for (const lunch of lunches) {
+    expect(lunch.nombre).toBe("Arroz con pollo casero");
+    expect([0.5, 0.75, 1, 1.25, 1.5]).toContain(lunch.portion);
+    expect(lunch.kcal).toBe(Math.round(650 * lunch.portion));
+  }
+  await expect(page.locator("#genwOut")).toContainText("Lo que sueles comer");
+  // No entra al catálogo compartido.
+  expect(calls.filter((c) => /dishes|dish_ingredients|ingredients/.test(c.table) && c.method !== "GET")).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("REQ-407: tras «No me gusta» deja de sugerirse", async ({ page, context }) => {
+  const { errors } = await boot(page, context, { intake: done(), days: ownDays() });
+  await prepareWeek(page);
+  // «No me gusta» sobre la comida del borrador (mismo camino que el botón de la revisión).
+  await page.evaluate(async () => { const c = window._genWeek.daysData[0].comidas.find((x) => x.slot_id === "almuerzo"); await blockDishFromProfile(c.nombre, null); });
+  await expect.poll(() => page.evaluate(() => (habitualBySlotForPrefs(migrateProfilePrefs(profile.prefs)) || {}).almuerzo)).toBeFalsy();
+  await page.evaluate(() => closeModal());
+  const week = await prepareWeek(page);
+  expect(week.map((d) => d.almuerzo && d.almuerzo.nombre)).not.toContain("Arroz con pollo casero");
   expect(errors).toEqual([]);
 });

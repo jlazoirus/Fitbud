@@ -867,7 +867,9 @@
   // el periodo: días completos (ya filtrados por quien llama), sin exigir meta,
   // con 2 repeticiones en la franja y en al menos la mitad de esos días. Solo
   // platos del catálogo (con dishSlug); las comidas propias son REQ-407.
-  const INTAKE_HABIT_RULES={minLoggedDays:1,minQualifiedDays:0,minRepeats:2,minShare:0.5,requireGoal:false,requireSlug:true,shareOfAllDays:true};
+  // REQ-407: también cuentan las comidas propias (sin dishSlug); se sirven con
+  // customHabitMeal() a partir de sus valores registrados.
+  const INTAKE_HABIT_RULES={minLoggedDays:1,minQualifiedDays:0,minRepeats:2,minShare:0.5,requireGoal:false,requireSlug:false,shareOfAllDays:true};
   function learnHabitualMeals(history,opts){
     const rules={...HABIT_RULES,...(opts&&opts.mode==="intake"?INTAKE_HABIT_RULES:{}),...(opts||{})};
     const rows=(Array.isArray(history)?history:[])
@@ -891,8 +893,13 @@
         if(!perSlot.has(slot))perSlot.set(slot,{days:0,dishes:new Map()});
         const entry=perSlot.get(slot);
         entry.days++;
-        const prev=entry.dishes.get(key)||{dishSlug:slug||null,nombre,count:0,lastRecency:recency};
+        const prev=entry.dishes.get(key)||{dishSlug:slug||null,nombre,count:0,lastRecency:recency,values:{kcal:0,p:0,c:0,f:0},valued:0,ingredientes:null};
         prev.count++;
+        // REQ-407: valores promedio y líneas de la vez más reciente, para servir
+        // una comida propia sin pasar por el catálogo.
+        const k=num(meal&&meal.kcal);
+        if(k>0){prev.values.kcal+=k;prev.values.p+=num(meal.p!=null?meal.p:meal.proteina_g);prev.values.c+=num(meal.c!=null?meal.c:meal.carbohidratos_g);prev.values.f+=num(meal.f!=null?meal.f:meal.grasa_g);prev.valued++;}
+        if(!prev.ingredientes&&Array.isArray(meal&&meal.ingredientes))prev.ingredientes=meal.ingredientes.filter(line=>line&&num(line.gramos!=null?line.gramos:line.grams)>0&&line.base);
         if(!prev.dishSlug&&slug)prev.dishSlug=slug;
         entry.dishes.set(key,prev);
       });
@@ -903,9 +910,44 @@
       const share=best.count/(rules.shareOfAllDays?qualified.length:entry.days);
       if(best.count<rules.minRepeats||share<rules.minShare)return;
       result.bySlot[slot]={dishSlug:best.dishSlug,nombre:best.nombre,count:best.count,days:entry.days,share:Number(share.toFixed(2))};
+      if(!best.dishSlug){
+        if(!best.valued)return void delete result.bySlot[slot];
+        const v=best.values,n=best.valued;
+        result.bySlot[slot].values={kcal:v.kcal/n,p:v.p/n,c:v.c/n,f:v.f/n};
+        if(best.ingredientes&&best.ingredientes.length)result.bySlot[slot].ingredientes=best.ingredientes;
+      }
     });
     result.ready=Object.keys(result.bySlot).length>0;
     return result;
+  }
+
+  // REQ-407: una comida propia habitual (sin plato del catálogo) entra al menú
+  // con su nombre y sus valores, con la porción ajustada a la meta de la franja.
+  // Con líneas por gramos se escalan con lineLimits()/clampStep(); solo con
+  // totales, un multiplicador de 0,5 a 1,5 en pasos de 0,25.
+  const CUSTOM_PORTIONS=[0.5,0.75,1,1.25,1.5];
+  function customHabitMeal(habit,slotId,slotTarget){
+    const v=habit&&habit.values;
+    const tk=num(slotTarget&&slotTarget.kcal);
+    if(!v||!(num(v.kcal)>0)||!(tk>0))return null;
+    const ratio=tk/num(v.kcal);
+    const lines=Array.isArray(habit.ingredientes)?habit.ingredientes:[];
+    const r1=x=>Math.round(num(x)*10)/10;
+    if(lines.length){
+      const scaled=lines.map(line=>{
+        const grams=num(line.gramos!=null?line.gramos:line.grams);
+        const limits=lineLimits({grams,raw:{}});
+        const g=clampStep(grams*ratio,limits);
+        const b=line.base||{};
+        return {nombre:line.nombre||line.name,gramos:g,kcal:num(b.kcal)*g/100,p:num(b.p)*g/100,c:num(b.c)*g/100,f:num(b.f)*g/100};
+      });
+      const t=scaled.reduce((sum,l)=>({kcal:sum.kcal+l.kcal,p:sum.p+l.p,c:sum.c+l.c,f:sum.f+l.f}),{kcal:0,p:0,c:0,f:0});
+      return {slot_id:slotId,nombre:habit.nombre,kcal:Math.round(t.kcal),proteina_g:r1(t.p),carbohidratos_g:r1(t.c),grasa_g:r1(t.f),
+        ingredientes:scaled.map(l=>({nombre:l.nombre,gramos:l.gramos})),habit:true,custom:true};
+    }
+    const portion=CUSTOM_PORTIONS.reduce((best,m)=>Math.abs(m-ratio)<Math.abs(best-ratio)?m:best,1);
+    return {slot_id:slotId,nombre:habit.nombre,kcal:Math.round(num(v.kcal)*portion),proteina_g:r1(num(v.p)*portion),carbohidratos_g:r1(num(v.c)*portion),grasa_g:r1(num(v.f)*portion),
+      ingredientes:[],habit:true,custom:true,portion};
   }
 
   // REQ-406: los cambios aceptados en «Así comes» van encima de los hábitos.
@@ -1996,6 +2038,7 @@
     INTAKE_HABIT_RULES,
     applyIntakeChanges,
     applyIntakeAdjustments,
+    customHabitMeal,
   };
   root.FITBUD_NUTRITION_DOMAIN=FITBUD_NUTRITION_DOMAIN;
   // Exponer selectos como globals para call-sites de index.html que lo necesiten.

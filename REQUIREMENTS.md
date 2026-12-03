@@ -2319,26 +2319,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-407 - Nutrición: tus comidas propias entran al menú
 
-**Estado: pendiente.** Depende de REQ-406. Reglas: `docs/nutrition-first-days.md`.
-
-### Origen
-Jonathan, 2026-11-16: el menú parte de lo que la persona come, esté o no en el catálogo.
-### Problema
-Lo registrado a mano, por foto o por gramos sin plato del catálogo nunca vuelve como sugerencia.
-### Causa raíz
-REQ-360 dejó fuera del motor local los platos sin `dishSlug`.
-### Objetivo
-Una comida propia repetida se sugiere en su franja con la porción ajustada.
-### Alcance
-Candidata con su nombre y valores. Con líneas por gramos, se escalan con `lineLimits()`/`clampStep()`. Solo con totales, multiplicador de 0,5 a 1,5 en pasos de 0,25. No entra al catálogo compartido.
-### Fuera de alcance
-Convertirla en receta, compartirla, lista de compra.
-### Riesgos
-Valores mal estimados repetidos toda la semana; restricciones sin ingredientes que revisar.
-### Criterios de aceptación
-«Arroz con pollo» registrado a mano 2 de 3 almuerzos aparece en los almuerzos del menú, con porción en rango y macros recalculados. Tras «No me gusta» deja de sugerirse. Otra cuenta no la ve.
-### Verificación sugerida
-`scripts/validate-habitual-meals.mjs`, `primeros-dias.spec.js` y release gate.
+**Estado: implementado.** Una comida propia (sin plato del catálogo) repetida en su franja es hábito con su nombre, sus valores promedio y sus líneas por gramos. `customHabitMeal()` la sirve con la porción ajustada a la meta de la franja: líneas escaladas con `lineLimits()`/`clampStep()` o, solo con totales, multiplicador de 0,5 a 1,5 en pasos de 0,25 («¾ de tu porción»). Entra como comida fija y el cierre del día cuadra el resto. «No me gusta» la saca; no entra al catálogo compartido. PWA v274. ✓ `validate-habitual-meals.mjs`, `primer-menu-habitos.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-408 - Entreno: la misma rutina de fuerza todas las semanas del plan
 

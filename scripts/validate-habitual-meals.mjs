@@ -159,7 +159,7 @@ console.log("REQ-360 comidas habituales de días en meta — OK");
   assert.equal(first.ready, true, "en modo intake bastan los días completos del periodo");
   assert.equal(first.bySlot.desayuno && first.bySlot.desayuno.dishSlug, "avena-mani-y-coco", "2 de 3 desayunos iguales es un hábito");
   assert.equal(first.bySlot.desayuno.count, 2);
-  assert.ok(!first.bySlot.almuerzo, "un almuerzo sin plato del catálogo queda para REQ-407");
+  assert.ok(!first.bySlot.almuerzo, "una comida propia sin valores registrados no se puede servir (REQ-407)");
   // 1 de 3: no alcanza las 2 repeticiones.
   const once = d.learnHabitualMeals([intake[0], day("2026-11-18", miss, huevos, "x"), day("2026-11-19", miss, { nombre: "Pan", slug: "pan" }, "y")], { mode: "intake" });
   assert.ok(!once.bySlot.desayuno, "una sola vez no es hábito");
@@ -187,4 +187,30 @@ console.log("REQ-360 comidas habituales de días en meta — OK");
   // Un plato distinto en la franja no recibe el ajuste.
   assert.equal(d.applyIntakeAdjustments([{ slot_id: "almuerzo", nombre: "Lomo saltado", ingredientes: [] }], withChanges.adjust)[0].ingredientes.length, 0);
   console.log("REQ-406 primer menú desde lo registrado (modo intake) — OK");
+}
+
+// ── REQ-407: comidas propias (sin plato del catálogo) entran al menú ─────────
+{
+  const own = (date, kcal, lines) => ({ date, totals: miss, target, meals: [
+    { slot_id: "almuerzo", nombre: "Arroz con pollo", dishSlug: null, kcal, p: 35, c: 80, f: 15, ingredientes: lines || [] },
+  ] });
+  const learned = d.learnHabitualMeals([own("2026-11-17", 600), own("2026-11-18", 700), { date: "2026-11-19", totals: miss, target, meals: [{ slot_id: "almuerzo", nombre: "Lomo saltado", kcal: 650 }] }], { mode: "intake" });
+  const lunch = learned.bySlot.almuerzo;
+  assert.ok(lunch && lunch.dishSlug === null, "«Arroz con pollo» registrado a mano 2 de 3 almuerzos es hábito");
+  assert.equal(lunch.values.kcal, 650, "con el promedio de lo registrado");
+  // Solo con totales: multiplicador de 0,5 a 1,5 en pasos de 0,25.
+  const meal = d.customHabitMeal(lunch, "almuerzo", { kcal: 800 });
+  assert.equal(meal.portion, 1.25);
+  assert.equal(meal.kcal, Math.round(650 * 1.25));
+  assert.equal(meal.habit, true);
+  assert.equal(d.customHabitMeal(lunch, "almuerzo", { kcal: 100 }).portion, 0.5, "nunca menos de media porción");
+  assert.equal(d.customHabitMeal(lunch, "almuerzo", { kcal: 5000 }).portion, 1.5, "ni más de una y media");
+  // Con líneas por gramos: se escalan y los macros salen de cada línea.
+  const lines = [{ nombre: "Arroz blanco cocido", gramos: 200, base: { kcal: 130, p: 2.7, c: 28, f: 0.3 } }, { nombre: "Pechuga de pollo", gramos: 150, base: { kcal: 165, p: 31, c: 0, f: 3.6 } }];
+  const withLines = d.learnHabitualMeals([own("2026-11-17", 507.5, lines), own("2026-11-18", 507.5, lines)], { mode: "intake" }).bySlot.almuerzo;
+  const scaled = d.customHabitMeal(withLines, "almuerzo", { kcal: 760 });
+  assert.deepEqual(scaled.ingredientes.map((l) => l.gramos), [300, 225], "1,5 × cada línea, en pasos de 5 g");
+  assert.equal(scaled.kcal, Math.round(130 * 3 + 165 * 2.25));
+  assert.equal(d.customHabitMeal({ nombre: "x" }, "almuerzo", { kcal: 500 }), null, "sin valores no hay comida");
+  console.log("REQ-407 comidas propias en el menú — OK");
 }
