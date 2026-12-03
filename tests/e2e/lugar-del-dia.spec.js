@@ -2,7 +2,7 @@
 // cambiar el perfil. La sesión del plan se adapta al lugar: mismos días y
 // mismos grupos musculares; el resto de la semana sigue igual.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, daysFromToday, trainingDaysIncludingToday } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, daysFromToday, trainingDaysIncludingToday, workoutMore } from "./helpers.js";
 
 // Todos los ejercicios de la sesión se pueden hacer en ese lugar.
 const allDoableAt = (page, ds, place) =>
@@ -30,11 +30,13 @@ test.describe("Entreno: lugar de un día", () => {
     await expect(nombre).toContainText("Gimnasio ·");
     const sesion = (await nombre.innerText()).replace(/^Gimnasio · /, "").trim();
     const sessionId = await page.evaluate(d => effectiveWorkout(d).workout.id, manana);
-    await expect(app).toContainText("Adaptar mañana:");
     await expect(app.locator(".wk-location")).toHaveText("Lugar: Gimnasio");
 
-    await page.getByRole("button", { name: "En casa", exact: true }).click();
+    // REQ-418: adaptar el día está en «···», agrupado bajo «Adaptar mañana».
+    await workoutMore(page);
     const overlay = page.locator("#overlay");
+    await expect(overlay.locator(".wk-more-h").filter({ hasText: "Adaptar mañana" })).toHaveCount(1);
+    await overlay.getByRole("button", { name: "En casa", exact: true }).click();
     await expect(overlay).toContainText("¿Dónde entrenas mañana?");
     await expect(overlay.getByRole("button", { name: /Gimnasio · tu plan ✓/ })).toBeVisible();
     await overlay.getByRole("button", { name: /^Casa/ }).click();
@@ -51,7 +53,7 @@ test.describe("Entreno: lugar de un día", () => {
       .poll(() => calls.filter((c) => c.table === "day_log" && c.payload && c.payload.log_date === manana).map((c) => c.payload.state.trainingPlace).at(-1))
       .toBe("home");
 
-    await page.getByRole("button", { name: "Volver al gimnasio" }).click();
+    await workoutMore(page, "Volver al gimnasio");
     await expect(nombre).toContainText(`Gimnasio · ${sesion}`);
     await expect(app.locator(".wk-location")).toHaveText("Lugar: Gimnasio");
     expect(await page.evaluate((d) => dayState(d).trainingPlace, manana)).toBeUndefined();
@@ -67,7 +69,9 @@ test.describe("Entreno: lugar de un día", () => {
 
     await page.locator("#tabs").getByText("Entreno").click();
     const app = page.locator("#app");
-    await expect(app).toContainText("Adaptar hoy:");
+    await workoutMore(page);
+    await expect(page.locator("#overlay .wk-more-h").filter({ hasText: "Adaptar hoy" })).toHaveCount(1);
+    await page.evaluate(() => closeModal());
     // El coach (adaptar_entreno con "equipo") abre la misma hoja.
     await page.evaluate(() => openWorkoutContingency(todayStr(), "equipo"));
     const overlay = page.locator("#overlay");
@@ -77,7 +81,7 @@ test.describe("Entreno: lugar de un día", () => {
     // Aire libre usa las mismas sesiones de peso corporal que un perfil de aire libre.
     await expect(app.locator(".workout .name").first()).toContainText("Peso corporal ·");
 
-    await page.getByRole("button", { name: "Cambiar lugar" }).click();
+    await workoutMore(page, "Cambiar lugar");
     await overlay.getByRole("button", { name: /^Casa/ }).click();
     await expect(app.locator(".workout .name").first()).toContainText("Peso corporal ·");
     const today = await page.evaluate(() => todayStr());
@@ -114,13 +118,13 @@ test.describe("Entreno: lugar de un día", () => {
     const nombre = app.locator(".workout .name").first();
     await expect(nombre).toContainText("Correr ·");
 
-    await page.getByRole("button", { name: "Cambiar entrenamiento" }).click();
+    await workoutMore(page, "Cambiar entrenamiento");
     const overlay = page.locator("#overlay");
     await overlay.getByRole("button", { name: /^Gimnasio · Full body A/ }).click();
     await expect(nombre).toContainText("Gimnasio · Full body A");
     await expect(app.locator(".wk-location")).toHaveText("Lugar: Gimnasio");
 
-    await page.getByRole("button", { name: "En casa", exact: true }).click();
+    await workoutMore(page, "En casa");
     await expect(overlay.getByRole("button", { name: /Gimnasio · tu plan ✓/ })).toBeVisible();
     await overlay.getByRole("button", { name: /^Casa/ }).click();
     await expect(nombre).toContainText("Peso corporal · Full body A");
@@ -128,7 +132,7 @@ test.describe("Entreno: lugar de un día", () => {
     expect(await allDoableAt(page, await page.evaluate(() => todayStr()), "home")).toBe(true);
 
     // Con el día en casa, "Cambiar entrenamiento" ofrece las sesiones de casa.
-    await page.getByRole("button", { name: "Cambiar entrenamiento" }).click();
+    await workoutMore(page, "Cambiar entrenamiento");
     await expect(overlay.getByRole("button", { name: /^Peso corporal · Full body B/ })).toBeVisible();
     expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
   });
@@ -153,8 +157,8 @@ test.describe("Entreno: lugar de un día", () => {
     const proxima = await page.evaluate(() => strengthSessionForSportDay(todayStr()));
     expect(proxima).toBeTruthy();
 
-    // Un toque: "En casa" está a la vista en el día de carrera.
-    await page.getByRole("button", { name: "En casa", exact: true }).click();
+    // REQ-418: "En casa" está en «···» (dos toques) también en el día de carrera.
+    await workoutMore(page, "En casa");
     const overlay = page.locator("#overlay");
     await expect(overlay).toContainText("¿Dónde entrenas hoy?");
     await expect(overlay).toContainText("Correr ·");
@@ -170,7 +174,7 @@ test.describe("Entreno: lugar de un día", () => {
       .toBe("home");
 
     // "Volver al plan" recupera la carrera y quita el lugar del día.
-    await page.getByRole("button", { name: "Volver al plan" }).click();
+    await workoutMore(page, "Volver al plan");
     await expect(nombre).toContainText("Correr ·");
     expect(await page.evaluate((d) => dayState(d).trainingPlace, today_)).toBeUndefined();
     expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);

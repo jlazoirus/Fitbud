@@ -2532,24 +2532,7 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-418 - Entreno: vista previa por bloques con la última vez
 
-**Estado: pendiente.** Mostrar «Hoy» depende de REQ-409. Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
-
-### Origen
-Jonathan, 2026-11-24, misma serie.
-### Problema
-«Iniciar entreno» compite con siete bloques en la pestaña.
-### Objetivo
-Ver el entreno como bloques numerados con miniatura, dosis y «La última vez» por ejercicio; «Iniciar entreno» fijo.
-### Alcance
-`renderWorkout()` (`app/index.html:8265`). Personalizar, adaptar y registrar otra actividad en «···».
-### Fuera de alcance
-Cambiar la rutina, cargas sugeridas.
-### Riesgos
-Accesos que hoy prueban specs de contingencia.
-### Criterios de aceptación
-Una acción destacada; las secundarias a dos toques.
-### Verificación sugerida
-`entreno.spec.js`, `coach-rutina.spec.js`, `entreno-casa.spec.js`.
+**Estado: implementado.** Antes de empezar, `workoutPlanSummaryHtml()` muestra bloques numerados (calentamiento, principal, vuelta a la calma); cada ejercicio con miniatura, dosis y «La última vez», y al tocarlo su técnica. «Iniciar entreno» es la única acción lima, fija sobre las pestañas. Volver al plan, cambiar, editar, adaptar, registrar otra actividad y personalizar van en «···» (`openWorkoutMore()`). «Hoy» espera a REQ-409. PWA v269. ✓ `vista-previa-entreno.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-419 - Nutrición: cada comida es una tarjeta con su plato y un solo «Registrar»
 

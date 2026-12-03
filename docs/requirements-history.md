@@ -14107,6 +14107,29 @@ Registrar una serie correcta: 1 toque. Retomar conserva las series.
 ### Implementación
 `renderCurrentWorkoutStep()` pinta la serie en foco (`renderSetEntry()`), una fila de series hechas que se tocan para corregir y un «+» para añadir otra; `renderStrengthStepDone()` cubre sesiones guardadas con todas las series marcadas. `renderRestScreen()` corre sobre la barra de pestañas; `addWorkoutTimer()` admite −15 s. `openEditWorkoutSet()`/`undoWorkoutSet()` corrigen o desmarcan (reabre el ejercicio). `openWorkoutDiscomfort()` ofrece versión más fácil, cambiar, omitir o terminar con la molestia anotada. Sin cambios de datos ni migraciones.
 
+## REQ-418 - Entreno: vista previa por bloques con la última vez
+
+**Estado: implementado (2026-12-02).** Mostrar «Hoy» depende de REQ-409. Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-418»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+«Iniciar entreno» compite con siete bloques en la pestaña.
+### Objetivo
+Ver el entreno como bloques numerados con miniatura, dosis y «La última vez» por ejercicio; «Iniciar entreno» fijo.
+### Alcance
+`renderWorkout()` (`app/index.html:8265`). Personalizar, adaptar y registrar otra actividad en «···».
+### Fuera de alcance
+Cambiar la rutina, cargas sugeridas.
+### Riesgos
+Accesos que hoy prueban specs de contingencia.
+### Criterios de aceptación
+Una acción destacada; las secundarias a dos toques.
+### Verificación sugerida
+`entreno.spec.js`, `coach-rutina.spec.js`, `entreno-casa.spec.js`.
+### Implementación
+`workoutPlanSummaryHtml()` agrupa la prescripción en bloques; `exerciseThumbHtml()` toma el póster o la primera foto de la demostración (sin demostración, un ícono). La sección «Vista previa de ejercicios» solo queda para sesiones sin fuerza. `workoutMoreItems()`/`openWorkoutMore()` reúnen las acciones que antes eran botones sueltos, con sus mismas condiciones; la sugerencia «Personalizar» (REQ-287) y la entrada «Cuéntame cómo entrenas» (REQ-359) pasan al menú, y el bloque vacío de «Actividad registrada» se oculta si hay entreno por iniciar. `.wk-start-bar` fija «Iniciar entreno» y las señales para detenerse (REQ-287); al empezar, la vista se desplaza al reproductor (antes ocurría por haber bajado hasta el botón). Specs: helper `workoutMore()`.
+
 ## REQ-422 - Avisos en una ventana emergente
 
 **Estado: implementado (2026-11-24).**

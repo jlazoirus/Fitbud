@@ -8,7 +8,7 @@ import {
   gotoApp,
   autoDismissNudges,
   daysFromToday,
-  USER_ID,
+  USER_ID, workoutMore,
 } from "./helpers.js";
 
 const meal = (done) => ({ done, ovr: { name: "Comida del plan", kcal: 500, p: 30, c: 50, f: 15 } });
@@ -49,7 +49,7 @@ test.describe("Racha — animación al registrar (REQ-283)", () => {
     await expect(pop(page)).toContainText("Falta el entreno");
 
     await page.locator("#tabs").getByText("Entreno").click();
-    await page.getByRole("button", { name: "Me perdí el entreno" }).click();
+    await workoutMore(page, "Me perdí el entreno");
     await page.locator("#overlay").getByRole("button", { name: /Convertir en descanso/ }).click();
     await expect(pop(page)).toHaveClass(/sp-day/);
     await expect(pop(page)).toContainText("Día 4 sumado");

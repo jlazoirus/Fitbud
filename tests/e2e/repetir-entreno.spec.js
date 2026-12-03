@@ -2,7 +2,7 @@
 // ejercicios, series y repeticiones, y guardarlo para elegirlo otro día desde
 // "Cambiar entrenamiento".
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, completeTimedBlock } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, completeTimedBlock, workoutMore } from "./helpers.js";
 
 const strengthSlugs = (page) => page.evaluate(() => workoutPrescription(current).steps.filter((s) => s.type === "strength").map((s) => s.exerciseSlug));
 
@@ -46,7 +46,7 @@ test("repetir el entreno de otro día, guardarlo, usarlo otro día y quitarlo", 
   expect(seed.a && seed.b && seed.a !== seed.b).toBeTruthy();
 
   // 1) Repetir uno reciente desde "Cambiar entrenamiento".
-  await app.getByRole("button", { name: "Cambiar entrenamiento" }).click();
+  await workoutMore(page, "Cambiar entrenamiento");
   await expect(overlay).toContainText("Repetir uno reciente");
   const recentRow = overlay.locator(".wk-copy-row").filter({ hasText: `${seed.weekday} ` }).filter({ hasText: seed.name });
   // Ayer también aparece: los recientes van del más nuevo al más antiguo.
@@ -56,7 +56,7 @@ test("repetir el entreno de otro día, guardarlo, usarlo otro día y quitarlo", 
   await recentRow.locator("button.opt").click();
   await expect(app.locator(".routine-pill")).toHaveText("repetido");
   await expect(app.locator(".workout .name")).toContainText(seed.name);
-  expect(await app.locator(".exercise-card").evaluateAll(cards => cards.map(card => card.dataset.exercise))).toEqual([seed.a, seed.b]);
+  expect(await app.locator(".wk-ex").evaluateAll(cards => cards.map(card => card.dataset.exercise))).toEqual([seed.a, seed.b]);
   await expect(app.locator(".wk-repeat-line")).toContainText(`Repites tu entreno del ${seed.weekday.toLowerCase()}`);
   expect(await strengthSlugs(page)).toEqual([seed.a, seed.b]);
   // Mismas series y repeticiones que ese día (4 series de 6-10; 2 de 12).
@@ -66,7 +66,7 @@ test("repetir el entreno de otro día, guardarlo, usarlo otro día y quitarlo", 
   await expect.poll(() => calls.filter((c) => c.table === "day_log" && c.payload && c.payload.state && c.payload.state.repeatWorkout).length).toBeGreaterThan(0);
 
   // 2) Guardarlo con nombre: aparece en "Tus entrenamientos guardados" y se sincroniza en el perfil.
-  await app.getByRole("button", { name: "Cambiar entrenamiento" }).click();
+  await workoutMore(page, "Cambiar entrenamiento");
   await recentRow.getByRole("button", { name: /^Guardar el entreno del/ }).click();
   await expect(overlay).toContainText("Guardar entrenamiento");
   await expect(overlay.locator("#saved_workout_name")).toHaveValue(`${seed.name} del ${seed.weekday.toLowerCase()}`.slice(0, 40));
@@ -92,18 +92,18 @@ test("repetir el entreno de otro día, guardarlo, usarlo otro día y quitarlo", 
   });
   expect(restDay).toBeTruthy();
   await page.evaluate((d) => { current = d; render(); }, restDay);
-  await app.getByRole("button", { name: "Cambiar entrenamiento" }).click();
+  await workoutMore(page, "Cambiar entrenamiento");
   await overlay.locator(".wk-copy-row").filter({ hasText: "Push pesado" }).locator("button.opt").click();
   await expect(app.locator(".wk-repeat-line")).toContainText("Tu entreno guardado: Push pesado");
   await expect(app.locator(".workout .name")).toContainText("Push pesado");
-  expect(await app.locator(".exercise-card").evaluateAll(cards => cards.map(card => card.dataset.exercise))).toEqual([seed.a, seed.b]);
+  expect(await app.locator(".wk-ex").evaluateAll(cards => cards.map(card => card.dataset.exercise))).toEqual([seed.a, seed.b]);
   expect(await strengthSlugs(page)).toEqual([seed.a, seed.b]);
   // Elegir una sesión del plan deja de repetirlo.
-  await app.getByRole("button", { name: "Volver al plan" }).click();
+  await workoutMore(page, "Volver al plan");
   expect(await page.evaluate(() => [dayState(current).repeatWorkout, dayState(current).customExercises, isStrengthWorkout(effectiveWorkout(current).workout)])).toEqual([undefined, undefined, false]);
 
   // 4) Quitar un guardado.
-  await app.getByRole("button", { name: "Cambiar entrenamiento" }).click();
+  await workoutMore(page, "Cambiar entrenamiento");
   page.once("dialog", (dialog) => dialog.accept());
   await overlay.getByRole("button", { name: "Quitar Push pesado" }).click();
   await expect(overlay).not.toContainText("Tus entrenamientos guardados");

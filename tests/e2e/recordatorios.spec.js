@@ -1,7 +1,7 @@
 // REQ-265: el recordatorio de entreno (api/notify.js) no conoce el plan; la app
 // guarda en cada día si es de descanso para que el servidor no avise de más.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, daysFromToday, USER_ID } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, daysFromToday, USER_ID, workoutMore } from "./helpers.js";
 
 test("el día guarda restDay: falso con sesión prescrita, verdadero al convertirlo en descanso", async ({ page, context }) => {
   await installMocks(context);
@@ -15,7 +15,7 @@ test("el día guarda restDay: falso con sesión prescrita, verdadero al converti
   const before = await page.evaluate(() => { const ds = todayStr(); commitDay(ds); return S.days[ds].restDay; });
   expect(before).toBe(false);
 
-  await page.getByRole("button", { name: "Me perdí el entreno" }).click();
+  await workoutMore(page, "Me perdí el entreno");
   await page.locator("#overlay").getByRole("button", { name: /Convertir en descanso/ }).click();
   await expect(page.locator("#app")).toContainText("Descanso");
   const after = await page.evaluate(() => { const st = S.days[todayStr()]; return { restDay: st.restDay, override: st.workoutOverride }; });

@@ -4,7 +4,7 @@
 // El plan decide la sesión del día (y puede incluir bloque de cardio), así que
 // el test lee el total de bloques de la UI y completa los que haya.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, completeTimedBlock, completePrefs, registerRemainingSets, registerAllStrength } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, completeTimedBlock, completePrefs, registerRemainingSets, registerAllStrength, workoutMore } from "./helpers.js";
 
 // REQ-417: una serie a la vez. Registra `count` series con un toque cada una y
 // salta el descanso que corre después de cada una.
@@ -505,7 +505,8 @@ test.describe("Última carga", () => {
       return step.exerciseSlug;
     });
     expect(slug).toBeTruthy();
-    await expect(app.locator(".plan-last").first()).toHaveText("Última vez 42.5 kg");
+    // REQ-418: cada ejercicio de la vista previa dice cómo le fue la última vez.
+    await expect(app.locator(".wk-ex .plan-last").first()).toHaveText("La última vez: 40 kg × 8, 42.5 kg × 7");
 
     await startGuidedSession(page);
     await completeTimedBlock(page);
@@ -684,15 +685,16 @@ test.describe("Sesión en curso", () => {
     const app = page.locator("#app");
     // Antes de empezar se ve la línea del plan y la tarjeta del entrenamiento.
     const planLine = app.locator("button.wk-planline");
+    const more = app.getByRole("button", { name: "Más opciones del entreno" });
     await expect(planLine).toBeVisible();
-    await expect(app.getByRole("button", { name: "Cambiar entrenamiento" })).toBeVisible();
+    await expect(more).toBeVisible();
 
     await startGuidedSession(page);
     const details = app.locator("details.wk-context");
     await expect(details).toHaveCount(1);
     await expect(details).not.toHaveAttribute("open", /.*/);
     await expect(planLine).toBeHidden();
-    await expect(app.getByRole("button", { name: "Cambiar entrenamiento" })).toBeHidden();
+    await expect(more).toBeHidden();
     // El reproductor queda justo después de la cabecera del día, antes del desplegable.
     const order = await page.evaluate(() => {
       const overview = document.querySelector("#app .player-overview");
@@ -704,7 +706,7 @@ test.describe("Sesión en curso", () => {
     // Abrirlo muestra lo de siempre y sigue abierto tras una acción del reproductor.
     await details.locator("summary").click();
     await expect(planLine).toBeVisible();
-    await expect(app.getByRole("button", { name: "Cambiar entrenamiento" })).toBeVisible();
+    await expect(more).toBeVisible();
     await page.getByRole("button", { name: "Ahora no" }).click();
     await expect(app.locator("details.wk-context")).toHaveAttribute("open", "");
 
@@ -1202,15 +1204,11 @@ test.describe("Plan compacto", () => {
     await expect(app.locator(".wk-location")).toHaveText("Lugar: Gimnasio");
     await expect(app.locator(".wk-safety-line")).toContainText("Detente si notas dolor");
 
-    // Sugerencia única para personalizar: al descartarla no vuelve.
-    const hint = app.locator(".wk-hint");
-    await expect(hint).toBeVisible();
-    await hint.getByRole("button", { name: "Ocultar sugerencia" }).click();
-    await expect(hint).toHaveCount(0);
-    await gotoApp(page);
-    await page.locator("#tabs").getByText("Entreno").click();
-    await expect(app.locator("button.wk-planline")).toBeVisible();
+    // REQ-418: personalizar ya no es una sugerencia suelta: vive en «···».
     await expect(app.locator(".wk-hint")).toHaveCount(0);
+    await workoutMore(page);
+    await expect(page.locator("#overlay").getByRole("button", { name: "Personalizar el plan", exact: true })).toBeVisible();
+    await page.evaluate(() => closeModal());
 
     // La cuenta atrás recuerda las señales completas.
     await page.getByRole("button", { name: "Iniciar entreno" }).click();
@@ -1267,8 +1265,13 @@ test.describe("REQ-396 Iniciar entreno", () => {
     await expect(start).toBeVisible();
     await expect(app.locator(".btn-accent:visible")).toHaveCount(1);
     await expect(app.locator(".btn-accent:visible")).toHaveText("Iniciar entreno");
-    await expect(app.getByRole("button", { name: /Registrar otra actividad/ })).toBeVisible();
-    await expect(app.getByRole("button", { name: "Me perdí el entreno" })).toBeVisible();
+    // REQ-418: lo secundario está a dos toques, en «···».
+    await workoutMore(page);
+    const sheet = page.locator("#overlay");
+    await expect(sheet.getByRole("button", { name: "Registrar otra actividad", exact: true })).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "Me perdí el entreno", exact: true })).toBeVisible();
+    await expect(sheet).not.toContainText(/sesi[oó]n/i);
+    await page.evaluate(() => closeModal());
     await expect(app).not.toContainText(/sesi[oó]n/i);
 
     await startGuidedSession(page);

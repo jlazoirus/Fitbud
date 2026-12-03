@@ -554,6 +554,18 @@ export async function registerRemainingSets(page, { keepLastRest = false } = {})
   return registered;
 }
 
+/**
+ * REQ-418: lo secundario del entreno (volver al plan, cambiar, editar, adaptar,
+ * registrar otra actividad, personalizar) está en «···», a dos toques. Abre el
+ * menú y, si se indica, toca esa opción.
+ */
+export async function workoutMore(page, name) {
+  await page.locator("#app").getByRole("button", { name: "Más opciones del entreno" }).first().click();
+  if (name == null) return;
+  const by = typeof name === "string" ? { name, exact: true } : { name };
+  await page.locator("#overlay").getByRole("button", by).click();
+}
+
 /** Registra todos los ejercicios de fuerza que quedan, uno tras otro (REQ-417). */
 export async function registerAllStrength(page) {
   const register = page.getByRole("button", { name: "Registrar serie", exact: true });

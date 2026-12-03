@@ -402,10 +402,6 @@
   .wk-planline-main b{font-size:14px;overflow-wrap:anywhere}
   .wk-planline-meta{font-size:12px;color:var(--muted)}
   .wk-planline-go{margin-left:auto;font-size:22px;line-height:1;color:var(--muted)}
-  .wk-hint{display:flex;align-items:center;gap:8px;margin:-2px 0 10px;padding:0 0 0 14px;font-size:13px;line-height:1.35;color:var(--muted)}
-  .wk-hint>span{flex:1 1 auto;min-width:0}
-  .wk-hint .btn{flex:0 0 auto}
-  .wk-hint-x{flex:0 0 auto;min-width:44px;min-height:44px;border:none;background:transparent;color:var(--muted);font-size:14px;cursor:pointer}
   .wk-sheet-plan{display:flex;flex-direction:column;gap:4px;margin:4px 0 16px}
   .wk-sheet-actions{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
   .wk-sheet-actions .muted{margin:0 2px 6px}
@@ -419,7 +415,29 @@
   .plan-weeks-list{list-style:none;padding:0;margin:12px 0 0}
   .plan-weeks-list li{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border);font-size:14px;font-variant-numeric:tabular-nums}
   .plan-weeks-list li[aria-current]{color:var(--accent)}
-  .wk-safety-line{width:100%}
+  .wk-safety-line{display:block;width:100%;margin-top:6px;text-align:center}
+  /* REQ-418: vista previa por bloques, «···» y «Iniciar entreno» fijo abajo */
+  .wk-more{flex:0 0 auto;align-self:flex-start;min-width:44px;font-size:16px;letter-spacing:1px;line-height:1}
+  .wk-more-h{margin:14px 0 6px;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--terra-300)}
+  .wk-blocks{list-style:none;margin:8px 0 6px;padding:0;display:grid;gap:12px}
+  .wk-block-h{display:flex;align-items:center;gap:8px;min-height:24px}
+  .wk-block-h b{font-size:15px}
+  .wk-block-h .plan-opt{margin-left:0}
+  .wk-block-meta{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+  .wk-block-moves{margin:4px 0 0 30px;line-height:1.4}
+  .wk-block .plan-list{margin:8px 0 0}
+  .plan-row.wk-ex{padding:0}
+  .wk-ex-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:64px;padding:8px 10px;background:none;border:none;border-radius:inherit;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  button.wk-ex-btn:active{background:var(--surf4)}
+  .wk-ex-btn .plan-main b{display:block}
+  .wk-ex-btn .plan-dose{display:flex}
+  .wk-ex-thumb{flex:0 0 52px;width:52px;height:52px;border-radius:var(--r-sm);overflow:hidden;background:var(--surf2);display:flex;align-items:center;justify-content:center;color:var(--muted)}
+  .wk-ex-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .plan-main .plan-last{display:block;margin-top:3px;font-size:12px;color:var(--txt)}
+  .wk-ex-go{flex:0 0 auto;font-size:20px;color:var(--muted)}
+  .wk-start-space{height:calc(96px + var(--safe-bottom))}
+  .wk-start-bar{position:fixed;left:0;right:0;bottom:calc(var(--tabs-clearance) + 6px);z-index:49;width:100%;max-width:560px;margin:0 auto;padding:10px max(14px,var(--safe-right)) 4px max(14px,var(--safe-left));background:linear-gradient(to bottom,transparent,var(--bg) 22%)}
+  .wk-start{width:100%;min-height:52px;border-radius:var(--r-md);font-size:16px}
   .wk-location{margin-top:4px}
   .wk-context{margin:0 0 14px}
   .wk-context>summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--surf1);color:var(--txt);font-weight:700;font-size:14px;cursor:pointer;list-style:none}
@@ -7250,6 +7268,10 @@ function beginWorkoutExecution(ds){
   st.workoutExecution.contentPrescription=JSON.parse(JSON.stringify(prescription));
   st.workoutDone=false;
   commitDay(ds);render();toast("Entreno iniciado");
+  // REQ-418: «Iniciar entreno» es fijo y se toca desde cualquier punto de la
+  // vista previa; al empezar, la pantalla va al reproductor.
+  const player=document.querySelector("#app .player-overview");
+  if(player)player.closest(".dash").scrollIntoView({block:"start"});
 }
 // REQ-235: la sesión no arranca en seco: 3, 2, 1 con pitido y vibración antes
 // de que empiece a correr el reloj. "Empezar ya" la salta; "Cancelar" no crea nada.
@@ -8709,28 +8731,61 @@ function workoutCopyPickerHtml(ds){
   }
   return html;
 }
+// REQ-418: miniatura del ejercicio para la vista previa: póster o primera foto
+// de su demostración; sin demostración real, un ícono.
+function exerciseThumbHtml(exercise){
+  let src="";
+  if(exercise&&exerciseHasDemo(exercise)){
+    const m=exerciseMediaSources(exercise);
+    src=m.poster||m.frames[0]||(m.isImage||m.isGif?m.url:"");
+  }
+  return `<span class="wk-ex-thumb" aria-hidden="true">${src?`<img src="${esc(src)}" alt="" loading="lazy">`:miniIcon("entreno",20)}</span>`;
+}
+// REQ-174/418: antes de empezar, el entreno en bloques numerados
+// (calentamiento, bloque principal, vuelta a la calma). Cada ejercicio trae
+// miniatura, dosis y lo de la última vez; al tocarlo se ve su técnica.
 function workoutPlanSummaryHtml(prescription,ds){
   const steps=(prescription&&prescription.steps)||[];
   if(!steps.some(step=>step.type==="strength"))return"";
-  let n=0;
-  const rows=steps.map(step=>{
-    if(step.type==="strength"){
-      n++;
-      const exercise=exerciseBySlug(step.exerciseSlug,true);
-      const name=exercise?exercise.name:step.label;
-      const lastLoad=ds?lastLoadLabel(ds,step.exerciseSlug):"";
-      return `<li class="plan-row"><span class="plan-n">${n}</span><div class="plan-main"><b>${esc(name)}</b>
-        <div class="plan-dose"><span>${step.prescribedSets} × ${esc(step.reps)}</span><span>Descanso ${esc(step.restLabel||formatRestShort(step.restSeconds))}</span><span>Esfuerzo ${esc(step.targetRpe)}/10</span>${lastLoad?`<span class="plan-last">Última vez ${esc(lastLoad)}</span>`:""}</div></div></li>`;
-    }
+  const blocks=[];
+  steps.forEach(step=>{
+    const kind=step.phase==="warmup"?"warmup":step.phase==="cooldown"?"cooldown":"main";
+    const last=blocks[blocks.length-1];
+    if(last&&last.kind===kind&&kind==="main")last.steps.push(step);else blocks.push({kind,steps:[step]});
+  });
+  const exerciseRow=step=>{
+    const exercise=exerciseBySlug(step.exerciseSlug,true);
+    const name=exercise?exercise.name:step.label;
+    const perf=ds?lastWorkoutPerformance(ds,step.exerciseSlug):null;
+    const last=perf?lastPerformanceSummary(perf):"";
+    const inner=`${exerciseThumbHtml(exercise)}<span class="plan-main"><b>${esc(name)}</b>
+        <span class="plan-dose"><span>${step.prescribedSets} × ${esc(step.reps)}</span><span>Descanso ${esc(step.restLabel||formatRestShort(step.restSeconds))}</span><span>Esfuerzo ${esc(step.targetRpe)}/10</span></span>
+        ${last?`<span class="plan-last">La última vez: ${esc(last)}</span>`:""}</span>`;
+    return `<li class="plan-row wk-ex" data-exercise="${esc(step.exerciseSlug)}">${exercise
+      ?`<button type="button" class="wk-ex-btn" onclick="openExerciseGuide('${esc(exercise.slug)}')">${inner}<span class="wk-ex-go" aria-hidden="true">›</span></button>`
+      :`<div class="wk-ex-btn">${inner}</div>`}</li>`;
+  };
+  const timedRow=step=>{
     const minutes=Math.max(1,Math.round((+step.durationSeconds||0)/60));
     const moves=Array.isArray(step.movements)?step.movements.map(m=>m.name).join(" · "):"";
-    const optional=step.phase==="warmup"||step.phase==="cooldown";
-    return `<li class="plan-row plan-timed"><span class="plan-n">·</span><div class="plan-main"><b>${esc(step.label)}${optional?' <span class="plan-opt">opcional</span>':""}</b><div class="plan-dose"><span>${minutes} min</span></div>${moves?`<div class="muted small" style="margin-top:2px">${esc(moves)}</div>`:""}</div></li>`;
+    return `<li class="plan-row plan-timed"><div class="plan-main"><b>${esc(step.label)}</b><div class="plan-dose"><span>${minutes} min</span></div>${moves?`<div class="muted small" style="margin-top:2px">${esc(moves)}</div>`:""}</div></li>`;
+  };
+  const html=blocks.map((block,index)=>{
+    if(block.kind!=="main"){
+      const step=block.steps[0];
+      const minutes=Math.max(1,Math.round((+step.durationSeconds||0)/60));
+      const moves=Array.isArray(step.movements)?step.movements.map(m=>m.name).join(" · "):"";
+      return `<li class="wk-block plan-timed"><div class="wk-block-h"><span class="plan-n">${index+1}</span><b>${block.kind==="warmup"?"Calentamiento":"Vuelta a la calma"}</b><span class="plan-opt">opcional</span><span class="wk-block-meta">${minutes} min</span></div>
+        ${moves?`<div class="muted small wk-block-moves">${esc(moves)}</div>`:""}</li>`;
+    }
+    const exercises=block.steps.filter(step=>step.type==="strength").length;
+    return `<li class="wk-block"><div class="wk-block-h"><span class="plan-n">${index+1}</span><b>Bloque principal</b><span class="wk-block-meta">${exercises} ${exercises===1?"ejercicio":"ejercicios"}</span></div>
+      <ol class="plan-list">${block.steps.map(step=>step.type==="strength"?exerciseRow(step):timedRow(step)).join("")}</ol></li>`;
   }).join("");
+  const n=steps.filter(step=>step.type==="strength").length;
   const sets=steps.filter(step=>step.type==="strength").reduce((sum,step)=>sum+(+step.prescribedSets||0),0);
-  return `<div class="plan-summary"><div class="muted small">Qué vas a hacer hoy · ${n} ejercicios · ${sets} series${prescription.durationLabel?` · ${esc(prescription.durationLabel)}`:prescription.estimatedMinutes?` · ~${prescription.estimatedMinutes} min`:""}</div><ol class="plan-list">${rows}</ol>
-    ${n>1?`<div class="muted small plan-between-rest">Entre ejercicios: ${formatRestShort(betweenExerciseRestSeconds())} de descanso</div>`:""}
-    <button class="link-btn small" onclick="explainWorkoutEffort()">¿Qué es el esfuerzo?</button></div>`;
+  return `<div class="plan-summary"><div class="muted small">Qué vas a hacer hoy · ${n} ejercicios · ${sets} series${prescription.durationLabel?` · ${esc(prescription.durationLabel)}`:prescription.estimatedMinutes?` · ~${prescription.estimatedMinutes} min`:""}</div><ol class="wk-blocks">${html}</ol>
+    <div class="muted small plan-between-rest">${n>1?`Entre ejercicios: ${formatRestShort(betweenExerciseRestSeconds())} de descanso · `:""}<button class="link-btn small" onclick="explainWorkoutEffort()">¿Qué es el esfuerzo?</button></div></div>`;
 }
 // REQ-287: señales para detenerse. Corta junto al botón de inicio; completa en
 // la cuenta atrás (y en la hoja del plan).
@@ -8799,17 +8854,8 @@ function planWeekNoticeHtml(ds){
       <button class="link-btn" onclick="dismissPlanWeekNotice('${ds}')" aria-label="Ocultar aviso de semana">Entendido</button></div>
   </aside>`;
 }
-// Sugerencia única para quien aún no personalizó el plan; al descartarla o
-// abrir el generador no vuelve en este dispositivo.
-function personalizeHintHtml(generatedVersion){
-  if(generatedVersion||trainingSafetyHold())return "";
-  try{if(localStorage.getItem(PERSONALIZE_HINT_KEY+":"+uid()))return "";}catch(e){/* sin almacenamiento: se muestra */}
-  return `<div class="wk-hint" role="note">
-    <span>Ajusta el plan a tu nivel, tus días y tu equipo.</span>
-    <button type="button" class="btn btn-sm" onclick="dismissPersonalizeHint();openTrainingPlanGenerator()">Personalizar</button>
-    <button type="button" class="wk-hint-x" onclick="dismissPersonalizeHint();render()" aria-label="Ocultar sugerencia">✕</button>
-  </div>`;
-}
+// REQ-418: «Personalizar el plan» vive en «···» y en la hoja del plan; esta marca
+// queda por compatibilidad con quien ya descartó la antigua sugerencia.
 function dismissPersonalizeHint(){
   try{localStorage.setItem(PERSONALIZE_HINT_KEY+":"+uid(),"1");}catch(e){/* sin almacenamiento */}
 }
@@ -8840,6 +8886,59 @@ function openTrainingSettings(){
   sec.scrollIntoView({block:"start",behavior:"auto"});
 }
 let wkContextOpen=false;
+// REQ-418: lo secundario del entreno de hoy, a dos toques desde «···»:
+// volver al plan, cambiar o editar, adaptar el día, registrar otra actividad
+// y personalizar el plan. Mismas condiciones que tenían los botones sueltos.
+function workoutMoreItems(ds){
+  const st=dayState(ds),ew=effectiveWorkout(ds),training=trainingPrefs();
+  const hold=trainingSafetyHold();
+  const execution=normalizedWorkoutExecution(ds);
+  const strengthDay=isStrengthWorkout(ew.workout);
+  const prescription=workoutPrescription(ds);
+  const freeDay=isFreeActivityWorkout(ew.workout)&&!hold;
+  const restDay=prescription.sessionType==="rest"&&!freeDay&&!hold;
+  const open=!execution&&!st.workoutDone;
+  const dayPlace=strengthDay?dayTrainingPlace(ds):null,plannedPlace=plannedStrengthPlace(ds);
+  const repeating=strengthDay&&!!dayRepeatWorkout(ds)&&dayCustomExercises(ds).length>0;
+  const items=[];
+  const add=(group,label,meta,action)=>items.push({group,label,meta,action});
+  if(open&&!hold){
+    if(repeating)add("today","Volver al plan","Deja de repetir ese entreno",`leaveRepeatWorkout('${ds}')`);
+    else if(strengthDay&&dayCustomExercises(ds).length)add("today","Volver a la rutina del plan","Los ejercicios del plan para hoy",`resetDayRoutine('${ds}')`);
+    if(ew.overridden&&!repeating)add("today","Volver al plan",`Lo que tocaba: ${ew.planned.name}`,`setWorkout('${ds}',null)`);
+    if(dayPlace)add("today",dayPlaceBackLabel(plannedPlace),"Quita el lugar elegido para este día",`setDayTrainingPlace('${ds}',null)`);
+    add("today","Cambiar entrenamiento","Otro del plan, uno reciente o uno guardado",`openWorkoutPicker('${ds}')`);
+    if(strengthDay)add("today","Editar ejercicios","Quita, suma u ordena los de este día",`openRoutineEditor('${ds}')`);
+    if(!restDay&&!freeDay){
+      add("adapt",ew.workout.sport==="indoor_cycling"?"Tengo poco tiempo":"Solo 20 min","Una versión corta",`openWorkoutContingency('${ds}','tiempo')`);
+      if(strengthDay||training.strength!=="none")add("adapt",dayPlace?"Cambiar lugar":strengthDay&&plannedPlace!=="gym"?"En el gimnasio":"En casa","Lo mismo, con lo que tienes a mano",`openDayTrainingPlace('${ds}')`);
+    }
+  }
+  if(canLogManualActivity(ds))add("adapt","Registrar otra actividad","Otro deporte: te estimamos las calorías",`openManualActivity('${ds}')`);
+  if(open&&!hold&&!restDay&&!freeDay)add("adapt","Me perdí el entreno","Muévelo a otro día o déjalo como no hecho",`openMissedSession('${ds}')`);
+  if(!hold){
+    add("plan",activeGeneratedTrainingVersion()?"Preparar otra versión del plan":"Personalizar el plan","Tu nivel, tus días y tu equipo",`dismissPersonalizeHint();openTrainingPlanGenerator()`);
+    if(routineEntryHtml()){
+      const routine=profile.prefs.weeklyRoutine;
+      add("plan",routine?"Revisar mi rutina con el coach":"Cuéntame cómo entrenas",routine?"Ajusta tu rutina semanal":"Arma el plan con la rutina que ya haces","openRoutineConversation()");
+      if(routine)add("plan","Volver al plan sugerido","Las sesiones pendientes vuelven al plan","removeWeeklyRoutine()");
+    }
+  }
+  return items;
+}
+function openWorkoutMore(ds){
+  const items=workoutMoreItems(ds);if(!items.length)return;
+  const titles={today:"Este entreno",adapt:`Adaptar ${adaptDayLabel(ds)}`,plan:"Tu plan"};
+  const html=["today","adapt","plan"].map(group=>{
+    const list=items.filter(item=>item.group===group);
+    if(!list.length)return "";
+    return `<div class="wk-more-h">${esc(titles[group])}</div>${list.map((item,i)=>{
+      const id=`wkm_${group}_${i}`;
+      return `<button class="opt" aria-label="${esc(item.label)}" aria-describedby="${id}" onclick="closeModal();${item.action}"><b>${esc(item.label)}</b><div class="o-meta" id="${id}">${esc(item.meta)}</div></button>`;
+    }).join("")}`;
+  }).join("");
+  modal(`<h3>Más opciones</h3>${html}`);
+}
 function renderWorkout(){
   const ds=current; const st=dayState(ds); const ew=effectiveWorkout(ds);
   const training=trainingPrefs();
@@ -8878,7 +8977,12 @@ function renderWorkout(){
   const planCardHtml=`<button type="button" class="wk-planline" onclick="openTrainingPlanSheet('${ds}')" aria-haspopup="dialog">
     <span class="wk-planline-main"><b>${esc(trainingPlanTitle(training))}</b><span class="wk-planline-meta">${esc(trainingPlanMeta(ds,training))}</span></span>
     <span class="wk-planline-go" aria-hidden="true">›</span>
-  </button>${sessionActive?"":personalizeHintHtml(generatedVersion)}`;
+  </button>`;
+  // REQ-418: una sola acción destacada («Iniciar entreno», fija abajo); el
+  // resto va en «···», a dos toques.
+  const startable=!execution&&!st.workoutDone&&!restDay&&!freeDay;
+  const strengthPreview=!execution&&!restDay&&!freeDay&&(prescription.steps||[]).some(step=>step.type==="strength");
+  const moreCount=workoutMoreItems(ds).length;
   const workoutCardHtml=section("wk.entreno","Entrenamiento",`<div class="workout">
     <div class="meal-head">
       <div>
@@ -8887,23 +8991,16 @@ function renderWorkout(){
         ${location&&!restDay&&!freeDay?`<div class="muted small wk-location">Lugar: ${esc(TRAINING_LOCATION_LABELS[location])}${dayPlace?" · solo este día":""}</div>`:""}
         ${workoutStatusHtml(ds,execution)}
       </div>
+      ${moreCount?`<button class="btn btn-sm wk-more" aria-label="Más opciones del entreno" aria-haspopup="dialog" onclick="openWorkoutMore('${ds}')">···</button>`:""}
     </div>
     ${!execution&&!st.workoutDone&&strengthDay&&!restDay&&!freeDay&&!trainingSafetyHold()?routineSuggestionHtml(ds,ew.workout):""}
     ${!execution&&!restDay&&!freeDay?workoutPlanSummaryHtml(prescription,ds):""}
     <div class="meal-actions">
       ${contentIssues.length?'<div class="alert">Esta rutina tiene ejercicios archivados o ausentes. Elige otra opción antes de iniciarla.</div>':""}
-      ${!execution&&!st.workoutDone&&!restDay&&!freeDay?`<button class="btn btn-accent" onclick="startWorkoutExecution('${ds}')" ${trainingSafetyHold()||contentIssues.length?"disabled":""}>Iniciar entreno</button>${trainingSafetyHold()?"":`<span class="muted small wk-safety-line">${WORKOUT_STOP_SIGNS_SHORT}</span>`}`:""}
       ${freeDay&&!execution&&!manualActivities(st).length&&canLogManualActivity(ds)?`<button class="btn btn-accent" onclick="openManualActivity('${ds}')">Registrar mi actividad</button>`:""}
       ${freeDay&&!manualActivities(st).length?`<span class="muted small" style="width:100%">Si hoy no la haces, no cuenta como entreno perdido.</span>`:""}
       ${!execution&&st.workoutDone?'<span class="muted small">Completado con el registro anterior; las series no estaban disponibles.</span>':""}
       ${restDay?`<span class="muted small">${manualActivities(st).length?"Descanso planificado, pero entrenaste igual: cuenta como día entrenado.":"Descanso planificado: no cuenta como entreno incompleto."}</span>`:""}
-      <button class="btn btn-sm" onclick="openWorkoutPicker('${ds}')" ${trainingSafetyHold()||execution||st.workoutDone?"disabled":""}>Cambiar entrenamiento</button>
-      ${strengthDay&&!execution&&!st.workoutDone&&!trainingSafetyHold()?`<button class="btn btn-sm" onclick="openRoutineEditor('${ds}')">Editar ejercicios</button>`:""}
-      ${strengthDay&&dayRepeatWorkout(ds)&&dayCustomExercises(ds).length&&!execution&&!st.workoutDone?`<button class="btn btn-sm" onclick="leaveRepeatWorkout('${ds}')">Volver al plan</button>`:""}
-      ${strengthDay&&!dayRepeatWorkout(ds)&&dayCustomExercises(ds).length&&!execution&&!st.workoutDone?`<button class="btn btn-sm" onclick="resetDayRoutine('${ds}')">Volver a la rutina del plan</button>`:""}
-      ${ew.overridden&&!(strengthDay&&dayRepeatWorkout(ds))&&!execution&&!st.workoutDone?`<button class="btn btn-sm" onclick="setWorkout('${ds}',null)">Volver al plan</button>`:''}
-      ${dayPlace&&!execution&&!st.workoutDone&&!trainingSafetyHold()?`<button class="btn btn-sm" onclick="setDayTrainingPlace('${ds}',null)">${esc(dayPlaceBackLabel(plannedPlace))}</button>`:''}
-      ${!execution&&!st.workoutDone&&!restDay&&!freeDay&&!trainingSafetyHold()?`<div class="muted small" style="width:100%;margin-top:6px;margin-bottom:2px">Adaptar ${adaptDayLabel(ds)}:</div><button class="btn btn-sm" onclick="openWorkoutContingency('${ds}','tiempo')">${ew.workout.sport==="indoor_cycling"?"Tengo poco tiempo":"Solo 20 min"}</button>${strengthDay||training.strength!=="none"?`<button class="btn btn-sm" onclick="openDayTrainingPlace('${ds}')">${dayPlace?"Cambiar lugar":strengthDay&&plannedPlace!=="gym"?"En el gimnasio":"En casa"}</button>`:""}<button class="btn btn-sm" onclick="openManualActivity('${ds}')">Hice otro deporte</button><button class="btn btn-sm" onclick="openMissedSession('${ds}')">Me perdí el entreno</button>`:""}
     </div>
   </div>`);
   // REQ-239: con la sesión en curso, el reproductor va primero y el plan y la
@@ -8917,7 +9014,7 @@ function renderWorkout(){
   ${renderWorkoutExecution(ds,execution)}
   <details class="wk-context" ${wkContextOpen?"open":""} ontoggle="wkContextOpen=this.open">
     <summary>Plan y detalles de hoy<span class="wk-context-sub">${esc(ew.workout.name)}</span></summary>
-    <div class="wk-context-body">${planCardHtml}${routineEntryHtml()}${workoutCardHtml}</div>
+    <div class="wk-context-body">${planCardHtml}${workoutCardHtml}</div>
   </details>
   ${manualActivityBlock(ds,restDay)}
   ${daySummary(ds)}
@@ -8932,13 +9029,16 @@ function renderWorkout(){
   ${planCardHtml}
   <p class="plan-week-help muted small">Tus semanas cuentan desde el día que empezaste tu plan.</p>
   ${planWeekNoticeHtml(ds)}
-  ${routineEntryHtml()}
   ${weeklyRoutineNoticeHtml(ds)}
   ${workoutCardHtml}
-  ${freeDay&&!manualActivities(st).length?"":manualActivityBlock(ds,restDay)}
+  ${(freeDay||startable)&&!manualActivities(st).length?"":manualActivityBlock(ds,restDay)}
   ${execution?renderWorkoutExecution(ds,execution):""}
-  ${!execution&&exerciseArray(ew.workout.exerciseIds).length?section("wk.ejercicios","Vista previa de ejercicios",workoutExercisesHtml(ew.workout),`${exerciseArray(ew.workout.exerciseIds).length}`):""}
+  ${!execution&&!strengthPreview&&exerciseArray(ew.workout.exerciseIds).length?section("wk.ejercicios","Vista previa de ejercicios",workoutExercisesHtml(ew.workout),`${exerciseArray(ew.workout.exerciseIds).length}`):""}
   ${daySummary(ds)}
+  ${startable?`<div class="wk-start-space" aria-hidden="true"></div><div class="wk-start-bar">
+    <button class="btn btn-accent wk-start" onclick="startWorkoutExecution('${ds}')" ${trainingSafetyHold()||contentIssues.length?"disabled":""}>Iniciar entreno</button>
+    ${trainingSafetyHold()?"":`<span class="muted small wk-safety-line">${WORKOUT_STOP_SIGNS_SHORT}</span>`}
+  </div>`:""}
   `;
 }
 

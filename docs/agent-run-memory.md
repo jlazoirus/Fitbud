@@ -116,3 +116,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Al integrar `main` se conservó su REQ-417 en todos los archivos; #139 solo deja esta entrada. Sin cambios de la app.
 - Sin operación manual pendiente.
 - Aprendizaje: antes de empezar un REQ, volver a leer su estado en `origin/main` y el lock; en la nube no hay `.git/fitbros-agent-loop.lock` compartido con otras sesiones, así que dos agentes pueden tomar el mismo REQ.
+
+### 2026-12-03T06:25Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-418
+- Pedido por Jonathan («go», tras publicar REQ-417). El selector se detiene por `?? .claude/skills/ux-heuristics/` (`dirty_worktree`): lock local `claude-code-req-418` tomado a mano. Base `main` `fbcf932`, al día con `6ec3974` (#139, solo bitácora) antes del commit; un commit directo en `main`.
+- Vista previa por bloques numerados con miniatura, dosis y «La última vez»; «Iniciar entreno» fijo como única acción lima; volver al plan, cambiar, editar, adaptar, registrar otra actividad y personalizar en «···» (`openWorkoutMore()`). PWA v269.
+- Sin operación manual pendiente.
+- Aprendizajes: las acciones secundarias del entreno ya no están en `#app`: en specs usar `workoutMore(page, "<opción>")` de `helpers.js`. La sección «Vista previa de ejercicios» solo queda para sesiones sin fuerza; las filas `.wk-ex` llevan `data-exercise`.

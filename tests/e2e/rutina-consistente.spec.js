@@ -1,6 +1,6 @@
 // REQ-358: la rutina elegida es la misma en Hoy, el resumen, las demos y el reproductor.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, startGuidedSession } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, startGuidedSession, workoutMore } from "./helpers.js";
 
 for (const width of [320, 390, 1280]) {
   test(`reemplazar una rutina de un plan personalizado actualiza todas las vistas (${width}px)`, async ({ page, context }, testInfo) => {
@@ -41,7 +41,7 @@ for (const width of [320, 390, 1280]) {
     tables.plan_versions.rows = [seed.version];
     tables.profiles.row.prefs.savedWorkouts = [seed.saved];
     tables.day_log.rows = [{ log_date: seed.past, state: JSON.parse(seed.history) }];
-    const cards = app.locator(".exercise-card");
+    const cards = app.locator(".wk-ex");
     const title = app.locator(".workout .name");
     const previewIds = () => cards.evaluateAll(els => els.map(el => el.dataset.exercise));
     const prescriptionIds = () => page.evaluate(() => workoutPrescription(current).steps.filter(s => s.type === "strength").map(s => s.exerciseSlug));
@@ -50,8 +50,8 @@ for (const width of [320, 390, 1280]) {
       expect(await previewIds()).toEqual(seed.ids);
       expect(await prescriptionIds()).toEqual(seed.ids);
       await expect(app.locator(".plan-summary .plan-row:not(.plan-timed) .plan-main > b")).toHaveText(seed.names);
-      await expect(cards.locator(".exercise-title h2")).toHaveText(seed.names);
-      await expect(cards.locator(".exercise-demo")).toHaveCount(2);
+      await expect(cards.locator(".plan-main > b")).toHaveText(seed.names);
+      await expect(cards.locator(".wk-ex-thumb img")).toHaveCount(2);
     };
     const assertHome = async name => {
       await page.locator("#tabs").getByText("Hoy", { exact: true }).click();
@@ -63,13 +63,13 @@ for (const width of [320, 390, 1280]) {
     };
 
     // Reciente: nombre histórico, ejercicios y visuales coinciden aunque hoy toque otra rutina.
-    await app.getByRole("button", { name: "Cambiar entrenamiento" }).click();
+    await workoutMore(page, "Cambiar entrenamiento");
     await overlay.locator(".wk-copy-row").filter({ hasText: "Pull histórico" }).locator("button.opt").click();
     await assertRoutine("Pull histórico");
     await assertHome("Pull histórico");
 
     // Guardada: conserva el nombre elegido por la persona y sus dosis.
-    await app.getByRole("button", { name: "Cambiar entrenamiento" }).click();
+    await workoutMore(page, "Cambiar entrenamiento");
     await overlay.locator(".wk-copy-row").filter({ hasText: "Pull del viernes" }).locator("button.opt").click();
     await assertRoutine("Pull del viernes");
     await expect(app.locator(".plan-summary")).toContainText("4 series");
@@ -97,7 +97,7 @@ for (const width of [320, 390, 1280]) {
     await app.getByRole("button", { name: "Descartar", exact: true }).click();
 
     // Editar una copia crea una rutina propia: no deja el nombre ni las dosis de la copia anterior.
-    await app.getByRole("button", { name: "Editar ejercicios" }).click();
+    await workoutMore(page, "Editar ejercicios");
     await overlay.locator("#routine_remember").uncheck();
     await overlay.getByRole("button", { name: "Guardar rutina", exact: true }).click();
     await assertRoutine("Tu rutina");
@@ -105,7 +105,7 @@ for (const width of [320, 390, 1280]) {
     await assertHome("Tu rutina");
 
     // Volver al plan restaura también las demos y el nombre, sin modificar el snapshot.
-    await app.getByRole("button", { name: "Volver a la rutina del plan" }).click();
+    await workoutMore(page, "Volver a la rutina del plan");
     await expect(title).toContainText("Plan original");
     expect(await previewIds()).toEqual(seed.originalIds);
     expect(await prescriptionIds()).toEqual(seed.originalIds);

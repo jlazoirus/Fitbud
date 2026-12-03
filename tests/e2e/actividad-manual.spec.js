@@ -1,7 +1,7 @@
 // REQ-206: registrar a mano lo que entrenaste (también en un día de descanso),
 // con estimación de calorías determinista (MET × kg × horas; 0 llamadas pagadas).
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, todayYmd, USER_ID, trainingDaysIncludingToday, startGuidedSession } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, todayYmd, USER_ID, trainingDaysIncludingToday, startGuidedSession, workoutMore } from "./helpers.js";
 
 // Día de hoy ya preparado (comidas pendientes) para que Hoy muestre la agenda.
 const meal = (name) => ({ done: false, ovr: { name, kcal: 600, p: 40, c: 60, f: 20 } });
@@ -123,7 +123,7 @@ test.describe("Actividad registrada a mano", () => {
     expect(await page.evaluate(() => trainingDayResult(todayStr()))).toBe("missed");
 
     await page.locator("#tabs").getByText("Entreno").click();
-    await page.getByRole("button", { name: "＋ Registrar otra actividad" }).click();
+    await workoutMore(page, "Registrar otra actividad");
     const overlay = page.locator("#overlay");
     await overlay.locator("#ma_sport").selectOption("running");
     await overlay.locator("#ma_minutes").fill("30");
@@ -208,7 +208,7 @@ test.describe("Actividad registrada a mano", () => {
     await page.locator("#tabs").getByText("Entreno").click();
     const sesion = await page.evaluate(() => effectiveWorkout(todayStr()).workout.name);
     expect(sesion).toMatch(/^Gimnasio/);
-    await page.getByRole("button", { name: "Hice otro deporte" }).click();
+    await workoutMore(page, "Registrar otra actividad");
     const overlay = page.locator("#overlay");
     await expect(overlay).toContainText(`Cuenta como día entrenado en lugar de ${sesion}. Tu plan sigue igual desde el próximo entreno.`);
     await expect(overlay.locator("#ma_sport")).toHaveValue("other");

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, startGuidedSession, completePrefs } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, startGuidedSession, completePrefs, workoutMore } from "./helpers.js";
 
 const exercises=[{exerciseId:"leg-press",sets:3,reps:"10-12",restSeconds:90},{exerciseId:"seated-leg-curl",sets:3,reps:"12",restSeconds:75}];
 async function boot(page,context,options={}){
@@ -38,7 +38,7 @@ for(const width of [320,390,1280])test(`conversar, revisar y guardar una rutina 
   // REQ-392: la conversación de rutina vive en Entreno, no en Hoy.
   await expect(page.locator('#app').getByRole('button',{name:'Cuéntame cómo entrenas',exact:true})).toHaveCount(0);
   await page.locator('[data-tab="entreno"]').click();
-  await page.getByRole('button',{name:'Cuéntame cómo entrenas',exact:true}).click();
+  await workoutMore(page,'Cuéntame cómo entrenas');
   await expect(page.locator('#overlay')).toContainText('¿Cómo es tu rutina actual?');
   await page.locator('#rc_training_style').selectOption('machines');
   await page.locator('#rc_routine').fill('Smart Fit: prensa 3x10-12 y curl femoral sentado 3x12.');
@@ -70,7 +70,7 @@ for(const width of [320,390,1280])test(`conversar, revisar y guardar una rutina 
   const assertWorkout=async()=>{
     await page.locator('[data-tab="entreno"]').click();
     await expect(page.locator('.workout .name')).toContainText('Mi pierna en máquinas');
-    expect(await page.locator('.exercise-card').evaluateAll(cards=>cards.map(card=>card.dataset.exercise))).toEqual(exercises.map(item=>item.exerciseId));
+    expect(await page.locator('.wk-ex').evaluateAll(cards=>cards.map(card=>card.dataset.exercise))).toEqual(exercises.map(item=>item.exerciseId));
     expect(await page.evaluate(()=>workoutPrescription(current).steps.filter(s=>s.type==='strength').map(s=>({id:s.exerciseSlug,sets:s.prescribedSets,reps:s.reps,rest:s.restSeconds})))).toEqual(exercises.map(e=>({id:e.exerciseId,sets:e.sets,reps:e.reps,rest:e.restSeconds})));
   };
   await assertWorkout();
@@ -185,7 +185,7 @@ test('ajustar un día conserva el resto de la rutina y volver al plan no borra s
   // Con la sesión en curso, la rutina sigue a mano dentro de "Plan y detalles de hoy".
   await page.locator('.wk-context>summary').click();
   page.once('dialog',dialog=>dialog.accept());
-  await page.getByRole('button',{name:'Volver al plan sugerido',exact:true}).click();
+  await workoutMore(page,'Volver al plan sugerido');
   await expect.poll(()=>tables.profiles.row.prefs.weeklyRoutine).toBeNull();
   await page.waitForFunction(()=>profile.prefs.weeklyRoutine===null);
   expect(await page.evaluate(()=>JSON.stringify(workoutPrescription(current)))).toBe(before);

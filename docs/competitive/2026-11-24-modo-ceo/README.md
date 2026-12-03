@@ -57,7 +57,7 @@ En Evolv, «alumno» es la persona que usa la app (no hay un panel de coach huma
 ## Orden de implementación
 
 1. REQ-415 y REQ-416 (Hoy), REQ-422 (Avisos en ventana emergente) y REQ-423 (Perfil arriba, menú de cuatro): mayor impacto diario, sin cambios de datos. **Implementados en esta rama.**
-2. REQ-417 (reproductor, **implementado el 2026-11-26**) y REQ-418 (vista previa). REQ-418 muestra «Hoy» cuando exista REQ-409; antes, solo «La última vez».
+2. REQ-417 (reproductor, **implementado el 2026-11-26**) y REQ-418 (vista previa, **implementado el 2026-12-02**). REQ-418 mostrará «Hoy» cuando exista REQ-409; por ahora, solo «La última vez».
 3. REQ-419 (comida), REQ-420 (progreso) y REQ-421 (perfil), independientes entre sí.
 
 Todos son de interfaz: no cambian esquemas, no agregan dependencias ni llamadas pagadas y no envían datos nuevos a analytics.
@@ -98,3 +98,21 @@ Todos son de interfaz: no cambian esquemas, no agregan dependencias ni llamadas 
 - Editar abre una hoja con carga, repeticiones y esfuerzo; «Desmarcar esta serie» vuelve a ella y, si su ejercicio ya estaba hecho, lo reabre.
 
 **Flujo:** registrar una serie con más pendientes inicia el descanso entre series; registrar la última cierra el ejercicio y, si sigue otro de fuerza, corre el descanso entre ejercicios (REQ-187) mostrando cuál. Una sesión guardada con todas las series marcadas y el ejercicio abierto muestra «Registraste N series» y «Siguiente ejercicio». Retomar (recargar, pausar o continuar una parcial) conserva series y descanso: el formato de `workoutExecution` no cambia.
+
+## Diseño de REQ-418 (implementado)
+
+**Vista previa por bloques** (`workoutPlanSummaryHtml()`, en la tarjeta «Entrenamiento» antes de empezar):
+
+- Arriba, el nombre del entreno, su descripción, el lugar, el estado y un botón «···». Debajo, «Qué vas a hacer hoy · N ejercicios · N series · ~N min».
+- Bloques numerados: **1 Calentamiento** (opcional, minutos y movimientos), **2 Bloque principal** (N ejercicios) y **3 Vuelta a la calma** (opcional). Si la sesión suma un bloque de cardio, va dentro del principal en su orden.
+- Cada ejercicio es una fila: miniatura de su demostración (póster o primera foto; sin demostración real, un ícono), nombre, «3 × 6-10 · Descanso 2 min · Esfuerzo 6/10» y «La última vez: 2 × 8 · 40 kg» si lo hizo antes. Tocar la fila abre su técnica, así que desaparece la sección aparte de «Vista previa de ejercicios» con fotos grandes (queda solo en sesiones sin fuerza). «Hoy» con carga sugerida llegará con REQ-409.
+
+**Una acción destacada:** «Iniciar entreno» queda fijo sobre la barra de pestañas, con «Detente si notas dolor, mareo o falta de aire inusual.» debajo; es el único botón lima. Un espacio al final evita que tape el contenido.
+
+**Lo secundario a dos toques** (`openWorkoutMore()`), con las mismas condiciones que tenían los botones sueltos:
+
+- *Este entreno:* volver al plan o a la rutina del plan, volver al lugar del plan, cambiar entrenamiento, editar ejercicios.
+- *Adaptar hoy* (o el día que se mira): solo 20 min, en casa / en el gimnasio / cambiar lugar, registrar otra actividad, me perdí el entreno.
+- *Tu plan:* personalizar el plan, «Cuéntame cómo entrenas» o revisar la rutina con el coach, volver al plan sugerido.
+
+La sugerencia suelta «Personalizar» y el bloque vacío de «Actividad registrada» salen de la pestaña cuando hay entreno por iniciar. En descanso, actividad libre o con el entreno hecho no hay botón fijo y el menú muestra solo lo que aplica.
