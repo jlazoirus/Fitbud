@@ -1341,6 +1341,20 @@
   .pf-accordion{margin:0}
   .pf-accordion>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surf2);border:1px solid var(--border-2);border-radius:var(--r-md);color:var(--txt);font-family:var(--font-body);font-size:15px;font-weight:800;padding:14px 16px;cursor:pointer;list-style:none;min-height:48px}
   .pf-accordion>summary::-webkit-details-marker{display:none}
+  /* REQ-421: resumen arriba y estado de cada sección */
+  .pf-sum{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .pf-status{font-size:12px;font-weight:500;color:var(--muted);overflow-wrap:anywhere}
+  .pf-status:empty{display:none}
+  .pf-summary{margin:0 0 14px;padding:16px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surf1)}
+  .pf-summary-head{display:flex;align-items:center;gap:12px}
+  .pf-avatar{flex:0 0 48px;width:48px;height:48px;border-radius:999px;background:var(--accent-dim);color:var(--purple-200);display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-size:20px;font-weight:700}
+  .pf-summary-id{display:flex;flex-direction:column;min-width:0}
+  .pf-summary-id b{font-size:17px;overflow-wrap:anywhere}
+  .pf-summary-id span{font-size:13px;color:var(--muted)}
+  .pf-summary-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+  .pf-summary-stats>div{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:var(--r-sm);background:var(--surf2);min-width:0}
+  .pf-summary-stats b{font-family:var(--font-mono);font-size:16px}
+  .pf-summary-stats span{font-size:11px;color:var(--muted)}
   .pf-accordion>summary:after{content:'+';font-family:var(--font-body);font-size:20px;font-weight:600;line-height:1;color:var(--muted)}
   .pf-accordion[open]>summary{background:var(--accent-dim);border-color:var(--border-acc);margin-bottom:10px}
   .pf-accordion[open]>summary:after{content:'-';color:var(--txt)}
@@ -3118,7 +3132,7 @@ async function loadRecurringSubscription(){
   }catch(_){recurringSubChecked=true;}
   finally{recurringSubLoading=false;}
   const box=$("#pfSubscriptionBox");
-  if(box)box.innerHTML=subscriptionStatusHtml();
+  if(box)box.innerHTML=subscriptionStatusHtml();refreshProfileStatus();
 }
 function ensureRecurringSubscription(){
   if(session&&!recurringSubChecked&&!recurringSubLoading)loadRecurringSubscription();
@@ -3171,7 +3185,7 @@ async function confirmCancelSubscription(btn){
     if(!r.ok||!out.ok)throw new Error(out.error||"No pudimos cancelar ahora. Intenta de nuevo o escríbenos y lo hacemos por ti.");
     recurringSub={...recurringSub,estado:"canceled",proximoCobro:null,canceladaEl:new Date().toISOString(),accesoHasta:out.accesoHasta||recurringSub.accesoHasta};
     closeModal();
-    const box=$("#pfSubscriptionBox");if(box)box.innerHTML=subscriptionStatusHtml();
+    const box=$("#pfSubscriptionBox");if(box)box.innerHTML=subscriptionStatusHtml();refreshProfileStatus();
     toast(out.accesoHasta?`Suscripción cancelada. Conservas el acceso hasta el ${recurringSubDate(out.accesoHasta)}.`:"Suscripción cancelada. No se hará ningún cobro más.");
   }catch(e){
     if(btn){btn.disabled=false;btn.textContent="Sí, cancelar";}
@@ -10513,6 +10527,91 @@ async function unblockDishFromProfileUi(key){
   render();
   toast("Ese plato puede volver a aparecer en tus sugerencias");
 }
+// REQ-421: Perfil resume antes de configurar: quién eres, dónde vas del plan
+// y cómo va la semana; cada sección dice su estado en una línea.
+function profileSummaryHtml(p,email){
+  const name=String(p.name||"").trim()||String(email||"").split("@")[0]||"Tú";
+  const initial=(name.match(/\p{L}|\d/u)||["·"])[0].toUpperCase();
+  const today=todayStr();
+  const week=weekOf(today,planPrefsForDate(today))||weekOf(today);
+  const duration=resolvedPlanDuration(p);
+  const weekNum=week&&week.num?week.num:null;
+  const data=homeWeekData(today);
+  const pct=data&&data.due?homeWeekPct(data):null;
+  const streakDays=streakStats().combCur;
+  return `<section class="pf-summary" aria-label="Tu resumen">
+    <div class="pf-summary-head">
+      <span class="pf-avatar" aria-hidden="true">${esc(initial)}</span>
+      <div class="pf-summary-id"><b>${esc(name)}</b><span>Ciclo ${cycleNumber()} · desde ${esc(prettyDate(START).toLowerCase())}</span></div>
+    </div>
+    <div class="pf-summary-stats">
+      <div><b>${weekNum?`${weekNum}/${duration}`:"—"}</b><span>semana del plan</span></div>
+      <div><b>${pct!=null?`${pct} %`:"—"}</b><span>cumplido esta semana</span></div>
+      <div><b>${streakDays}</b><span>${streakDays===1?"día de racha":"días de racha"}</span></div>
+    </div>
+  </section>`;
+}
+function profileStatusText(key){
+  const p=migrateProfilePrefs((profile&&profile.prefs)||{});
+  switch(key){
+    case "objetivo":{
+      const goal=(GOAL_OPTIONS[p.goal]||GOAL_OPTIONS.deficit).label;
+      const macros=profileMacroTargets();
+      return macros?`${goal} · ${macros.kcal} kcal al día`:goal;
+    }
+    case "comidas":{
+      const labels={vegetariano:"Vegetariano",vegano:"Vegano",sin_huevo:"Sin huevo",sin_lacteos:"Sin lácteos",sin_gluten:"Sin gluten"};
+      const diet=(Array.isArray(p.diet)?p.diet:[]).map(v=>labels[v]).filter(Boolean);
+      return `${p.mealCount} comidas al día · ${diet.length?diet.join(", "):"Como de todo"}`;
+    }
+    case "entreno":{
+      const t=trainingPrefs();
+      return `${trainingPlanTitle(t)} · ${t.days} ${t.days===1?"día":"días"} por semana`;
+    }
+    case "privacidad":
+      return trainingSafetyHold()?"Entrenamiento pausado por seguridad":`Fotos de progreso: ${hasCurrentConsent("progress_photos")?"se guardan":"no se guardan"}`;
+    case "suscripcion":return subscriptionStatusLine();
+    case "recordatorios":{
+      if(notifPrefsCache===null&&!whatsappLinked())return "Revisando…";
+      const n=notifPrefsCache||{};
+      const active=[n.email_opt_in,n.morning_opt_in,whatsappLinked(),devicePushState()==="on"].filter(Boolean).length;
+      return active?`${active} ${active===1?"activo":"activos"} · aviso del día a las ${notifyHourLabel()}`:"Ninguno activo";
+    }
+    case "avisos":
+      return ({on:"Activados en este dispositivo",off:"Desactivados",denied:"Bloqueados en el navegador",needs_install:"Instala la app para activarlos",unsupported:"No disponibles en este navegador"})[devicePushState()]||"";
+    case "ayuda":return "WhatsApp y guía rápida";
+    case "admin":return adminBetaPending?`${adminBetaPending} por revisar`:"Consola de administración";
+    case "cuenta":return (session&&session.user&&session.user.email)||"";
+  }
+  return "";
+}
+// Una línea sin precios (REQ-208): estado y vigencia del acceso.
+function subscriptionStatusLine(){
+  const until=iso=>prettyDateTime(iso).split(" ").slice(0,2).join(" ");
+  if(recurringSub){
+    const r=recurringSub;
+    if(r.estado==="trialing")return r.pruebaHasta?`Semana gratis hasta ${recurringSubDate(r.pruebaHasta)}`:"Semana gratis";
+    if(r.estado==="pending")return "Confirmando tu suscripción";
+    if(r.estado==="past_due")return "Suscripción mensual: revisa el pago";
+    if(recurringSubLive(r))return "Suscripción mensual activa";
+    return r.accesoHasta?`Cancelada · acceso hasta ${recurringSubDate(r.accesoHasta)}`:"Suscripción cancelada";
+  }
+  if(entitlement){
+    const free=freeAccessActive();
+    const origin=entitlement.origin==="coupon"||entitlement.origin==="admin_courtesy"?"Acceso beta":
+      entitlement.status==="courtesy"||(entitlement.origin||"").includes("courtesy")?"Acceso de cortesía":
+      free?"Acceso completo":planDisplayName(entitlement.plan_id);
+    return `${origin} · hasta ${until(entitlement.expires_at)}`;
+  }
+  if(pendingInviteCode())return "Invitación a la beta pendiente";
+  if(hasActivePremiumTrial()){const d=premiumTrialDaysLeft();return `Semana gratis · ${d} ${d===1?"día":"días"}`;}
+  return "Sin plan activo";
+}
+// Los estados que dependen de datos que llegan después (avisos, suscripción)
+// se actualizan en su lugar, sin volver a pintar Perfil.
+function refreshProfileStatus(){
+  document.querySelectorAll("[data-pf-status]").forEach(el=>{el.textContent=profileStatusText(el.dataset.pfStatus);});
+}
 function renderProfile(){
   const p=migrateProfilePrefs((profile&&profile.prefs)||{});
   const macros=profileMacroTargets();
@@ -10523,6 +10622,7 @@ function renderProfile(){
   const duration=resolvedPlanDuration(p);
   const strengthChoice=strengthChoiceFromPrefs(p);
   $("#app").innerHTML=`${appTopBarHtml()}${profileBackHtml()}${screenHeader("Perfil",email)}
+  ${profileSummaryHtml(p,email)}
   ${referralNoticeHtml()}
   ${nutritionUpdateHtml()}
   ${needsProfileTuning(p)?`<div class="alert violet" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>Afina tu plan</b> — Una pregunta breve cada día para ajustar tus próximas propuestas.</span><button type="button" class="btn" onclick="openProfileQuestion()">Continuar en Hoy</button></div>`:""}
@@ -10530,7 +10630,7 @@ function renderProfile(){
   <div class="pf-accordion-list">
   <div id="pfEditableBody" oninput="profileMarkDirty()" onchange="profileMarkDirty()">
   <details id="pfSecObjetivo" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-    <summary onclick="return profileAccordionGuard(event,this)">Objetivo</summary>
+    <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Objetivo</span><span class="pf-status" data-pf-status="objetivo">${esc(profileStatusText("objetivo"))}</span></span></summary>
     <div class="pf-accordion-panel">
       <div class="dash">
         <div class="field" style="margin:0"><label for="pf_name">Nombre</label><input id="pf_name" value="${esc(p.name||"")}" placeholder="Tu nombre"></div>
@@ -10563,7 +10663,7 @@ function renderProfile(){
   </details>
 
   <details id="pfSecComidas" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Comidas</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Comidas</span><span class="pf-status" data-pf-status="comidas">${esc(profileStatusText("comidas"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash">
     <label class="muted small">Cómo comes y restricciones generales</label>
     <div class="chips" style="margin:9px 0 4px">
@@ -10612,7 +10712,7 @@ function renderProfile(){
   </details>
 
   <details id="pfSecEntreno" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Entrenamiento</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Entrenamiento</span><span class="pf-status" data-pf-status="entreno">${esc(profileStatusText("entreno"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash">
     <div class="muted small" style="margin-bottom:10px">Elige días y lugares para tus próximas sesiones.</div>
     <div class="onboarding-grid">
@@ -10672,7 +10772,7 @@ function renderProfile(){
   </div>
 
   <details id="pfSecPrivacidad" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Privacidad y seguridad</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Privacidad y seguridad</span><span class="pf-status" data-pf-status="privacidad">${esc(profileStatusText("privacidad"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash" oninput="pfPrivacyMarkDirty()" onchange="pfPrivacyMarkDirty()">
     <div class="row between" style="margin-bottom:10px"><span class="muted small">Aviso vigente</span><span class="badge b-Libre">${CONSENT_POLICY_VERSION}</span></div>
     <div class="alert violet"><b>Uso claro y limitado.</b><br>Tus datos se usan para personalizar tu plan y mostrar tu progreso. No los vendemos ni los usamos para publicidad.</div>
@@ -10688,12 +10788,12 @@ function renderProfile(){
   </details>
 
   <details id="pfSecSuscripcion" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Mi suscripción</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Mi suscripción</span><span class="pf-status" data-pf-status="suscripcion">${esc(profileStatusText("suscripcion"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash" id="pfSubscriptionBox">${subscriptionStatusHtml()}</div></div>
   </details>
 
   <details id="pfSecRecordatorios" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Recordatorios</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Recordatorios</span><span class="pf-status" data-pf-status="recordatorios">${esc(profileStatusText("recordatorios"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash" oninput="pfNotifMarkDirty()" onchange="pfNotifMarkDirty()">
     <div class="muted small" style="margin-bottom:12px">El aviso del día sale a la hora que elijas y solo cuando sirve: si te falta algo para sumar el día a tu racha, si ayer quedó sin registrar o, si llevas días sin entrar, lo que ya lograste. Tras un mes sin registros dejamos de escribirte hasta que vuelvas. Mientras no guardes esta sección, igual te escribimos si llevas días sin usar tu plan (cada correo trae su baja); guardarla con el correo desactivado los apaga.</div>
     <div class="field">
@@ -10738,14 +10838,14 @@ function renderProfile(){
   </details>
 
   <details id="pfSecAvisos" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Avisos del dispositivo</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Avisos del dispositivo</span><span class="pf-status" data-pf-status="avisos">${esc(profileStatusText("avisos"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash">
     <div id="pushSection"><!-- se completa desde renderPushSection() --></div>
   </div></div>
   </details>
 
   <details id="pfSecAyuda" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Ayuda y soporte</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Ayuda y soporte</span><span class="pf-status" data-pf-status="ayuda">${esc(profileStatusText("ayuda"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash">
     <div class="muted small" style="margin-bottom:10px">¿Dudas o algo no funciona? Escríbenos por WhatsApp y te ayudamos.</div>
     ${waSupportButtonHtml()}
@@ -10754,7 +10854,7 @@ function renderProfile(){
   </details>
 
   ${isAdmin()?`<details id="pfSecAdmin" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Administración</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Administración</span><span class="pf-status" data-pf-status="admin">${esc(profileStatusText("admin"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash">
     <div class="muted small" style="margin-bottom:10px">Eres administrador. Gestiona usuarios, postulantes, catálogos y la configuración desde la consola.</div>
     <a class="btn btn-accent" style="width:100%;text-align:center" href="/admin">Abrir consola de administración${adminBetaPending?` · ${adminBetaPending} por revisar`:""}</a>
@@ -10762,7 +10862,7 @@ function renderProfile(){
   </details>`:""}
 
   <details id="pfSecCuenta" name="profile-sections" class="pf-accordion" ontoggle="profileAccordionToggle(this)">
-  <summary onclick="return profileAccordionGuard(event,this)">Cuenta</summary>
+  <summary onclick="return profileAccordionGuard(event,this)"><span class="pf-sum"><span class="pf-sum-t">Cuenta</span><span class="pf-status" data-pf-status="cuenta">${esc(profileStatusText("cuenta"))}</span></span></summary>
   <div class="pf-accordion-panel"><div class="dash">
     <div class="row between"><span class="muted small">${esc(email)}</span><span class="badge ${isAdmin()?'b-PESAS':'b-Libre'}">${isAdmin()?'Admin':'Usuario'}</span></div>
     ${labsConversationalEnabled()?`<div style="margin-top:12px"><div class="muted small" style="margin-bottom:6px">Modo de la app (en prueba)</div><div class="row" style="gap:8px">
@@ -11042,7 +11142,7 @@ async function loadNotifPrefs(){
   if(!supa||!uid())return;
   try{
     const{data,error}=await supa.from("notification_preferences").select("*").eq("user_id",uid()).maybeSingle();
-    if(!error){notifPrefsCache=data||{};if(!_streakActive)showQueuedNotifyAsk();}
+    if(!error){notifPrefsCache=data||{};refreshProfileStatus();if(!_streakActive)showQueuedNotifyAsk();}
   }catch(e){/* silent */}
 }
 
@@ -11117,7 +11217,7 @@ async function saveNotifPrefs(){
   }
   if(btn){btn.disabled=false;btn.textContent="Guardar recordatorios";}
   if(error){toast("No se pudieron guardar los recordatorios");return;}
-  notifPrefsCache={...notifPrefsCache,...row};
+  notifPrefsCache={...notifPrefsCache,...row};refreshProfileStatus();
   pfNotifClearDirty();
   _engagementSaved="";scheduleEngagementSave(0); // REQ-285: la fila puede ser nueva
   toast(morning&&!morningSaved?"Recordatorios guardados. El resumen de la mañana aún no está disponible.":"Recordatorios guardados");
@@ -11244,7 +11344,7 @@ async function _savePushOptInDb(enabled){
   const row={user_id:uid(),push_opt_in:enabled,timezone:tz,updated_at:new Date().toISOString()};
   const{error}=await supa.from("notification_preferences").upsert(row,{onConflict:"user_id"});
   if(!error){
-    notifPrefsCache={...notifPrefsCache,...row};
+    notifPrefsCache={...notifPrefsCache,...row};refreshProfileStatus();
     _engagementSaved="";scheduleEngagementSave(0); // REQ-285: la fila puede ser nueva
     toast(enabled?"Avisos del dispositivo activados":"Avisos del dispositivo desactivados");
   }else{
@@ -11336,7 +11436,7 @@ async function enableEmailReminders(source){
   const row={user_id:uid(),email_opt_in:true,timezone:tz,updated_at:new Date().toISOString()};
   const{error}=await supa.from("notification_preferences").upsert(row,{onConflict:"user_id"});
   if(error){toast("No se pudieron activar los recordatorios. Intenta de nuevo.");return;}
-  notifPrefsCache={...(notifPrefsCache||{}),...row};
+  notifPrefsCache={...(notifPrefsCache||{}),...row};refreshProfileStatus();
   _engagementSaved="";scheduleEngagementSave(0); // REQ-285: la fila puede ser nueva
   trackNotifyPrompt(source,"email");
   toast("Te enviaremos recordatorios por correo");
@@ -11464,7 +11564,7 @@ async function loadWhatsappLink(){
   const owner=uid();
   try{
     const{data,error}=await supa.from("whatsapp_links").select("phone_e164,opted_in,paused_at,opted_out_at").eq("user_id",owner).maybeSingle();
-    if(owner===uid())whatsappLinkCache=error?{}:(data||{});
+    if(owner===uid())whatsappLinkCache=error?{}:(data||{});refreshProfileStatus();
   }catch(_){if(owner===uid())whatsappLinkCache={};}
 }
 const WHATSAPP_CONSENT="Te enviaremos por WhatsApp un aviso al día como máximo, a tu hora de recordatorio, solo si te falta algo. WhatsApp (Meta) recibe tu número y el texto del aviso. Puedes darte de baja respondiendo BAJA.";

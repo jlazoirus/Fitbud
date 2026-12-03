@@ -2546,26 +2546,7 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-421 - Perfil: resumen arriba y cada sección con su estado
 
-**Estado: pendiente.** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
-
-### Origen
-Jonathan, 2026-11-24, misma serie.
-### Problema
-Perfil son ocho acordeones sin estado.
-### Causa raíz
-`renderProfile()` (`app/index.html:9698`).
-### Objetivo
-Tarjeta con nombre, ciclo, semana y cumplimiento; cada sección dice su estado en una línea.
-### Alcance
-«Recordatorios · 2 activos», «Mi suscripción · …», sin cambiar el acordeón (REQ-105).
-### Fuera de alcance
-Foto de perfil, contenido de cada sección.
-### Riesgos
-REQ-208: sin precios para beta.
-### Criterios de aceptación
-El estado coincide con lo guardado; sin precios en beta.
-### Verificación sugerida
-`perfil.spec.js`, `recordatorios.spec.js`.
+**Estado: implementado.** Perfil abre con `profileSummaryHtml()`: inicial, nombre, ciclo y fecha de inicio, semana del plan, cumplimiento de la semana (mismo conteo que REQ-416) y racha. Cada sección del acordeón (REQ-105, sin cambios) dice su estado en una línea (`profileStatusText()`): meta y kcal, comidas y dieta, entreno, fotos, suscripción sin precios (REQ-208), recordatorios activos, avisos del dispositivo, cuenta. Los estados que llegan después se actualizan en su lugar (`refreshProfileStatus()`). PWA v272. ✓ `perfil-resumen.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-422 - Avisos en una ventana emergente
 

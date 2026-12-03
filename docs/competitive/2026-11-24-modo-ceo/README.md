@@ -58,7 +58,7 @@ En Evolv, «alumno» es la persona que usa la app (no hay un panel de coach huma
 
 1. REQ-415 y REQ-416 (Hoy), REQ-422 (Avisos en ventana emergente) y REQ-423 (Perfil arriba, menú de cuatro): mayor impacto diario, sin cambios de datos. **Implementados en esta rama.**
 2. REQ-417 (reproductor, **implementado el 2026-11-26**) y REQ-418 (vista previa, **implementado el 2026-12-02**). REQ-418 mostrará «Hoy» cuando exista REQ-409; por ahora, solo «La última vez».
-3. REQ-419 (comida, **implementado el 2026-12-03**), REQ-420 (progreso, **implementado el 2026-12-03**) y REQ-421 (perfil), independientes entre sí.
+3. REQ-419 (comida, **implementado el 2026-12-03**), REQ-420 (progreso, **implementado el 2026-12-03**) y REQ-421 (perfil, **implementado el 2026-12-03**), independientes entre sí. Con esto la serie REQ-415..423 queda completa.
 
 Todos son de interfaz: no cambian esquemas, no agregan dependencias ni llamadas pagadas y no envían datos nuevos a analytics.
 
@@ -140,3 +140,9 @@ Las comidas extra y las saltadas conservan su tarjeta actual.
 - «Agregar peso (o % de grasa) de esta semana» lleva al campo de la semana actual en la tabla de «Peso corporal», que sigue siendo el registro.
 
 Sin registros se ve una sola invitación («Registra tu peso de la semana»). «Tus números», racha, ciclos, composición y la tabla semanal siguen debajo.
+
+## Diseño de REQ-421 (implementado)
+
+**Resumen arriba** (`profileSummaryHtml()`): inicial en un círculo, nombre (o el usuario del correo), «Ciclo N · desde <fecha>» y tres cifras: semana del plan («2/10»), cumplido esta semana (el mismo porcentaje de «Esta semana» en Hoy, REQ-416) y días de racha.
+
+**Cada sección con su estado**, en una línea bajo su título y sin cambiar el acordeón (REQ-105): «Bajar grasa · 2200 kcal al día», «4 comidas al día · Vegetariano, Sin gluten», «Gimnasio · 4 días por semana», «Fotos de progreso: se guardan», «Acceso beta · hasta 12 ene» (nunca precios, REQ-208), «2 activos · aviso del día a las 20:00», «Desactivados», «WhatsApp y guía rápida» y el correo de la cuenta. Lo que se carga después (avisos, WhatsApp, suscripción) actualiza su línea sin volver a pintar Perfil.
