@@ -58,7 +58,7 @@ En Evolv, «alumno» es la persona que usa la app (no hay un panel de coach huma
 
 1. REQ-415 y REQ-416 (Hoy), REQ-422 (Avisos en ventana emergente) y REQ-423 (Perfil arriba, menú de cuatro): mayor impacto diario, sin cambios de datos. **Implementados en esta rama.**
 2. REQ-417 (reproductor, **implementado el 2026-11-26**) y REQ-418 (vista previa, **implementado el 2026-12-02**). REQ-418 mostrará «Hoy» cuando exista REQ-409; por ahora, solo «La última vez».
-3. REQ-419 (comida, **implementado el 2026-12-03**), REQ-420 (progreso) y REQ-421 (perfil), independientes entre sí.
+3. REQ-419 (comida, **implementado el 2026-12-03**), REQ-420 (progreso, **implementado el 2026-12-03**) y REQ-421 (perfil), independientes entre sí.
 
 Todos son de interfaz: no cambian esquemas, no agregan dependencias ni llamadas pagadas y no envían datos nuevos a analytics.
 
@@ -127,3 +127,16 @@ La sugerencia suelta «Personalizar» y el bloque vacío de «Actividad registra
 - **«···»** reúne lo que salió de la tarjeta: otra opción del menú (deshabilitada si ya está registrada, y lo dice), deshacer el cambio o volver al plan, editar valores, copiar, no me gusta este plato, saltar y subir/bajar en el orden del día.
 
 Las comidas extra y las saltadas conservan su tarjeta actual.
+
+## Diseño de REQ-420 (implementado)
+
+**Una métrica a la vez** (`progressMetricCard()`, arriba de Progreso):
+
+- Selector «Peso / % grasa» (el segundo solo si hay registros de grasa; el modelo no guarda cintura). Cifra grande del último registro con «Peso · semana N».
+- Gráfico del tramo registrado (primer a último registro) con la línea de inicio.
+- Cuatro cifras: Inicio, Actual, Cambio (verde o ámbar según la meta, REQ-164) y Registros.
+- Una frase que baja la ansiedad: el peso se lee por tendencia, junto al % de grasa y cómo te sientes.
+- Registros del más nuevo al más antiguo, cada uno con su diferencia frente al anterior («Inicio» en el primero).
+- «Agregar peso (o % de grasa) de esta semana» lleva al campo de la semana actual en la tabla de «Peso corporal», que sigue siendo el registro.
+
+Sin registros se ve una sola invitación («Registra tu peso de la semana»). «Tus números», racha, ciclos, composición y la tabla semanal siguen debajo.

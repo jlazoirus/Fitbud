@@ -128,3 +128,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Comida como tarjeta: plato con «gramos · kcal», «Cambiar» por línea vía el editor de ingredientes (REQ-271), P/C/G y un solo «Registrar»; otra opción, volver al plan, ordenar y saltar en «···». PWA v270.
 - Sin operación manual pendiente.
 - Aprendizaje: en zsh una lista de specs en variable necesita `${=FILES}` para separarse en argumentos. El botón de la comida ya no usa `.chk` (tiene estilo de círculo); en specs, `.meal-log`.
+
+### 2026-12-03T07:09Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-419 publicado y REQ-420
+- REQ-419 (`bee7d9b`) quedó publicado por el push de otra sesión que trabajaba en esta misma carpeta (`bde7f14`, decisiones de la migración nativa) mientras corría su gate; el gate terminó en verde (136/136, 472 E2E).
+- REQ-420: Progreso abre con una métrica a la vez (peso / % grasa), Inicio/Actual/Cambio/Registros y registros con diferencia; sin registros, una sola invitación. PWA v271. Lock local `claude-code-req-420`. Sin operación manual pendiente.
+- Aprendizaje: para sembrar pesos en specs usar `setWeightEntry()` tras abrir Progreso; escribir `S.weights` a mano se pierde con `pullWeights()`. Con otra sesión en la misma carpeta, revisar `git log` antes de publicar: puede subir commits locales ajenos.

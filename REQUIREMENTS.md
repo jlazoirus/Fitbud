@@ -2540,26 +2540,7 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-420 - Progreso: una métrica a la vez con su evolución
 
-**Estado: pendiente.** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
-
-### Origen
-Jonathan, 2026-11-24, misma serie.
-### Problema
-Progreso abre con campos y secciones; no muestra inicio, actual y cambio.
-### Causa raíz
-`renderProgress()` (`app/index.html:8597`).
-### Objetivo
-Peso (y cintura o grasa con datos): cifra, gráfico, Inicio/Actual/Cambio/Registros y registros con diferencia.
-### Alcance
-Selector de métrica; «Agregar» abre el registro actual.
-### Fuera de alcance
-Fotos, fuerza, relojes.
-### Riesgos
-Cuentas sin registros; `progreso.spec.js`.
-### Criterios de aceptación
-Con 3 pesos: cifras correctas y diferencias por registro. Sin registros, una sola invitación.
-### Verificación sugerida
-`progreso.spec.js`, `medicion.spec.js`.
+**Estado: implementado.** Progreso abre con `progressMetricCard()`: selector Peso / % grasa (solo si hay datos de grasa), cifra actual, gráfico del tramo registrado, Inicio/Actual/Cambio/Registros (color según la meta), una frase de contexto y cada registro semanal con su diferencia. «Agregar» lleva al campo de la semana actual. Sin registros, una sola invitación. No hay cintura en el modelo. PWA v271. ✓ `progreso-metrica.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-421 - Perfil: resumen arriba y cada sección con su estado
 

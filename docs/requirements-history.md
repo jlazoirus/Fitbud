@@ -14155,6 +14155,31 @@ Registrar el plato planificado: 1 toque. Ninguna acción actual se pierde.
 ### Implementación
 `mealCard()` reemplaza el check, «Otra opción», «Volver al plan» y las flechas por una cabecera con «···», el plato (`mealPlateLines()`: kcal por línea desde el catálogo o desde las líneas registradas), la fila de macros y «Registrar» (`toggleMeal()`; vacía: `openFoodRegistration()`). «Cambiar» reutiliza `recipeComponentsFor()`/`loadRecipeComponents()` y `removeComponent()`: no hay motor nuevo de reemplazos. `openMealMore()` suma otra opción (deshabilitada si está registrada), deshacer o volver al plan y subir/bajar (`moveDayItem()`). Las comidas extra y saltadas no cambian.
 
+## REQ-420 - Progreso: una métrica a la vez con su evolución
+
+**Estado: implementado (2026-12-03).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-420»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+Progreso abre con campos y secciones; no muestra inicio, actual y cambio.
+### Causa raíz
+`renderProgress()` (`app/index.html:8597`).
+### Objetivo
+Peso (y cintura o grasa con datos): cifra, gráfico, Inicio/Actual/Cambio/Registros y registros con diferencia.
+### Alcance
+Selector de métrica; «Agregar» abre el registro actual.
+### Fuera de alcance
+Fotos, fuerza, relojes.
+### Riesgos
+Cuentas sin registros; `progreso.spec.js`.
+### Criterios de aceptación
+Con 3 pesos: cifras correctas y diferencias por registro. Sin registros, una sola invitación.
+### Verificación sugerida
+`progreso.spec.js`, `medicion.spec.js`.
+### Implementación
+`progressMetricCard()`/`metricRecords()`/`metricChart()` leen `S.weights` (peso y % de grasa por semana); el modelo no guarda cintura, así que la métrica de grasa aparece solo con registros. El color del cambio usa `goalAwareDeltaColor()` (REQ-164). «Agregar» enfoca el campo de la semana actual de la tabla (`addProgressRecord()`), que sigue siendo el registro. El gráfico de la sección «Peso corporal» se reemplaza por el de la tarjeta (se quitan `weightChart()`, `startWeightReference()` y `weightAxisDomain()`); la composición y la tabla siguen allí. La invitación duplicada de esa sección se quita.
+
 ## REQ-422 - Avisos en una ventana emergente
 
 **Estado: implementado (2026-11-24).**
