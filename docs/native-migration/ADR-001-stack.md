@@ -57,6 +57,8 @@ Prohibido en `native/`: SDKs de analytics/ads de terceros, SDKs que reciban dato
 
 NAT-20, 2026-11-10. Expo 58.0.23, Expo Router 58.0.30, React Native 0.88.1, React 19.3.0, TypeScript 6.0.3, Jest 30.5.2 y jest-expo 58.0.14. Verificación local con Node 22.22.0 y npm 10.9.4. Las versiones de instalación quedan fijadas en `native/package-lock.json`. Node mínimo 22.14.0. El job de CI se implementa en NAT-27.
 
+NAT-73, 2026-12-03 (cierre): Expo 58.1.1, la línea vigente de SDK 58, con la misma React Native 0.88.1 y React 19.3.0. Suben también, solo de parche: `@expo/metro-runtime` 58.0.18, `expo-dev-client` 58.0.22, `expo-font` 58.0.12, `expo-linking` 58.0.17, Expo Router 58.0.34, `expo-splash-screen` 58.0.15, `expo-status-bar` 58.0.5, `expo-updates` 58.0.23 y jest-expo 58.0.16. Las versiones de los módulos de NAT-73 están en su tabla.
+
 ## NAT-73 — Almacenamiento aprobado y contrato para consumidores
 
 Consulta documental: 2026-11-16. Base instalada: Expo 58.0.23 y React Native 0.88.1. **Aprobado por Jonathan en este chat el 2026-11-16:** expo-sqlite + SQLCipher y claves en SecureStore, después de revisar ambas opciones. No cierra ninguna NAT-Hx.
@@ -83,7 +85,7 @@ Consulta documental: 2026-11-16. Base instalada: Expo 58.0.23 y React Native 0.8
 
 ### Versiones añadidas/fijadas por NAT-73
 
-Resueltas con `expo install` usando el mapa de SDK 58 incluido en Expo 58.0.23 (`EXPO_OFFLINE=1` por bloqueo del API de Expo); versiones exactas y transitivas en `native/package-lock.json`. `expo-constants` sube a 58.0.16 para evitar duplicación con Notifications.
+Instaladas el 2026-11-16 con `expo install` y el mapa de SDK 58 incluido en Expo 58.0.23 (`EXPO_OFFLINE=1` por bloqueo del API de Expo). El 2026-12-03, con red, `expo install --check` y `expo-doctor` señalaron parches más nuevos de SDK 58; se alinearon a mano con versión exacta (`expo install --fix` escribe rangos `~` y no se usó). La tabla muestra la versión vigente; las transitivas están en `native/package-lock.json`. `expo-constants` sube a 58.0.16 para evitar duplicación con Notifications.
 
 | Paquete | Versión |
 |---|---|
@@ -91,20 +93,20 @@ Resueltas con `expo install` usando el mapa de SDK 58 incluido en Expo 58.0.23 (
 | `@supabase/supabase-js` | 2.119.0 |
 | `expo-application` | 58.1.2 |
 | `expo-constants` | 58.0.16 |
-| `expo-crypto` | 58.0.8 |
+| `expo-crypto` | 58.0.9 |
 | `expo-device` | 58.0.5 |
-| `expo-file-system` | 58.0.13 |
+| `expo-file-system` | 58.0.16 |
 | `expo-haptics` | 58.0.8 |
-| `expo-image` | 58.0.18 |
+| `expo-image` | 58.0.19 |
 | `expo-image-manipulator` | 58.0.16 |
 | `expo-image-picker` | 58.0.10 |
 | `expo-keep-awake` | 58.0.4 |
 | `expo-localization` | 58.0.5 |
-| `expo-notifications` | 58.1.9 |
+| `expo-notifications` | 58.1.11 |
 | `expo-secure-store` | 58.0.3 |
-| `expo-sharing` | 58.0.23 |
-| `expo-sqlite` | 58.0.17 |
-| `expo-web-browser` | 58.0.8 |
+| `expo-sharing` | 58.0.24 |
+| `expo-sqlite` | 58.0.18 |
+| `expo-web-browser` | 58.1.0 |
 | `react-native-svg` | 15.16.0 |
 | `react-native-url-polyfill` | 4.0.0 |
 
