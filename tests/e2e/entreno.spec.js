@@ -531,7 +531,7 @@ test.describe("Última carga", () => {
 // REQ-337 (Jonathan): al repetir una rutina, peso y repeticiones vienen
 // precargados en las series, no solo como recordatorio encima.
 test.describe("Series precargadas", () => {
-  test("las series pendientes llegan con lo de la última vez; lo escrito se respeta y al sustituir cambia", async ({ page, context }) => {
+  test("las series pendientes llegan con lo que toca hoy; lo escrito se respeta y al sustituir cambia", async ({ page, context }) => {
     await installMocks(context);
     await seedLoggedInUser(page);
     await autoDismissNudges(page);
@@ -558,19 +558,24 @@ test.describe("Series precargadas", () => {
     const load = (n) => app.locator(`input[aria-label^="Carga, serie ${n}"]`);
     const rpe = (n) => app.locator(`input[aria-label^="Esfuerzo del 1 al 10, serie ${n}"]`);
     const sets = () => page.evaluate(() => normalizedWorkoutExecution(current).steps.find((s) => s.type === "strength").sets.map((x) => [x.done, x.reps, x.load, x.rpe]));
-    // REQ-417: se ve solo la serie en curso, con sus valores ya puestos.
-    await expect(reps(1)).toHaveValue("8");
+    // REQ-409: lo que toca hoy, no lo de la última vez. 8 y 7 repeticiones dentro del
+    // rango → misma carga y una repetición más. REQ-417: se ve solo la serie en curso.
+    await expect(app.locator(".perf-today")).toContainText("Hoy");
+    await expect(app.locator(".perf-today b")).toHaveText("40 kg × 9");
+    await expect(app.locator(".perf-today")).toContainText("Misma carga, busca una repetición más");
+    await expect(app.locator(".perf-today")).not.toContainText(/RPE|RIR/);
+    await expect(reps(1)).toHaveValue("9");
     await expect(load(1)).toHaveValue("40");
     await expect(rpe(1)).toHaveValue("");
     await expect(reps(2)).toHaveCount(0);
-    // Las demás ya traen lo suyo: una tercera (hoy hay más que la última vez) repite la última.
-    expect((await sets()).slice(0, 3)).toEqual([[false, 8, "40", null], [false, 7, "42.5", null], [false, 7, "42.5", null]]);
+    // Las demás ya traen lo suyo: una tercera (hoy hay más que la última vez) parte de la última.
+    expect((await sets()).slice(0, 3)).toEqual([[false, 9, "40", null], [false, 8, "42.5", null], [false, 8, "42.5", null]]);
 
     // Un toque registra lo precargado; el esfuerzo no anotado queda vacío.
     await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
-    expect((await sets())[0]).toEqual([true, 8, "40", null]);
+    expect((await sets())[0]).toEqual([true, 9, "40", null]);
     await page.getByRole("button", { name: "Saltar descanso" }).click();
-    await expect(reps(2)).toHaveValue("7");
+    await expect(reps(2)).toHaveValue("8");
     await expect(load(2)).toHaveValue("42.5");
 
     // Lo que escribe el usuario se queda aunque se vuelva a pintar.

@@ -14113,6 +14113,31 @@ Planes de 4 y 10 semanas: cada sesión de fuerza repite ejercicios y orden; la d
 ### Implementación
 `addStrengthRoutine()` toma de la primera aparición de cada rol de fuerza sus `exerciseId` en orden; `deterministicTrainingWeekPayload(expected,prefs,base)` los reutiliza (si siguen permitidos) con `buildWorkoutPrescription()` por semana. `openTrainingPlanGenerator()` y `prepareFirstWeekTraining()` (onboarding, con el presupuesto de tiempo de REQ-336) piden solo la semana 1. `regenerateTrainingDraftWeek(0)` rehace la rutina; `regenerateTrainingDraftSession()` en fuerza reconstruye ese rol en todas las semanas. `validatePlan()` solo corre al guardar planes nuevos. `validate-training-plan-wiring.mjs` comprueba que las semanas 2 a N no consultan al coach (también en la prueba gratis).
 
+## REQ-409 - Entreno: carga y repeticiones sugeridas para hoy
+
+**Estado: implementado (2026-12-03).** Depende de REQ-408. Tabla de reglas: `docs/training-stable-routine.md`.
+
+### Origen
+Jonathan, 2026-11-16: el sistema debe sugerir por defecto subir peso o alguna repetición.
+### Problema
+El usuario ve lo que hizo la última vez, no lo que le toca hoy.
+### Causa raíz
+`suggestedLoad` es un texto fijo (`workout-player.js:54`, `:276`) y `prefillStepFromLastTime()` (`app/index.html:6513`) copia la última vez.
+### Objetivo
+Cada ejercicio de fuerza con historial muestra y precarga la carga y repeticiones de hoy.
+### Alcance
+`progressionSuggestion()` pura: tope del rango completo → sube carga (2,5 kg; 5 kg en pierna pesada; 2 kg en mancuernas; máximo 10 %) y vuelve al inicio; dentro del rango → una repetición más; bajo el mínimo → repite. Resto de casos según el doc. Reproductor y lista del plan.
+### Fuera de alcance
+1RM, deporte, calentamiento, guardar la sugerencia.
+### Riesgos
+Sugerir de más tras una pausa o con mala técnica; chocar con REQ-337/346.
+### Criterios de aceptación
+3×12 con 40 kg en rango 8-12 → «Hoy: 42,5 kg × 8», precargado y editable. 12, 10, 9 → 40 kg y una repetición más. Sin historial no hay número. En descarga no sube. Sin RPE ni RIR en los textos.
+### Verificación sugerida
+`scripts/validate-workout-player.mjs`, `entreno.spec.js`, `repetir-entreno.spec.js`.
+### Implementación
+`workout-player.js`: `recentPerformances()`, `progressionSuggestion()` (por serie, con `kind` y `message` sin RPE/RIR) y sus auxiliares (`repRange`, `numericLoad`, `formatLoad` con coma, `loadIncrement`). App: `progressionForStep()` arma el contexto (fase de la semana para la descarga, modo suave, días desde la última vez) y cede ante un entreno repetido (REQ-346); `prefillStepFromLastTime()` precarga la sugerencia en vez de la última vez; `lastPerformanceHtml()` antepone `.perf-today` y la vista previa suma `.plan-today`. La variante distinta (más fácil o progresión) no sirve de referencia; sin variante cuenta como estándar.
+
 ## REQ-415 - Hoy: «Plan de hoy» como lista con avance del día
 
 **Estado: implementado (2026-11-24).** Serie REQ-415→421 (simplicidad de la demo de CEO App). Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.

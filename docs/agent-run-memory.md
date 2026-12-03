@@ -153,3 +153,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - REQ-407 publicado (`83ef8c7`, gate 136/136; 487 E2E + `dia-sin-subir` inestable, verde aislado 8/8). Serie REQ-404..407 completa.
 - REQ-408: solo la semana 1 del plan de entreno consulta al coach; las semanas 2 a N repiten la rutina de fuerza con la dosis de su fase y `validatePlan()` rechaza cambios. PWA v275. Sin operación manual pendiente.
 - Aprendizaje: el mock de `/api/claude` no arma planes de entreno; en specs interceptar la ruta y responder desde el «Contexto estructurado» del pedido. La acción viaja en `payload.quota.action`. Activar un plan usa una RPC que el mock no simula.
+
+### 2026-12-03T15:13Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-408 publicado y REQ-409
+- REQ-408 publicado (`cbd45b9`, gate 136/136, 490 E2E).
+- REQ-409: carga y repeticiones sugeridas para hoy (`progressionSuggestion()` en `workout-player.js`), precargadas y visibles como «Hoy» en el reproductor y la vista previa. PWA v276. Sin operación manual pendiente.
+- Aprendizaje: los historiales sembrados en specs suelen no traer `variation`; tratar vacío como «standard» para no perder la referencia.
