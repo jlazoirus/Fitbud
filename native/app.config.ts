@@ -48,6 +48,8 @@ export default function appConfig({ config }: ConfigContext): ExpoConfig {
         'android.permission.USE_FINGERPRINT',
         'android.permission.READ_APP_BADGE',
         'android.permission.WAKE_LOCK',
+        // Lo agrega la plantilla de prebuild; mostrar sobre otras apps no se usa.
+        'android.permission.SYSTEM_ALERT_WINDOW',
         'com.anddoes.launcher.permission.UPDATE_COUNT',
         'com.android.launcher.permission.INSTALL_SHORTCUT',
         'com.android.launcher.permission.READ_SETTINGS',

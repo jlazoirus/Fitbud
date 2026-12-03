@@ -73,6 +73,8 @@ describe('Configuración de builds y actualizaciones', () => {
     'VIBRATE',
     'USE_BIOMETRIC',
     'USE_FINGERPRINT',
+    // La plantilla de prebuild lo agrega por omisión; ninguna función lo usa.
+    'SYSTEM_ALERT_WINDOW',
   ])('bloquea el permiso %s hasta la tarea que lo use', (permission) => {
     expect(appConfig(context).android?.blockedPermissions).toContain(
       `android.permission.${permission}`,

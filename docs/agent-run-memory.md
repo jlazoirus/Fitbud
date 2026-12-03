@@ -159,6 +159,12 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - REQ-409: carga y repeticiones sugeridas para hoy (`progressionSuggestion()` en `workout-player.js`), precargadas y visibles como «Hoy» en el reproductor y la vista previa. PWA v276. Sin operación manual pendiente.
 - Aprendizaje: los historiales sembrados en specs suelen no traer `variation`; tratar vacío como «standard» para no perder la referencia.
 
+### 2026-12-03T22:06Z · migración nativa (pedido directo) · Claude Code (nube) · NAT-73 cerrada
+- Pedido por Jonathan («termina NAT-73 y dale merge»). El código ya estaba en `main` (#126, fusionado el 25-nov); faltaban las comprobaciones. Rama `claude/beautiful-meitner-xy13i8` desde `main` `12b73a0`; NAT-72 la lleva otra sesión (#140) y no se tocó.
+- Expo Doctor 20/20 tras fijar 17 parches de SDK 58 con versión exacta (expo 58.1.1, misma RN 0.88.1). Manifiesto combinado de Android verificado: los 35 bloqueados no aparecen; se bloqueó `SYSTEM_ALERT_WINDOW` (plantilla de prebuild). Quedan INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE y el permiso interno de AndroidX.
+- Sin operación manual pendiente. Hallazgos anotados en ADR-001: texto de red local de `expo-dev-launcher` en inglés en iOS (NAT-80/63) y `expo-system-ui` para `userInterfaceStyle` en Android (NAT-22).
+- Aprendizaje: en la nube, Maven Central responde 429 a Gradle (también tras redirecciones del Plugin Portal). Pasar `-I` con un script que anteponga el espejo `maven-central.storage-download.googleapis.com` y vuelva a declarar `gradlePluginPortal()` en `pluginManagement`. `expo install --fix` escribe rangos `~`: fijar versiones a mano.
+
 ### 2026-12-03T14:30Z · nativo · Claude Code (Mac) · NAT-72
 - Pedido por Jonathan tras registrar las decisiones D-1..D-11. Reclamo `2193b37` en `main` (`claude-mac-20261203`); trabajo en `native/NAT-72-device-smoke`, PR #140.
 - `native-smoke.yml`: APK release x86_64 en emulador API 35 con Maestro; corrida 47120423948 verde con `bienvenida.png`. La rama de prueba (#141, sin `training-plan.js`) falla en el job de Android (la bienvenida no aparece) y en los tests de `src/core`. iOS solo a mano, aún sin correr.
