@@ -4651,44 +4651,21 @@ async function prepareFirstWeekTraining(setup){
   const actionKey="first_week_training";
   const requestId=beginCoachAction(actionKey);
   if(!requestId)return{ok:false,problems:["El entrenamiento ya está en preparación."]};
-  const weeks=[];const warnings=[];
-  let fallbackOnly=!aiAvailable();
+  const warnings=[];let weeks;
   try{
-    // REQ-336: semanas en paralelo; una semana que falla (o no empieza a tiempo)
-    // usa la alternativa del catálogo y las siguientes ya no esperan al coach.
-    let finished=0;
+    // REQ-408: solo la semana 1 consulta al coach (con el tiempo de REQ-336);
+    // las demás repiten su rutina de fuerza con la dosis de su fase.
     const total=expectedWeeks.length;
-    if(setup){setup.message=`Preparando entrenamiento: 0 de ${total} semanas`;renderFirstWeekSetup(setup);}
-    const results=await runFirstWeekCoachParts(total,async index=>{
-      const expected=expectedWeeks[index];
-      let result,warn=false;
-      if(trialFirstWeekOnly&&index>0){
-        result=await generateTrainingWeek(expected,prefs,{fallbackOnly:true});
-        warn=true;
-      }else{
-        try{
-          result=await generateTrainingWeek(expected,prefs,{
-            action:"training_plan",requestId,partKey:`week-${expected.week}`,fallbackOnly,
-          });
-          if(!result.ok)throw new Error(result.issues[0]||"La semana no pasó las validaciones.");
-        }catch(error){
-          fallbackOnly=true;
-          result=await generateTrainingWeek(expected,prefs,{fallbackOnly:true});
-          warn=true;
-        }
-      }
-      finished++;
-      if(setup){setup.message=`Preparando entrenamiento: ${finished} de ${total} semanas`;renderFirstWeekSetup(setup);}
-      return {result,warn};
+    if(setup){setup.message="Preparando tu rutina";renderFirstWeekSetup(setup);}
+    const results=await runFirstWeekCoachParts(1,async()=>{
+      const result=await generateTrainingWeek(expectedWeeks[0],prefs,{action:"training_plan",requestId,partKey:`week-${expectedWeeks[0].week}`,fallbackOnly:!aiAvailable()});
+      if(!result.ok)throw new Error(result.issues[0]||"La semana no pasó las validaciones.");
+      return result;
     });
-    for(let index=0;index<total;index++){
-      const expected=expectedWeeks[index];
-      let done=results[index]&&results[index].ok?results[index].value:null;
-      // No empezó a tiempo (o falló hasta la alternativa): semana del catálogo.
-      if(!done)done={result:await generateTrainingWeek(expected,prefs,{fallbackOnly:true}),warn:true};
-      if(done.warn)warnings.push(`semana ${expected.week}`);
-      weeks.push(done.result.week);
-    }
+    let first=results[0]&&results[0].ok?results[0].value:null;
+    if(!first){first=await generateTrainingWeek(expectedWeeks[0],prefs,{fallbackOnly:true});warnings.push(`semana ${expectedWeeks[0].week}`);}
+    weeks=await buildRoutineWeeks(expectedWeeks,prefs,first.week);
+    if(setup){setup.message=`Preparando entrenamiento: ${total} de ${total} semanas`;renderFirstWeekSetup(setup);}
   }finally{endCoachAction(actionKey);}
   const plan={
     version:TRAINING_PLAN.VERSION,
@@ -14957,7 +14934,34 @@ function trainingPhaseDose(phase,prefs){
     consolidation:{sets:3,rpe:6,rir:3},
   }[phase]||{sets:3,rpe:6,rir:3};
 }
-function deterministicTrainingWeekPayload(expected,prefs){
+// REQ-408: la primera vez que aparece cada sesión de fuerza (semana 1, salvo que
+// empiece después) define sus ejercicios y su orden para todo el plan.
+function addStrengthRoutine(base,week){
+  (week&&week.sessions||[]).forEach(session=>{
+    if(session.type==="strength"&&session.role&&!base.has(session.role)&&(session.exercises||[]).length)
+      base.set(session.role,{ids:session.exercises.map(exercise=>exercise.exerciseId),name:session.name});
+  });
+  return base;
+}
+// Semanas 2 a N: mismos ejercicios por sesión de fuerza y dosis de su fase; el
+// deporte progresa por fase como siempre. Sin consultas al coach.
+async function buildRoutineWeeks(expectedWeeks,prefs,firstWeek,base){
+  const routine=base||new Map();
+  addStrengthRoutine(routine,firstWeek);
+  const weeks=[firstWeek];
+  for(let index=1;index<expectedWeeks.length;index++){
+    const result=await generateTrainingWeek(expectedWeeks[index],prefs,{fallbackOnly:true,base:routine});
+    weeks.push(result.week);
+    addStrengthRoutine(routine,result.week);
+  }
+  return weeks;
+}
+function planStrengthRoutine(plan){
+  const base=new Map();
+  (plan&&plan.weeks||[]).forEach(week=>addStrengthRoutine(base,week));
+  return base;
+}
+function deterministicTrainingWeekPayload(expected,prefs,base){
   const dose=trainingPhaseDose(expected.phase,prefs);
   const planPrefs={...prefs,primarySport:effectiveTrainingPrimarySport(prefs)};
   const gentle=isGentleTrainingPlan(prefs);
@@ -14966,7 +14970,9 @@ function deterministicTrainingWeekPayload(expected,prefs){
     const strength=spec.type==="strength";
     // REQ-92: filtrar ejercicios del template por los permitidos; si quedan < 2, suplementar
     // desde spec.allowedExerciseIds para que el fallback nunca produzca exercises:[]
-    let exerciseIds=exerciseArray(workout&&workout.exerciseIds).filter(id=>(spec.allowedExerciseIds||[]).includes(id));
+    const routine=strength&&base&&base.get(spec.role);
+    const keep=routine&&routine.ids.length>=2&&routine.ids.every(id=>(spec.allowedExerciseIds||[]).includes(id));
+    let exerciseIds=keep?[...routine.ids]:exerciseArray(workout&&workout.exerciseIds).filter(id=>(spec.allowedExerciseIds||[]).includes(id));
     if(!strength&&!exerciseIds.length){
       exerciseIds=(spec.allowedExerciseIds||[]).slice(0,1);
       const easy=sportSessions(spec.type,spec.date,planPrefs).endurance;
@@ -14992,7 +14998,7 @@ function deterministicTrainingWeekPayload(expected,prefs){
     }));
     return {
       date:spec.date,weekday:spec.weekday,location:spec.location,role:spec.role,type:spec.type,
-      name:workout.name,objective:prescription.objective,duration_minutes:spec.type==="indoor_cycling"?prescription.estimatedMinutes:Math.min(prefs.sessionMinutes,prescription.estimatedMinutes),
+      name:keep&&routine.name||workout.name,objective:prescription.objective,duration_minutes:spec.type==="indoor_cycling"?prescription.estimatedMinutes:Math.min(prefs.sessionMinutes,prescription.estimatedMinutes),
       intensity:strength?`RPE ${dose.rpe}`:workout.cardioRole==="facil"?"RPE 3-5":(gentle?(spec.role==="calidad"?"RPE 5":spec.role==="tecnica"?"RPE 3-4":"RPE 2-4"):(spec.role==="calidad"?"RPE 7":spec.role==="tecnica"?"RPE 5":"RPE 3-5")),
       exercises:prescribed,blocks,
     };
@@ -15037,7 +15043,7 @@ Contexto estructurado: ${JSON.stringify(context)}`;
 // caía a la alternativa validada; 4096 es el tope del proxy.
 const TRAINING_WEEK_MAX_TOKENS=4096;
 async function generateTrainingWeek(expected,prefs,request){
-  const fallbackRaw=deterministicTrainingWeekPayload(expected,prefs);
+  const fallbackRaw=deterministicTrainingWeekPayload(expected,prefs,request&&request.base);
   const validation=trainingPlanValidationConfig(expected,prefs);
   if(request.fallbackOnly){
     const normalized=TRAINING_PLAN.normalizeWeek(fallbackRaw,{...validation,durationWeeks:resolvedPlanDuration(prefs),sessions:expected.sessions,blockedTerms:trainingBlockedTerms(prefs)});
@@ -15087,15 +15093,18 @@ function trainingDraftReviewHtml(){
       <div class="muted small" style="margin-top:4px">${esc(session.objective)} · ${session.exercises.map(item=>esc((exerciseBySlug(item.exerciseId,true)||{}).name||item.exerciseId)).join(" · ")}</div>
       ${draft.trialFirstWeekOnly&&index>0
         ?`<div class="muted small" style="margin-top:8px">Activa un plan para personalizar esta semana.</div>`
-        :`<button class="btn btn-sm" style="margin-top:8px" onclick="regenerateTrainingDraftSession('${session.date}')">Otro entreno</button>`}
+        :`<button class="btn btn-sm" style="margin-top:8px" onclick="regenerateTrainingDraftSession('${session.date}')">${session.type==="strength"?"Otro entreno, en todas las semanas":"Otro entreno"}</button>`}
     </div>`).join("")}
     ${draft.trialFirstWeekOnly&&index>0
       ?`<button class="btn btn-sm" onclick="showPaywall('trial_limit')">Personalizar semana ${week.week}</button>`
-      :`<button class="btn btn-sm" onclick="regenerateTrainingDraftWeek(${index})">Preparar otra semana ${week.week}</button>`}
+      // REQ-408: la rutina de fuerza sale de la semana 1; rehacer otra semana la separaría.
+      :index===0||!week.sessions.some(session=>session.type==="strength")
+        ?`<button class="btn btn-sm" onclick="regenerateTrainingDraftWeek(${index})">Preparar otra semana ${week.week}</button>`:""}
   </details>`).join("");
+  const hasStrength=draft.plan.weeks.some(week=>week.sessions.some(session=>session.type==="strength"));
   const warnings=draft.warnings&&draft.warnings.length
     ?`<div class="ai-box">Se usó la alternativa validada en: ${draft.warnings.map(esc).join(", ")}.</div>`:"";
-  return `<div class="ai-box"><b>Plan listo para revisar.</b><br>${esc(draft.plan.reason)} Empieza ${prettyDate(draft.validFrom||START)} y no cambia sesiones ya registradas.</div>
+  return `<div class="ai-box"><b>Plan listo para revisar.</b><br>${esc(draft.plan.reason)} Empieza ${prettyDate(draft.validFrom||START)} y no cambia sesiones ya registradas.${hasStrength?`<br>Tu rutina se mantiene las ${draft.plan.weeks.length} semanas. Cambian las series, las repeticiones y la carga.`:""}</div>
     ${warnings}${weeks}
     <div class="row wrap" style="margin-top:12px">
       <button class="btn btn-accent" onclick="applyTrainingPlanDraft()">Activar plan</button>
@@ -15115,31 +15124,20 @@ async function openTrainingPlanGenerator(){
   if(missing.length){endCoachAction(actionKey);toast("Faltan ejercicios compatibles con tus lugares o recursos");return;}
   const trialFirstWeekOnly=hasActivePremiumTrial()&&!entitlement;
   modal(`<h3>Preparar mi plan de entrenamiento</h3><div id="trainingPlanOut"><div class="loading-row"><div class="spinner"></div><span>${trialFirstWeekOnly?"Preparando tu primera semana personalizada…":"Preparando tu plan…"}</span></div></div>`);
-  const weeks=[];const warnings=[];let fallbackOnly=!aiAvailable();
+  const warnings=[];let weeks;
   try{
-    for(let index=0;index<expectedWeeks.length;index++){
-      const expected=expectedWeeks[index];
-      const out=$("#trainingPlanOut");
-      if(out)out.innerHTML=`<div class="loading-row"><div class="spinner"></div><span>Preparando semana ${index+1} de ${expectedWeeks.length}…</span></div>`;
-      let result;
-      if(trialFirstWeekOnly&&index>0){
-        result=await generateTrainingWeek(expected,prefs,{fallbackOnly:true});
-        warnings.push(`semana ${expected.week}`);
-        weeks.push(result.week);
-        continue;
-      }
-      try{
-        result=await generateTrainingWeek(expected,prefs,{
-          action:"training_plan",requestId,partKey:`week-${expected.week}`,fallbackOnly,
-        });
-        if(!result.ok)throw new Error(result.issues[0]||"La semana no pasó las validaciones.");
-      }catch(error){
-        fallbackOnly=true;
-        result=await generateTrainingWeek(expected,prefs,{fallbackOnly:true});
-        warnings.push(`semana ${expected.week}`);
-      }
-      weeks.push(result.week);
+    // REQ-408: solo la semana 1 consulta al coach; las demás repiten su rutina.
+    const out=$("#trainingPlanOut");
+    if(out)out.innerHTML=`<div class="loading-row"><div class="spinner"></div><span>Preparando tu rutina…</span></div>`;
+    let first;
+    try{
+      first=await generateTrainingWeek(expectedWeeks[0],prefs,{action:"training_plan",requestId,partKey:`week-${expectedWeeks[0].week}`,fallbackOnly:!aiAvailable()});
+      if(!first.ok)throw new Error(first.issues[0]||"La semana no pasó las validaciones.");
+    }catch(error){
+      first=await generateTrainingWeek(expectedWeeks[0],prefs,{fallbackOnly:true});
+      warnings.push(`semana ${expectedWeeks[0].week}`);
     }
+    weeks=await buildRoutineWeeks(expectedWeeks,prefs,first.week);
     const plan={
       version:TRAINING_PLAN.VERSION,
       durationWeeks:resolvedPlanDuration(prefs),
@@ -15160,6 +15158,7 @@ async function regenerateTrainingDraftWeek(index){
   const draft=window._trainingDraft;if(!draft)return;
   if(draft.trialFirstWeekOnly&&index>0){showPaywall("trial_limit");return;}
   const expected=draft.expectedWeeks[index];if(!expected)return;
+  if(index>0&&expected.sessions.some(session=>session.type==="strength"))return;
   const actionKey=`training_plan_week_${expected.week}`;
   const requestId=beginCoachAction(actionKey);if(!requestId)return;
   const out=$("#trainingPlanOut");if(out)out.innerHTML=`<div class="ai-box">Preparando otra opción para la semana ${expected.week}…</div>`;
@@ -15171,7 +15170,10 @@ async function regenerateTrainingDraftWeek(index){
     }catch(error){
       result=await generateTrainingWeek(expected,draft.prefs,{fallbackOnly:true});
     }
-    const plan={...draft.plan,weeks:draft.plan.weeks.map((week,i)=>i===index?result.week:week),createdAt:new Date().toISOString()};
+    // REQ-408: rehacer la semana 1 rehace la rutina de todo el plan.
+    const weeks=index===0?await buildRoutineWeeks(draft.expectedWeeks,draft.prefs,result.week)
+      :draft.plan.weeks.map((week,i)=>i===index?result.week:week);
+    const plan={...draft.plan,weeks,createdAt:new Date().toISOString()};
     await persistTrainingDraft(plan,draft.prefs,draft.expectedWeeks,result.fallback?[`semana ${expected.week}`]:[]);
     $("#trainingPlanOut").innerHTML=trainingDraftReviewHtml();
   }catch(error){if(out)out.innerHTML=`<div class="ai-box">⚠️ ${esc(coachErrorMessage(error))}</div>`;}
@@ -15196,9 +15198,22 @@ async function regenerateTrainingDraftSession(date){
       result=await generateTrainingWeek(expected,draft.prefs,{fallbackOnly:true});
     }
     const replacement=result.week.sessions[0];
-    const weeks=draft.plan.weeks.map((week,index)=>index===weekIndex
+    let weeks=draft.plan.weeks.map((week,index)=>index===weekIndex
       ?{...week,sessions:week.sessions.map(session=>session.date===date?replacement:session)}
       :week);
+    // REQ-408: en fuerza, la nueva sesión cambia en todas las semanas (misma dosis por fase).
+    if(replacement&&replacement.type==="strength"){
+      const base=planStrengthRoutine(draft.plan);
+      base.set(replacement.role,{ids:replacement.exercises.map(exercise=>exercise.exerciseId),name:replacement.name});
+      weeks=await Promise.all(weeks.map(async(week,index)=>{
+        const specs=draft.expectedWeeks[index].sessions.filter(spec=>spec.type==="strength"&&spec.role===replacement.role&&spec.date!==date);
+        if(!specs.length)return week;
+        const rebuilt=await generateTrainingWeek({...draft.expectedWeeks[index],sessions:specs},draft.prefs,{fallbackOnly:true,base});
+        const byDate=new Map(rebuilt.week.sessions.map(session=>[session.date,session]));
+        return {...week,sessions:week.sessions.map(session=>byDate.get(session.date)||session)};
+      }));
+      toast("Cambia en todas las semanas: mismos ejercicios, dosis de cada fase");
+    }
     const plan={...draft.plan,weeks,createdAt:new Date().toISOString()};
     await persistTrainingDraft(plan,draft.prefs,draft.expectedWeeks,result.fallback?[prettyDate(date)]:[]);
     $("#trainingPlanOut").innerHTML=trainingDraftReviewHtml();

@@ -148,3 +148,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - REQ-406 publicado (`546ab0e`, gate 136/136; 484 E2E + `campana-origen` inestable ajeno).
 - REQ-407: las comidas propias repetidas entran al menú como comida fija de su franja, con porción ajustada (líneas escaladas o ×0,5–1,5). Corregido el historial del periodo, que mandaba en 0 las líneas por gramos (unidad «100g»). PWA v274. Sin operación manual pendiente.
 - Aprendizaje: en specs, tras un guardado de `prefs` esperar al estado en la página (`expect.poll` sobre `page.evaluate`), no a la petición del mock: el perfil en memoria cambia al llegar la respuesta.
+
+### 2026-12-03T14:53Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-407 publicado y REQ-408
+- REQ-407 publicado (`83ef8c7`, gate 136/136; 487 E2E + `dia-sin-subir` inestable, verde aislado 8/8). Serie REQ-404..407 completa.
+- REQ-408: solo la semana 1 del plan de entreno consulta al coach; las semanas 2 a N repiten la rutina de fuerza con la dosis de su fase y `validatePlan()` rechaza cambios. PWA v275. Sin operación manual pendiente.
+- Aprendizaje: el mock de `/api/claude` no arma planes de entreno; en specs interceptar la ruta y responder desde el «Contexto estructurado» del pedido. La acción viaja en `payload.quota.action`. Activar un plan usa una RPC que el mock no simula.

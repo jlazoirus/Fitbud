@@ -2323,26 +2323,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-408 - Entreno: la misma rutina de fuerza todas las semanas del plan
 
-**Estado: pendiente.** Serie REQ-408→410. Diseño: `docs/training-stable-routine.md`.
-
-### Origen
-Jonathan, 2026-11-16: en el gimnasio la rutina no debe cambiar semana a semana.
-### Problema
-Una misma sesión puede traer ejercicios distintos cada semana; así no se progresa en carga.
-### Causa raíz
-Cada semana se prepara por separado: `trainingWeekPrompt()` (`app/index.html:13812`) no recibe las semanas previas y `validatePlan()` (`training-plan.js:209`) no lo comprueba.
-### Objetivo
-Cada sesión de fuerza conserva ejercicios y orden todo el plan; solo cambia la dosis.
-### Alcance
-La semana 1 define los ejercicios; las semanas 2 a N se construyen en la app con la dosis de su fase. `validatePlan()` rechaza diferencias. En la revisión, «Otra sesión» cambia todas las semanas y se retira «Preparar otra semana N» para fuerza.
-### Fuera de alcance
-Deporte, planes activos, ediciones del usuario, rutina del coach (REQ-359).
-### Riesgos
-REQ-336 prepara las semanas en paralelo; la prueba gratis solo personaliza la semana 1.
-### Criterios de aceptación
-Planes de 4 y 10 semanas: cada sesión de fuerza repite ejercicios y orden; la descarga baja series. Una consulta al coach por plan. Un plan con diferencias no valida. Las ediciones de un día siguen funcionando.
-### Verificación sugerida
-`scripts/validate-training-plan.mjs`, `rutina-consistente.spec.js`, `entreno.spec.js`.
+**Estado: implementado.** Solo la semana 1 consulta al coach (o usa el catálogo); `buildRoutineWeeks()` construye las semanas 2 a N con los mismos ejercicios y orden por sesión de fuerza y la dosis de su fase (la descarga baja series); el deporte progresa como antes. `validatePlan()` rechaza una sesión de fuerza que cambie entre semanas. En la revisión, «Otro entreno, en todas las semanas» cambia esa sesión en todo el plan y «Preparar otra semana» solo queda en la semana 1 (rehace la rutina) o en semanas sin fuerza. Planes activos sin cambios. PWA v275. ✓ `validate-training-plan.mjs`, `rutina-estable.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-409 - Entreno: carga y repeticiones sugeridas para hoy
 

@@ -14088,6 +14088,31 @@ Valores mal estimados repetidos toda la semana; restricciones sin ingredientes q
 ### Implementación
 Dominio: el modo intake ya no exige `dishSlug`; `learnHabitualMeals()` guarda para cada comida propia el promedio de sus valores y las líneas con base por 100 g de la vez más reciente (sin valores no se sirve); `customHabitMeal()` arma la comida escalada. App: `customHabitLockedMeals()` la pasa como comida fija a `finalizeDayWithGate()` (motor local y coach); `habitMealTag()` muestra la porción. También el historial normal (REQ-360) lleva valores y líneas, así que una comida propia habitual de días en meta se sugiere igual. Corrección de paso: el historial del periodo mandaba las líneas por gramos en 0 (comparaba la unidad con «g» en vez de «100g»/«100ml»); ahora el análisis de REQ-405 también ve esos gramos (`componentLinesForHabits()`). «Otra cuenta no la ve»: sale del `day_log` de cada usuario y no se escribe en `dishes`.
 
+## REQ-408 - Entreno: la misma rutina de fuerza todas las semanas del plan
+
+**Estado: implementado (2026-12-03).** Serie REQ-408→410. Diseño: `docs/training-stable-routine.md`.
+
+### Origen
+Jonathan, 2026-11-16: en el gimnasio la rutina no debe cambiar semana a semana.
+### Problema
+Una misma sesión puede traer ejercicios distintos cada semana; así no se progresa en carga.
+### Causa raíz
+Cada semana se prepara por separado: `trainingWeekPrompt()` (`app/index.html:13812`) no recibe las semanas previas y `validatePlan()` (`training-plan.js:209`) no lo comprueba.
+### Objetivo
+Cada sesión de fuerza conserva ejercicios y orden todo el plan; solo cambia la dosis.
+### Alcance
+La semana 1 define los ejercicios; las semanas 2 a N se construyen en la app con la dosis de su fase. `validatePlan()` rechaza diferencias. En la revisión, «Otra sesión» cambia todas las semanas y se retira «Preparar otra semana N» para fuerza.
+### Fuera de alcance
+Deporte, planes activos, ediciones del usuario, rutina del coach (REQ-359).
+### Riesgos
+REQ-336 prepara las semanas en paralelo; la prueba gratis solo personaliza la semana 1.
+### Criterios de aceptación
+Planes de 4 y 10 semanas: cada sesión de fuerza repite ejercicios y orden; la descarga baja series. Una consulta al coach por plan. Un plan con diferencias no valida. Las ediciones de un día siguen funcionando.
+### Verificación sugerida
+`scripts/validate-training-plan.mjs`, `rutina-consistente.spec.js`, `entreno.spec.js`.
+### Implementación
+`addStrengthRoutine()` toma de la primera aparición de cada rol de fuerza sus `exerciseId` en orden; `deterministicTrainingWeekPayload(expected,prefs,base)` los reutiliza (si siguen permitidos) con `buildWorkoutPrescription()` por semana. `openTrainingPlanGenerator()` y `prepareFirstWeekTraining()` (onboarding, con el presupuesto de tiempo de REQ-336) piden solo la semana 1. `regenerateTrainingDraftWeek(0)` rehace la rutina; `regenerateTrainingDraftSession()` en fuerza reconstruye ese rol en todas las semanas. `validatePlan()` solo corre al guardar planes nuevos. `validate-training-plan-wiring.mjs` comprueba que las semanas 2 a N no consultan al coach (también en la prueba gratis).
+
 ## REQ-415 - Hoy: «Plan de hoy» como lista con avance del día
 
 **Estado: implementado (2026-11-24).** Serie REQ-415→421 (simplicidad de la demo de CEO App). Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
