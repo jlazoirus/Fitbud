@@ -96,7 +96,7 @@ Si no puedes confirmar la causa raíz, dilo explícitamente y marca el REQ como 
 ```markdown
 ## REQ-NN - <título imperativo corto del problema>
 
-**Estado: pendiente.**
+**Estado: pendiente. Cliente: <web|compartido|nativo>.**
 
 ### Origen
 
@@ -136,6 +136,16 @@ Si no puedes confirmar la causa raíz, dilo explícitamente y marca el REQ como 
 
 - <comando o prueba manual concreta>
 ```
+
+### Cliente del REQ (NAT-H10, 2026-12-03)
+
+La app nativa es el cliente principal; la web sigue en producción y se audita igual. Elige uno:
+
+- `web`: bug o regresión de la web, seguridad, privacidad, portada, tienda, cobro o administración.
+- `compartido`: lógica de dominio, `api/` o `supabase/` que usarán ambos clientes. El Alcance pide un módulo puro de `js/`, no lógica nueva dentro de `app/index.html`.
+- `nativo`: mejora de pantallas o flujos para usuarios con cuenta. El loop desarrollador no la toma; la implementa el track nativo.
+
+Ante la duda entre arreglo y mejora: si la web hoy hace lo que su REQ prometía, es una mejora → `nativo`.
 
 ## Disciplina de alcance
 

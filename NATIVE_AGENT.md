@@ -86,6 +86,7 @@ Publica por PR hacia `main` (o push directo a `main` si así opera tu entorno, t
 
 ## 6. Relación con los otros loops
 
-- El loop **desarrollador** (`AUTONOMOUS_AGENT.md`) sigue tomando REQ de `REQUIREMENTS.md`; no toma tareas NAT. Si un REQ y una tarea NAT del grupo `index-html` chocan, gana el REQ (producción) y la tarea NAT se rebasa.
+- **Cliente principal (NAT-H10, 2026-12-03): la app.** Los REQ con `Cliente: nativo` en `REQUIREMENTS.md` son especificación de producto para la tarea NAT de su journey (NAT-30..49): NAT-71 los suma a `PARITY.md` y la tarea que los implementa los cita en su PR. Excepción a los `paths`: esa tarea puede cambiar solo la línea de estado de esos REQ a `implementado` en su mismo commit.
+- El loop **desarrollador** (`AUTONOMOUS_AGENT.md`) sigue tomando REQ de `REQUIREMENTS.md` (`web` y `compartido`); no toma tareas NAT ni REQ `nativo`. Si un REQ y una tarea NAT del grupo `index-html` chocan, gana el REQ (producción) y la tarea NAT se rebasa.
 - El loop **auditor** puede reportar bugs de la app nativa como REQ nuevos cuando exista una beta; mientras tanto, los hallazgos de la migración se registran como tareas NAT.
 - Bitácora compartida: leer al inicio y anexar al terminar una entrada breve en `docs/agent-run-memory.md` dentro del commit de la tarea. Solo si ese archivo no existe, usar `/Users/jonathan/.fitbros/agent-run-memory.md` (no es fuente de verdad; reglas en `AGENTS.md`).

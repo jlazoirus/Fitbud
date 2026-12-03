@@ -98,7 +98,9 @@ Verificacion:
 
 ## Formato para nuevos REQ
 
-Los auditores agregan nuevos requerimientos al final, con estado `**Estado: pendiente.**` y estas secciones: Origen, Problema, Causa raiz, Objetivo, Alcance, Fuera de alcance, Riesgos, Criterios de aceptacion y Verificacion sugerida.
+Los auditores agregan nuevos requerimientos al final, con estado `**Estado: pendiente. Cliente: <web|compartido|nativo>.**` y estas secciones: Origen, Problema, Causa raiz, Objetivo, Alcance, Fuera de alcance, Riesgos, Criterios de aceptacion y Verificacion sugerida.
+
+Cliente (NAT-H10, 2026-12-03: la app nativa es el cliente principal): `web` = bugs, seguridad, privacidad, portada, tienda, cobro y administración; `compartido` = dominio puro en `js/`, `api/` o `supabase/` con UI web mínima; `nativo` = mejoras de pantallas para usuarios con cuenta, que el loop desarrollador no toma. Los REQ anteriores sin cliente siguen igual.
 
 ## Ledger historico compacto
 

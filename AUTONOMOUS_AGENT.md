@@ -68,6 +68,17 @@ Si el requerimiento es demasiado grande para terminar dentro del presupuesto:
 - hacer un unico commit de refinamiento del backlog;
 - terminar la ejecucion.
 
+### Cliente de cada REQ (NAT-H10, 2026-12-03)
+
+La app nativa es el cliente principal. Cada REQ nuevo declara `Cliente: web`, `compartido` o `nativo` dentro de su estado:
+
+- `web`: bugs y regresiones, seguridad, privacidad, portada, tienda, cobro y administracion. Se implementa aqui como siempre.
+- `compartido`: logica de dominio, `api/` o `supabase/` que usan ambos clientes. La logica nace en un modulo puro y portable de `js/` (validador de NAT-02, regla de NAT-77), no dentro de `app/index.html`; la UI web se limita a lo minimo para exponerla.
+- `nativo`: mejoras de pantallas para usuarios con cuenta. Este loop no las toma (el selector las salta); las implementa el track nativo (`NATIVE_AGENT.md`).
+- REQ anteriores al 2026-12-03 sin cliente: se implementan como estaban.
+
+Si al validar un REQ `web` resulta ser una mejora de producto y no un arreglo, no implementarla: reclasificarla como `nativo` en un commit documental y terminar.
+
 No crear requisitos por preferencia estetica, refactor oportunista o tecnologia novedosa. Exigir evidencia en codigo, flujo, datos o metricas.
 
 ## Fase de desarrollo
@@ -190,7 +201,7 @@ El selector libera automaticamente el lock cuando el preflight devuelve `stop`. 
 
 Cuando todos los elementos de `queue` esten implementados:
 
-1. Ejecutar primero cualquier REQ pendiente descubierto en `REQUIREMENTS.md` aunque todavia no figure en la cola inicial, salvo que el propio REQ declare accion humana, accion manual externa o que no es implementable por el agente autonomo.
+1. Ejecutar primero cualquier REQ pendiente descubierto en `REQUIREMENTS.md` aunque todavia no figure en la cola inicial, salvo que el propio REQ declare accion humana, accion manual externa, que no es implementable por el agente autonomo, o `Cliente: nativo`.
 2. Si no quedan pendientes, auditar un solo journey: adquisicion, onboarding, Home, nutricion, entrenamiento, progreso, retencion, facturacion, administracion o PWA.
 3. Revisar codigo, pruebas, errores y requerimientos antes de proponer algo.
 4. Si existe una brecha material no duplicada, agregar como maximo un REQ atomico con objetivo, dependencias, alcance, aceptacion y verificacion.
