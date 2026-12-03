@@ -313,9 +313,12 @@
   .player-next-detail{display:flex;gap:6px;flex:1;min-width:0;overflow:hidden}
   .player-next-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
   .player-next-dose{flex:none;max-width:70%;overflow:hidden;text-overflow:ellipsis}
-  .player-dose{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
-  .player-dose .scard{padding:10px 6px;min-width:0}
-  .player-dose .scard .n{font-size:16px;line-height:1.15;overflow-wrap:anywhere}
+  /* REQ-417: la dosis en una línea de chips; la serie en curso es lo grande. */
+  .player-dose{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .dose-chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 10px;border-radius:999px;background:var(--surf3);border:1px solid var(--border);color:var(--muted);font-size:.8125rem;line-height:1.2}
+  .dose-chip b{color:var(--txt);font-family:var(--font-mono);font-weight:700;font-variant-numeric:tabular-nums}
+  button.dose-chip{min-height:44px;cursor:pointer}
+  .dose-chip svg{color:var(--muted)}
   .scard-info{font:inherit;color:inherit;width:100%;cursor:pointer}
   .scard-info .l{color:var(--purple-200)}
   .player-timer{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;background:var(--black);border:1px solid var(--border);border-radius:var(--r-md);margin:12px 0}
@@ -442,7 +445,7 @@
   .set-row{background:var(--surf3);border:1px solid var(--border);border-radius:var(--r-md);padding:10px}
   .set-row.done{border-color:var(--good);background:var(--good-dim)}
   .set-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-  .set-title{font-weight:700;font-size:14px;margin-right:auto}
+  .set-title{font-weight:700;font-size:14px;margin-right:auto;white-space:nowrap}
   .set-extra{font-size:10px;font-weight:600;color:var(--terra-300);text-transform:uppercase;letter-spacing:.08em;margin-left:4px}
   .set-done{min-height:40px;padding:0 16px;border-radius:999px;border:1.5px solid var(--accent);background:transparent;color:var(--txt);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;transition:.15s}
   .set-done.on{background:var(--good);border-color:var(--good);color:#06240f}
@@ -451,6 +454,29 @@
   .set-row label{font-size:10px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .set-row input{width:100%;min-width:0;background:var(--surf2);border:1px solid var(--border-2);border-radius:10px;color:var(--txt);padding:9px 7px;font:inherit}
   .set-add{width:100%;margin-top:8px;border-style:dashed}
+  .set-row.upcoming{background:none}
+  .set-row.done .set-head,.set-row.upcoming .set-head{margin-bottom:0}
+  .set-summary{color:var(--muted);font-family:var(--font-mono);font-size:.8125rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .set-row.upcoming .set-done:not(.on){display:none}
+  .set-row.current{padding:14px;background:var(--surf2);border-color:var(--border-acc)}
+  .set-row.current .set-title{font-size:1.125rem;color:var(--accent);margin-right:0}
+  .set-target{margin-left:auto;color:var(--muted);font-family:var(--font-mono);font-size:.8125rem}
+  .set-fields-focus{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .set-fields[hidden]{display:none}
+  .set-row label.set-field{display:grid;gap:4px;overflow:visible;white-space:normal;font-size:inherit;color:inherit}
+  .set-row .set-field>span{font-size:.6875rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .set-fields-focus input{height:64px;text-align:center;font-family:var(--font-mono);font-size:1.75rem;font-weight:700;font-variant-numeric:tabular-nums;border-radius:var(--r-md)}
+  .set-effort{margin-top:10px;color:var(--muted);font-size:.8125rem}
+  .set-effort>summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+  .set-effort .set-field{max-width:50%}
+  .set-register{display:block;width:100%;min-height:52px;margin-top:12px;border:0;border-radius:var(--r-md);background:var(--accent);color:var(--on-accent);font-size:1rem}
+  .player-chips{margin-top:12px}
+  .player-rest .workout-timer-value{font-size:64px;line-height:1}
+  .rest-next{display:grid;justify-items:center;gap:2px;margin:6px 0 0;text-align:center}
+  .rest-next span{font-size:.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .rest-next b{font-size:.9375rem}
+  .rest-last{margin:4px 0 0;text-align:center}
+  .rest-edit{min-height:44px}
   .player-summary{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
   .player-status{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:5px}
   .player-status i{width:8px;height:8px;border-radius:999px;background:var(--muted2)}
@@ -4983,6 +5009,7 @@ const TAB_ICONS={
   settings:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/>',
   chevron:'<path d="M9 6l6 6-6 6"/>',
   chevronLeft:'<path d="M15 6l-6 6 6 6"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/>',
   check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
   moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   alert:'<path d="M12 3.5 21.5 20h-19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
@@ -7826,11 +7853,28 @@ function moveMovementGuide(ds,delta){
   persistWorkoutExecution(ds,execution,true);
 }
 function startMovementTimer(ds,seconds){startWorkoutTimer(ds,seconds,"move");}
+// REQ-417: en el descanso de fuerza se ve qué sigue y lo que se acaba de registrar.
+function restFocusHtml(ds,execution,step,timer){
+  if(timer.kind!=="rest"||!step||step.type!=="strength")return "";
+  const index=workoutCurrentSetIndex(step);
+  const doneIndex=step.sets.map(set=>!!set.done).lastIndexOf(true);
+  let sigue="";
+  if(index>=0)sigue=`Serie ${index+1} de ${Math.max(step.prescribedSets,step.sets.length)}${workoutSetSummary(step,step.sets[index])?` · ${workoutSetSummary(step,step.sets[index])}`:""}`;
+  else{
+    const next=nextWorkoutStepIndex(execution,execution.currentStep);
+    const nextStep=next>=0?execution.steps[next]:null;
+    if(nextStep)sigue=nextStep.type==="strength"?workoutStepName(nextStep):nextStep.label;
+  }
+  const last=doneIndex>=0?step.sets[doneIndex]:null;
+  return `${sigue?`<p class="rest-next"><span>Sigue</span><b>${esc(sigue)}</b></p>`:""}
+    ${last&&index>=0?`<p class="rest-last muted small">Registraste la serie ${doneIndex+1}: ${esc(workoutSetSummary(step,last))}</p><button type="button" class="link-btn rest-edit" onclick="editLastWorkoutSet('${ds}')">Editar la serie anterior</button>`:""}`;
+}
 function renderWorkoutTimer(ds,execution,step){
   const timer=execution.timer;
   if(!timer)return `<button class="btn btn-accent" style="width:100%;min-height:48px" onclick="startCurrentWorkoutStep('${ds}')">Iniciar bloque</button>`;
   const remaining=WORKOUT_PLAYER.timerRemaining(timer,Date.now());
-  return `<div class="player-timer">
+  const focus=restFocusHtml(ds,execution,step,timer);
+  return `<div class="player-timer${focus?" player-rest":""}">
     <div class="muted small">${timer.kind==="rest"?(timer.transition?"Descanso entre ejercicios":"Descanso"):timer.kind==="move"?"Tiempo del movimiento":"Tiempo del bloque"}</div>
     <div class="workout-timer-value">${formatWorkoutTime(remaining)}</div>
     <div class="row wrap" style="justify-content:center">
@@ -7838,23 +7882,64 @@ function renderWorkoutTimer(ds,execution,step){
       <button class="btn btn-sm" onclick="addWorkoutTimer('${ds}',15)">+15 s</button>
       <button class="btn btn-sm" onclick="skipWorkoutTimer('${ds}')">Omitir</button>
     </div>
+    ${focus}
   </div>`;
 }
-function renderStrengthSet(ds,step,stepIndex,set,setIndex){
+// REQ-417: una serie a la vez. La serie en curso se ve grande, con carga y
+// repeticiones precargadas y un solo «Registrar serie»; las hechas y las que
+// vienen quedan en una línea. Todas conservan sus campos (editar, precarga REQ-337).
+function workoutSetLoadText(load){
+  const value=String(load==null?"":load).trim();
+  return value?(/^\d+(?:[.,]\d+)?$/.test(value)?`${value} kg`:value):"";
+}
+function workoutSetSummary(step,set){
+  const reps=set.reps==null||set.reps===""?step.defaultReps:set.reps;
+  const amount=reps==null||reps===""?"":`${reps}${step.unit==="seg"?" s":" reps"}`;
+  return [workoutSetLoadText(set.load),amount].filter(Boolean).join(" × ");
+}
+function workoutCurrentSetIndex(step){
+  return Array.isArray(step.sets)?step.sets.findIndex(set=>!set.done):-1;
+}
+function renderStrengthSet(ds,step,stepIndex,set,setIndex,role){
   const extra=setIndex>=step.prescribedSets;
   const removable=extra&&setIndex===step.sets.length-1&&!set.done;
-  return `<div class="set-row ${set.done?"done":""}">
+  const total=Math.max(step.prescribedSets,step.sets.length);
+  const unitLabel=step.unit==="seg"?"Segundos":"Repeticiones";
+  const current=role==="current";
+  const repsInput=`<input aria-label="${unitLabel}, serie ${setIndex+1}" type="number" min="0" inputmode="decimal" value="${set.reps==null?"":esc(set.reps)}" placeholder="${esc(step.defaultReps)}" onchange="saveWorkoutSetField('${ds}',${stepIndex},${setIndex},'reps',this.value)">`;
+  const loadInput=`<input aria-label="Carga o asistencia, serie ${setIndex+1}" type="text" inputmode="decimal" value="${esc(set.load||"")}" placeholder="kg" onchange="saveWorkoutSetField('${ds}',${stepIndex},${setIndex},'load',this.value)">`;
+  const rpeInput=`<input aria-label="Esfuerzo del 1 al 10, serie ${setIndex+1}" type="number" min="1" max="10" inputmode="decimal" value="${set.rpe==null?"":esc(set.rpe)}" placeholder="${esc(step.targetRpe)}" onchange="saveWorkoutSetField('${ds}',${stepIndex},${setIndex},'rpe',this.value)">`;
+  const toggle=`<button class="set-done${set.done?" on":""}${current?" set-register":""}" aria-pressed="${set.done?"true":"false"}" aria-label="Serie ${setIndex+1}: ${set.done?"hecha, tocar para desmarcar":"Registrar serie"}" onclick="toggleWorkoutSet('${ds}',${stepIndex},${setIndex})">${set.done?"✓ Hecha":"Registrar serie"}</button>`;
+  if(current){
+    return `<div class="set-row current">
+      <div class="set-head"><span class="set-title">Serie ${setIndex+1} de ${total}${extra?' <span class="set-extra">extra</span>':""}</span><span class="set-target">${esc(step.reps)} ${step.unit==="seg"?"s":"reps"}</span>${removable?`<button class="set-remove" onclick="removeWorkoutSet('${ds}',${stepIndex})">Quitar</button>`:""}</div>
+      <div class="set-fields set-fields-focus">
+        <label class="set-field"><span>Carga</span>${loadInput}</label>
+        <label class="set-field"><span>${step.unit==="seg"?"Segundos":"Reps"}</span>${repsInput}</label>
+      </div>
+      <details class="set-effort"><summary>Esfuerzo (opcional)</summary><label class="set-field"><span>Del 1 al 10</span>${rpeInput}</label></details>
+      ${toggle}
+    </div>`;
+  }
+  const summary=workoutSetSummary(step,set);
+  return `<div class="set-row ${set.done?"done":"upcoming"}">
     <div class="set-head">
       <span class="set-title">Serie ${setIndex+1}${extra?' <span class="set-extra">extra</span>':""}</span>
+      ${summary?`<span class="set-summary">${esc(summary)}</span>`:""}
       ${removable?`<button class="set-remove" onclick="removeWorkoutSet('${ds}',${stepIndex})">Quitar</button>`:""}
-      <button class="set-done ${set.done?"on":""}" aria-pressed="${set.done?"true":"false"}" aria-label="Serie ${setIndex+1}: ${set.done?"hecha, tocar para desmarcar":"marcar como hecha"}" onclick="toggleWorkoutSet('${ds}',${stepIndex},${setIndex})">${set.done?"✓ Hecha":"Marcar hecha"}</button>
+      ${toggle}
     </div>
-    <div class="set-fields">
-      <div><label>${step.unit==="seg"?"Segundos":"Repeticiones"}</label><input aria-label="${step.unit==="seg"?"Segundos":"Repeticiones"}, serie ${setIndex+1}" type="number" min="0" inputmode="decimal" value="${set.reps==null?"":esc(set.reps)}" placeholder="${esc(step.defaultReps)}" onchange="saveWorkoutSetField('${ds}',${stepIndex},${setIndex},'reps',this.value)"></div>
-      <div><label>Carga / asistencia</label><input aria-label="Carga o asistencia, serie ${setIndex+1}" type="text" value="${esc(set.load||"")}" placeholder="kg" onchange="saveWorkoutSetField('${ds}',${stepIndex},${setIndex},'load',this.value)"></div>
-      <div><label>Esfuerzo (1-10)</label><input aria-label="Esfuerzo del 1 al 10, serie ${setIndex+1}" type="number" min="1" max="10" inputmode="decimal" value="${set.rpe==null?"":esc(set.rpe)}" placeholder="${esc(step.targetRpe)}" onchange="saveWorkoutSetField('${ds}',${stepIndex},${setIndex},'rpe',this.value)"></div>
-    </div>
+    <div class="set-fields" hidden>${repsInput}${loadInput}${rpeInput}</div>
   </div>`;
+}
+// REQ-417: «Editar la serie anterior» la devuelve a la serie en curso y quita el descanso.
+function editLastWorkoutSet(ds){
+  const execution=normalizedWorkoutExecution(ds);if(!execution||execution.status!=="in_progress")return;
+  const step=currentWorkoutStep(execution);if(!step||step.type!=="strength")return;
+  const index=step.sets.map(set=>!!set.done).lastIndexOf(true);if(index<0)return;
+  step.sets[index].done=false;step.sets[index].completedAt=null;
+  if(execution.timer&&execution.timer.kind==="rest")execution.timer=null;
+  persistWorkoutExecution(ds,execution,true);
 }
 function addWorkoutSet(ds,stepIndex){
   const execution=normalizedWorkoutExecution(ds);if(!execution||execution.status!=="in_progress")return;
@@ -7961,31 +8046,31 @@ function renderCurrentWorkoutStep(ds,execution){
   const variation=workoutVariationLabel(step,exercise);
   const others=pendingStrengthStepIndexes(execution,stepIndex);
   const postponed=others.filter(index=>index<stepIndex).map(index=>workoutStepName(execution.steps[index]));
+  const currentSet=workoutCurrentSetIndex(step);
   return `<div class="player-step">
     <div class="player-phase">${step.added?"Añadido por ti":workoutPhaseLabel(step.phase)} · ejercicio ${stepIndex} de ${execution.steps.length-2}</div>
     <div class="player-title"><h3>${esc(workoutStepTitle(step,exercise))}</h3>${exercise?`<button class="btn btn-sm player-howto" onclick="openExerciseGuide('${esc(exercise.slug)}')" aria-label="Cómo se hace ${esc(exercise.name)}: demostración y pasos">▶ Cómo se hace</button>`:""}</div>
     ${nextWorkoutStepHtml(execution)}
     <div class="player-dose">
-      <div class="scard"><div class="n">${step.prescribedSets}</div><div class="l">series</div></div>
-      <div class="scard"><div class="n">${esc(step.reps)}</div><div class="l">reps objetivo</div></div>
-      <div class="scard"><div class="n">${esc(step.restLabel||`${step.restSeconds}s`)}</div><div class="l">descanso</div></div>
-      <button class="scard scard-info" onclick="explainWorkoutTempo('${ds}')" aria-label="Qué significa el ritmo ${esc(step.tempo)}"><div class="n">${esc(step.tempo)}</div><div class="l">${tempoPhases(step.tempo)?"baja · pausa · sube":"ritmo"} ⓘ</div></button>
-      <button class="scard scard-info" onclick="explainWorkoutEffort()" aria-label="Esfuerzo ${esc(step.targetRpe)} de 10. ¿Qué es?"><div class="n">${esc(step.targetRpe)}/10</div><div class="l">esfuerzo <span style="white-space:nowrap">¿Qué es?</span></div></button>
-      <button class="scard scard-info" onclick="explainWorkoutEffort()" aria-label="Termina con ${esc(step.targetRir)} repeticiones de sobra. ¿Qué significa?"><div class="n">${esc(step.targetRir)}</div><div class="l">${spareRepsLabel(step.targetRir)} ⓘ</div></button>
+      <span class="dose-chip"><b>${step.prescribedSets}</b> series</span>
+      <span class="dose-chip"><b>${esc(step.reps)}</b> ${step.unit==="seg"?"s":"reps"}</span>
+      <span class="dose-chip">descanso <b>${esc(step.restLabel||`${step.restSeconds}s`)}</b></span>
+      <button class="dose-chip dose-info" onclick="explainWorkoutTempo('${ds}')" aria-label="Qué significa el ritmo ${esc(step.tempo)}"><b class="n">${esc(step.tempo)}</b><span class="l">${tempoPhases(step.tempo)?"baja · pausa · sube":"ritmo"}</span>${miniIcon("info",14)}</button>
+      <button class="dose-chip dose-info" onclick="explainWorkoutEffort()" aria-label="Esfuerzo ${esc(step.targetRpe)} de 10, termina con ${esc(step.targetRir)} ${spareRepsLabel(step.targetRir)}. ¿Qué es?">esfuerzo <b>${esc(step.targetRpe)}/10</b> · ${esc(step.targetRir)} de sobra${miniIcon("info",14)}</button>
     </div>
-    <div class="muted small"><b style="color:var(--txt)">Carga sugerida:</b> ${esc(plainEffortText(step.suggestedLoad))}</div>
+    ${/\d\s*(kg|lb)\b/i.test(step.suggestedLoad||"")?`<div class="muted small"><b style="color:var(--txt)">Carga sugerida:</b> ${esc(plainEffortText(step.suggestedLoad))}</div>`:""}
     ${postponed.length?`<div class="alert violet postponed-note" style="margin-top:10px">${postponed.length===1?"Te queda pendiente":"Te quedan pendientes"} <b>${esc(postponed.length>1?`${postponed.slice(0,-1).join(", ")} y ${postponed.at(-1)}`:postponed[0])}</b>. Vuelves al terminar este.</div>`:""}
     ${lastPerformanceHtml(ds,step,exercise)}
     ${variation?`<div class="alert violet" style="margin-top:10px">${esc(variation)}</div>`:""}
     ${execution.timer&&execution.timer.kind==="rest"?renderWorkoutTimer(ds,execution,step):""}
-    <div class="set-list">${step.sets.map((set,index)=>renderStrengthSet(ds,step,stepIndex,set,index)).join("")}</div>
+    <div class="set-list">${step.sets.map((set,index)=>renderStrengthSet(ds,step,stepIndex,set,index,index===currentSet?"current":set.done?"done":"upcoming")).join("")}</div>
     <button class="btn set-add" onclick="addWorkoutSet('${ds}',${stepIndex})">+ Añadir serie</button>
-    <div class="row wrap" style="margin-top:12px">${workoutVariationButtons(ds,step,exercise)}
+    <div class="row wrap player-chips">${workoutVariationButtons(ds,step,exercise)}
       <button class="btn btn-sm" onclick="openExerciseSubstitution('${ds}')">Sustituir</button>
     </div>
     <div class="player-controls">
       <button class="btn" onclick="skipWorkoutStep('${ds}')">${removableAddedStep(step)?"Quitar ejercicio":"Omitir ejercicio"}</button>
-      <button class="btn btn-accent" onclick="completeWorkoutStep('${ds}')">Siguiente ejercicio</button>
+      <button class="btn${currentSet<0?" btn-accent":""}" onclick="completeWorkoutStep('${ds}')">Siguiente ejercicio</button>
     </div>
     ${others.length&&execution.status==="in_progress"?`<button class="btn btn-sm" style="width:100%;margin-top:8px" onclick="openWorkoutStepPicker('${ds}')">Hacer otro ejercicio primero</button>`:""}
   </div>`;

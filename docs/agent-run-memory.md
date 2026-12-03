@@ -93,3 +93,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Selector: `implement`, lock local, base `5fd1a53`. «Así comes» resume días completos y guarda solo las sugerencias confirmadas al preparar el menú.
 - Verificación: 11 E2E de primeros días, validadores de análisis, dominio y hábitos, subida de caché PWA y chequeo de diff. El gate completo conserva fallos de entorno Windows en pruebas ajenas al flujo.
 - Sin operación manual de datos. El uso de los cambios aceptados en el primer menú corresponde a REQ-406.
+
+### 2026-12-03T00:49Z · sesión interactiva · Claude Code (nube) · REQ-417
+- Pedido por Jonathan («sigue», tras recomendar REQ-417). Rama `claude/laughing-feynman-h701v5` reiniciada desde `main` `6861561` (#137 fusionado); PR nuevo.
+- Reproductor en modo foco: una serie grande con carga/reps precargadas y «Registrar serie»; hechas y próximas en una línea (sus campos siguen en el DOM, ocultos); dosis en chips; descanso con «Sigue» y «Editar la serie anterior». PWA v268.
+- Sin operación manual pendiente.
+- Aprendizaje: varias specs registran series con `button.set-done` por índice o con `.set-done:not(.on)`; ocultar el botón de las series que vienen funciona porque cada una pasa a ser la «en curso» antes de que la prueba la toque. REQ-237 exige que el ritmo diga «baja · pausa · sube».

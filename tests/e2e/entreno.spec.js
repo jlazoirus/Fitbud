@@ -882,7 +882,8 @@ test.describe("Tempo", () => {
     const card = app.getByRole("button", { name: /^Qué significa el ritmo / });
     const tempo = (await card.locator(".n").innerText()).trim();
     expect(tempo).toMatch(/^\d+-\d+-\d+$/);
-    await expect(card.locator(".l")).toHaveText("baja · pausa · sube ⓘ");
+    // REQ-417: la dosis va en chips; el ícono de información es un dibujo, no un carácter.
+    await expect(card.locator(".l")).toHaveText("baja · pausa · sube");
     await card.click();
     const overlay = page.locator("#overlay");
     await expect(overlay.locator("h3")).toHaveText("Ritmo de cada repetición");

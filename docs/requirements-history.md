@@ -14082,6 +14082,29 @@ Lunes y martes con 4 de 8: «50 %». Futuro y fuera del plan vacíos.
 ### Verificación sugerida
 Spec E2E nuevo y release gate.
 
+## REQ-417 - Entreno: el reproductor muestra una serie a la vez
+
+**Estado: implementado (2026-12-03).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+Mientras se entrena se ven seis tarjetas de dosis y todas las series con tres campos.
+### Causa raíz
+`renderStrengthSet()` (`app/index.html:7455`) pinta cada serie abierta; el esfuerzo es obligatorio a la vista.
+### Objetivo
+Una serie por pantalla con carga y repeticiones precargadas y un solo «Registrar serie».
+### Alcance
+Descanso a pantalla completa con «Sigue» y «Editar la serie anterior». Sustituir, técnica y molestia en chips. Esfuerzo opcional.
+### Fuera de alcance
+Sugerencia de carga (REQ-409), cierre del entreno.
+### Riesgos
+Ejecuciones guardadas con el formato actual; `entreno.spec.js`.
+### Criterios de aceptación
+Registrar una serie correcta: 1 toque. Retomar conserva las series.
+### Verificación sugerida
+`validate-workout-player.mjs`, `entreno.spec.js`, `repetir-entreno.spec.js`.
+
 ## REQ-422 - Avisos en una ventana emergente
 
 **Estado: implementado (2026-11-24).**
