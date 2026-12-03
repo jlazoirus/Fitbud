@@ -4,7 +4,8 @@ import '../../../js/nutrition-domain.js';
 import '../../../domain-contracts.js';
 import '../../../exercise-catalog.js';
 import '../../../workout-player.js';
-import '../../../training-plan.js';
+// NAT-72 prueba de fallo: se quita a propósito un módulo compartido.
+// import '../../../training-plan.js';
 import '../../../sync-conflicts.js';
 
 import type {
