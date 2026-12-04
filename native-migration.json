@@ -630,10 +630,10 @@
         "native/assets/fonts/**",
         "native/app/dev/**"
       ],
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-mac-nat22",
       "claimedAt": "2026-12-04T19:13:21.715Z",
-      "doneAt": null,
+      "doneAt": "2026-12-04",
       "note": ""
     },
     {
