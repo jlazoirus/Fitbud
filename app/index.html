@@ -1430,6 +1430,8 @@
 <script src="domain-contracts.js"></script>
 <!-- Motor puro de resolución de conflictos offline. -->
 <script src="sync-conflicts.js"></script>
+<!-- Cola offline y sync de day_log/weight_log, compartida con la app nativa (NAT-06). -->
+<script src="js/sync-queue.js"></script>
 <script src="js/streak-friends.js"></script>
 <script src="js/streak-share.js"></script>
 <!-- Cliente Supabase (única dependencia externa; carga la base de datos de alimentos) -->
@@ -2732,142 +2734,96 @@ if(!S.days)S.days={}; if(!S.weights)S.weights={}; if(!S.settings)S.settings={};
 
 /* ================================================================
    REQ-28 — Cola offline y resolución de conflictos
-   Cada mutación se guarda en localStorage bajo SYNC_QUEUE_KEY con
-   {id, uid, entity, entityKey, payload, ts, retries, status}.
-   drainSyncQueue() la procesa al recuperar red o al iniciar sesión.
+   El motor (cola fitbud_syncq_v1, metadatos, drain, push/pull de
+   day_log y weight_log) vive en js/sync-queue.js y lo comparte la app
+   nativa (NAT-06). Aquí quedan los adaptadores de la web: localStorage,
+   supabase-js, el estado S y la UI (badge y modal de conflictos).
+   Cada mutación: {id, uid, entity, entityKey, payload, ts, retries, status}.
    ================================================================ */
-const SYNC_QUEUE_KEY="fitbud_syncq_v1";
-const SYNC_META_KEY="fitbud_sync_meta_v1";
-const SYNC_CLIENT_KEY="fitbud_sync_client_v1";
 const SYNC_ENGINE=window.FITBUD_SYNC_CONFLICTS||{};
-function _getSyncQ(){try{return JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY)||"[]");}catch(e){return[];}}
-function _setSyncQ(q){try{localStorage.setItem(SYNC_QUEUE_KEY,JSON.stringify(q));}catch(e){}}
-function _getSyncMeta(){try{return JSON.parse(localStorage.getItem(SYNC_META_KEY)||"{}");}catch(e){return{};}}
-function _setSyncMeta(m){try{localStorage.setItem(SYNC_META_KEY,JSON.stringify(m));}catch(e){}}
-function syncClientId(){
-  try{
-    let id=localStorage.getItem(SYNC_CLIENT_KEY);
-    if(!id){id="c_"+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem(SYNC_CLIENT_KEY,id);}
-    return id;
-  }catch(e){return"c_session";}
+const SYNC_LIB=window.FITBUD_SYNC_QUEUE;
+const SYNC_QUEUE_KEY=SYNC_LIB.QUEUE_KEY,SYNC_META_KEY=SYNC_LIB.META_KEY,SYNC_CLIENT_KEY=SYNC_LIB.CLIENT_KEY;
+// localStorage es síncrono: la cola responde en el acto, como siempre.
+const SYNC_STORAGE={
+  get:key=>localStorage.getItem(key),
+  set:(key,value)=>localStorage.setItem(key,value),
+  remove:key=>localStorage.removeItem(key),
+};
+function _syncFilters(builder,query){
+  Object.entries(query.eq||{}).forEach(([k,v])=>{builder=builder.eq(k,v);});
+  Object.entries(query.gte||{}).forEach(([k,v])=>{builder=builder.gte(k,v);});
+  Object.entries(query.lte||{}).forEach(([k,v])=>{builder=builder.lte(k,v);});
+  return builder;
 }
-function _syncMetaKey(entity,entityKey,userId){return[String(userId||uid()||""),entity,entityKey].join("|");}
-function _syncBaseFor(entity,entityKey){
-  const meta=_getSyncMeta()[_syncMetaKey(entity,entityKey)];
-  return meta&&typeof meta==="object"?meta:{updatedAt:null,payload:null};
-}
-function _rememberRemoteVersion(entity,entityKey,updatedAt,payload){
-  if(!uid())return;
-  const meta=_getSyncMeta();
-  meta[_syncMetaKey(entity,entityKey)]={updatedAt:updatedAt||null,payload:payload||null,seenAt:new Date().toISOString()};
-  _setSyncMeta(meta);
-}
-function _syncExtraId(index,item){
-  const raw=JSON.stringify({i:index,name:item&&item.name,kcal:item&&item.kcal,p:item&&item.p,c:item&&item.c,f:item&&item.f,done:item&&item.done});
-  let h=0;for(let i=0;i<raw.length;i++)h=((h<<5)-h+raw.charCodeAt(i))|0;
-  return "x_"+index+"_"+Math.abs(h).toString(36);
-}
+// supa se crea al cargar la configuración: el adaptador lo lee en cada llamada.
+const SYNC_REMOTE={
+  select:(table,query)=>{const q=_syncFilters(supa.from(table).select(query.columns),query);return query.single?q.maybeSingle():q;},
+  upsert:(table,row,options)=>supa.from(table).upsert(row,options),
+  delete:(table,query)=>_syncFilters(supa.from(table).delete(),query),
+};
+const SYNCQ=SYNC_LIB.createSyncQueue({
+  storage:SYNC_STORAGE,
+  remote:SYNC_REMOTE,
+  conflicts:SYNC_ENGINE,
+  userId:()=>uid(),
+  isOnline:()=>navigator.onLine,
+  cycleStart:()=>START,
+  isFirstCycle:()=>cycleNumber()===1,
+  resolvePlanVersionId:ds=>resolvePlanVersionIdForDate(ds),
+  validateEntry:entry=>{
+    if(!DOMAIN_CONTRACTS.validateSyncEntry)return;
+    const v=DOMAIN_CONTRACTS.validateSyncEntry(entry);
+    if(!v.ok)console.warn("[domain] syncEntry inválido:",v.errors);
+  },
+  ensureSession:async()=>{if(!session||!session.access_token)await refreshAuth();return !!session;},
+  onQueueChange:()=>_updateSyncBadge(),
+  onDequeue:entity=>{if(entity==="day_log")scheduleStreakSocialSync();}, // REQ-300: publicar al terminar de subir los registros
+  applyLocal:(entity,entityKey,payload)=>{
+    if(entity==="day_log"){if(payload&&payload.state)S.days[entityKey]=payload.state;}
+    else if(entity==="weight_log")S.weights[payload.week]={kg:Number(payload.kg),bf:(payload.bf_pct==null?null:Number(payload.bf_pct))};
+    save();
+  },
+  // REQ-186: no reemplazar S.days[ds] con la copia enviada (puede ser vieja);
+  // solo fijar la versión del plan si faltaba.
+  afterDayPush:(ds,planVersionId)=>{if(planVersionId&&S.days[ds]&&!S.days[ds].planVersionId){S.days[ds].planVersionId=planVersionId;save();}},
+});
+function _getSyncQ(){return SYNCQ.readQueue();}
+function syncClientId(){return SYNCQ.clientId();}
+function _rememberRemoteVersion(entity,entityKey,updatedAt,payload){SYNCQ.rememberRemoteVersion(entity,entityKey,updatedAt,payload);}
 function prepareDayStateForSync(state){
-  if(!SYNC_ENGINE.normalizeDayStateForSync)return state;
-  const normalized=SYNC_ENGINE.normalizeDayStateForSync(state||{},(index,item)=>_syncExtraId(index,item));
+  const normalized=SYNC_LIB.prepareDayState(SYNC_ENGINE,state||{});
+  if(normalized===state)return state;
   Object.keys(state||{}).forEach(k=>delete state[k]);
   Object.assign(state,normalized);
   return state;
 }
 function appendSyncResolutionLogToPayload(payload,kind,details){
-  if(!payload||payload.entity==="weight_log")return payload;
-  const p={...payload,state:{...((payload&&payload.state)||{})}};
-  const log=Array.isArray(p.state.syncResolutionLog)?p.state.syncResolutionLog.slice(-20):[];
-  log.push(Object.assign({type:kind,at:new Date().toISOString(),clientId:syncClientId()},details||{}));
-  p.state.syncResolutionLog=log;
-  return p;
+  return SYNC_LIB.appendResolutionLog(payload,kind,details,{at:new Date().toISOString(),clientId:syncClientId()});
 }
 // Agrega o actualiza una mutación pendiente en la cola (deduplica por entidad+clave).
-function enqueueMutation(entity,entityKey,payload){
-  if(!uid())return;
-  const q=_getSyncQ();
-  const i=q.findIndex(x=>x.uid===uid()&&x.entity===entity&&x.entityKey===entityKey&&x.status==="pending");
-  const base=_syncBaseFor(entity,entityKey);
-  const newEntry={
-    id:Math.random().toString(36).slice(2),
-    uid:uid(),
-    entity,
-    entityKey,
-    payload,
-    ts:new Date().toISOString(),
-    retries:0,
-    status:"pending",
-    clientId:syncClientId(),
-    baseRemoteUpdatedAt:base.updatedAt||null,
-    basePayload:base.payload||null,
-  };
-  if(DOMAIN_CONTRACTS.validateSyncEntry){
-    const v=DOMAIN_CONTRACTS.validateSyncEntry(newEntry);
-    if(!v.ok)console.warn("[domain] syncEntry inválido:",v.errors);
-  }
-  if(i!==-1){q[i].payload=payload;q[i].ts=newEntry.ts;q[i].clientId=q[i].clientId||newEntry.clientId;}
-  else q.push(newEntry);
-  _setSyncQ(q);_updateSyncBadge();
-}
+function enqueueMutation(entity,entityKey,payload){SYNCQ.enqueue(entity,entityKey,payload);}
 // Elimina una mutación de la cola al confirmar que el servidor la recibió.
-function _dequeueMutation(entity,entityKey){
-  _setSyncQ(_getSyncQ().filter(x=>!(x.uid===uid()&&x.entity===entity&&x.entityKey===entityKey)));
-  _updateSyncBadge();
-  if(entity==="day_log")scheduleStreakSocialSync(); // REQ-300: publicar al terminar de subir los registros
-}
+function _dequeueMutation(entity,entityKey){SYNCQ.dequeue(entity,entityKey);}
 // Descarta toda la cola del usuario al cerrar sesión (aislamiento entre usuarios en el dispositivo).
-function clearSyncQueueForUser(userId){
-  _setSyncQ(_getSyncQ().filter(x=>x.uid!==userId));
-  _updateSyncBadge();
-}
-// True si el día tiene mutaciones de day_log pendientes, fallidas o en conflicto.
-function _hasPendingDay(ds){
-  return _getSyncQ().some(x=>x.uid===uid()&&x.entity==="day_log"&&x.entityKey===ds&&["pending","failed","conflict"].includes(x.status));
-}
-function _hasPendingWeight(week){
-  return _getSyncQ().some(x=>x.uid===uid()&&x.entity==="weight_log"&&x.entityKey==="w"+week&&["pending","failed","conflict"].includes(x.status));
-}
+function clearSyncQueueForUser(userId){SYNCQ.clearForUser(userId);}
 // REQ-242: lo que todavía no subió solo vive en la cola. Al vaciar la caché
 // local (inicio de sesión) se repone desde ahí: si no, el día queda vacío
 // hasta que la subida funcione y, si el usuario lo vuelve a editar, esa copia
 // vacía pisa en la cola y en el servidor lo que había registrado.
 function restorePendingFromQueue(){
-  _getSyncQ().filter(x=>x.uid===uid()&&x.payload&&["pending","failed","conflict"].includes(x.status)).forEach(x=>{
+  SYNCQ.openEntries().forEach(x=>{
     if(x.entity==="day_log"&&x.payload.state)S.days[x.entityKey]=JSON.parse(JSON.stringify(x.payload.state));
     else if(x.entity==="weight_log"&&x.payload.kg!=null)S.weights[x.payload.week]={kg:Number(x.payload.kg),bf:(x.payload.bf_pct==null?null:Number(x.payload.bf_pct))};
   });
 }
-function _markSyncConflict(item,remotePayload,conflicts,autoMergedPayload){
-  const q=_getSyncQ();const i=q.findIndex(x=>x.id===item.id);
-  if(i===-1)return;
-  q[i].status="conflict";
-  q[i].retries=0;
-  q[i].conflict={
-    detectedAt:new Date().toISOString(),
-    remoteUpdatedAt:remotePayload&&remotePayload.updated_at||null,
-    remotePayload,
-    conflicts:Array.isArray(conflicts)?conflicts.map(String):["cambio remoto"],
-    autoMergedPayload:autoMergedPayload||null,
-  };
-  _setSyncQ(q);_updateSyncBadge();
-}
 function _resetConflictAsPending(id,payload,basePayload,baseRemoteUpdatedAt){
-  const q=_getSyncQ();const i=q.findIndex(x=>x.id===id&&x.uid===uid());
-  if(i===-1)return false;
-  q[i].status="pending";q[i].retries=0;q[i].payload=payload||q[i].payload;
-  q[i].basePayload=basePayload||q[i].basePayload||null;
-  q[i].baseRemoteUpdatedAt=baseRemoteUpdatedAt||q[i].baseRemoteUpdatedAt||null;
-  q[i].ts=new Date().toISOString();
-  _setSyncQ(q);_updateSyncBadge();return true;
+  return SYNCQ.resetConflictAsPending(id,payload,basePayload,baseRemoteUpdatedAt);
 }
 // Actualiza el badge de sincronización en la UI (sin reescribir el DOM de tabs/app).
 function _updateSyncBadge(){
   const el=document.getElementById("sync-badge");if(!el)return;
   if(!session){el.hidden=true;return;}
-  const q=_getSyncQ().filter(x=>x.uid===uid());
-  const conflicts=q.filter(x=>x.status==="conflict").length;
-  const pending=q.filter(x=>x.status==="pending").length;
-  const failed=q.filter(x=>x.status==="failed").length;
+  const {conflict:conflicts,pending,failed}=SYNC_LIB.countStatuses(_getSyncQ(),uid());
   if(!navigator.onLine){
     el.textContent="Sin red";el.className="sync-badge offline";el.hidden=false;el.onclick=null;
   }else if(conflicts>0){
@@ -2883,108 +2839,10 @@ function _updateSyncBadge(){
     setTimeout(()=>{if(el&&el.className.includes("synced"))el.hidden=true;},2000);
   }
 }
-async function _fetchRemoteSyncPayload(item){
-  if(item.entity==="day_log"){
-    let r=await supa.from("day_log").select("state,plan_version_id,updated_at").eq("user_id",uid()).eq("log_date",item.entityKey).maybeSingle();
-    if(r.error&&String((r.error&&r.error.message)||r.error).match(/plan_version_id|column/i))r=await supa.from("day_log").select("state,updated_at").eq("user_id",uid()).eq("log_date",item.entityKey).maybeSingle();
-    if(r.error)throw r.error;
-    if(!r.data)return null;
-    return {user_id:uid(),log_date:item.entityKey,state:r.data.state||{},plan_version_id:r.data.plan_version_id||null,updated_at:r.data.updated_at||null};
-  }
-  if(item.entity==="weight_log"){
-    const week=Number(String(item.entityKey).replace(/^w/,""));
-    let r=await supa.from("weight_log").select("week,kg,bf_pct,updated_at,cycle_start").eq("user_id",uid()).eq("cycle_start",START).eq("week",week).maybeSingle();
-    if(r.error&&cycleNumber()===1)r=await supa.from("weight_log").select("week,kg,bf_pct,updated_at").eq("user_id",uid()).eq("week",week).maybeSingle();
-    if(r.error)throw r.error;
-    if(!r.data)return null;
-    return {user_id:uid(),cycle_start:r.data.cycle_start||START,week:r.data.week,kg:r.data.kg,bf_pct:r.data.bf_pct,updated_at:r.data.updated_at||null};
-  }
-  return null;
-}
-function _payloadSameEnough(entity,a,b){
-  if(!a||!b||!SYNC_ENGINE.same)return false;
-  if(entity==="day_log")return SYNC_ENGINE.same((a.state||{}),(b.state||{}));
-  if(entity==="weight_log")return SYNC_ENGINE.same({kg:a.kg==null?null:Number(a.kg),bf_pct:a.bf_pct==null?null:Number(a.bf_pct)},{kg:b.kg==null?null:Number(b.kg),bf_pct:b.bf_pct==null?null:Number(b.bf_pct)});
-  return false;
-}
-function _resolveQueuedConflictPayload(item,remotePayload){
-  if(!remotePayload||!SYNC_ENGINE.remoteChangedSince||!SYNC_ENGINE.remoteChangedSince(item.baseRemoteUpdatedAt,remotePayload.updated_at))return {ok:true,payload:item.payload,remotePayload};
-  if(_payloadSameEnough(item.entity,item.payload,remotePayload))return {ok:true,payload:item.payload,remotePayload,dequeueOnly:true};
-  if(item.entity==="day_log"&&SYNC_ENGINE.mergeDayLogStates){
-    const merged=SYNC_ENGINE.mergeDayLogStates(item.basePayload&&item.basePayload.state,item.payload&&item.payload.state,remotePayload.state);
-    if(merged.ok){
-      const payload={...item.payload,state:merged.merged,updated_at:new Date().toISOString()};
-      return {ok:true,payload:appendSyncResolutionLogToPayload(payload,"auto_merge",{remoteUpdatedAt:remotePayload.updated_at}),remotePayload};
-    }
-    // REQ-280: aunque el campo en disputa quede sin resolver automáticamente,
-    // mergeDayLogStates ya conservó los cambios no conflictivos de ambos lados
-    // (el campo en conflicto queda con el valor remoto). Ese resultado parcial
-    // es justo lo que "Combinar seguro" necesita ofrecer en el modal.
-    const safeMergePayload={...item.payload,state:merged.merged,updated_at:new Date().toISOString()};
-    return {
-      ok:false,
-      remotePayload,
-      conflicts:merged.conflicts,
-      autoMergedPayload:appendSyncResolutionLogToPayload(safeMergePayload,"safe_merge",{remoteUpdatedAt:remotePayload.updated_at,conflicts:merged.conflicts}),
-    };
-  }
-  if(item.entity==="weight_log"&&SYNC_ENGINE.mergeWeightPayload){
-    const merged=SYNC_ENGINE.mergeWeightPayload(item.basePayload,item.payload,remotePayload);
-    if(merged.ok){
-      const payload={...item.payload,...merged.merged,updated_at:new Date().toISOString()};
-      return {ok:true,payload,remotePayload};
-    }
-    return {ok:false,remotePayload,conflicts:merged.conflicts};
-  }
-  return {ok:false,remotePayload,conflicts:["cambio remoto"]};
-}
-// Procesa la cola: reintenta cada mutación pendiente en orden. Máximo 3 intentos por ítem.
-let _drainBusy=false;
+// Procesa la cola: reintenta cada mutación pendiente en orden (máximo 3 intentos seguidos por ítem).
 async function drainSyncQueue(){
-  if(_drainBusy||!supa||!uid()||!navigator.onLine)return;
-  _drainBusy=true;
-  try{
-    const q=_getSyncQ();
-    // REQ-242: lo que agotó sus intentos también se reintenta al reconectar o
-    // abrir la app; si no, queda sin subir para siempre.
-    const pending=q.filter(x=>x.uid===uid()&&(x.status==="pending"||x.status==="failed"));
-    for(const item of pending){
-      try{
-        if(!session||!session.access_token){await refreshAuth();if(!session)break;}
-        const remotePayload=await _fetchRemoteSyncPayload(item);
-        const resolved=_resolveQueuedConflictPayload(item,remotePayload);
-        if(!resolved.ok){_markSyncConflict(item,remotePayload,resolved.conflicts,resolved.autoMergedPayload);continue;}
-        if(resolved.dequeueOnly){
-          _rememberRemoteVersion(item.entity,item.entityKey,remotePayload&&remotePayload.updated_at,item.payload);
-          _dequeueMutation(item.entity,item.entityKey);
-          continue;
-        }
-        const payload=resolved.payload||item.payload;
-        if(item.entity==="day_log"){
-          let r=await supa.from("day_log").upsert(payload,{onConflict:"user_id,log_date"});
-          if(r.error&&String((r.error&&r.error.message)||r.error).match(/plan_version_id|column/i)){
-            const{plan_version_id:_,...compat}=payload;
-            r=await supa.from("day_log").upsert(compat,{onConflict:"user_id,log_date"});
-          }
-          if(r.error)throw r.error;
-          if(payload&&payload.state)S.days[item.entityKey]=payload.state;
-        }else if(item.entity==="weight_log"){
-          const p=payload;
-          const r=await supa.from("weight_log").upsert(p,{onConflict:"user_id,cycle_start,week"});
-          if(r.error&&cycleNumber()===1){
-            await supa.from("weight_log").upsert({user_id:p.user_id,week:p.week,kg:p.kg,bf_pct:p.bf_pct,updated_at:p.updated_at},{onConflict:"user_id,week"});
-          }else if(r.error)throw r.error;
-          S.weights[p.week]={kg:Number(p.kg),bf:(p.bf_pct==null?null:Number(p.bf_pct))};
-        }
-        _rememberRemoteVersion(item.entity,item.entityKey,payload.updated_at||new Date().toISOString(),payload);
-        save();
-        _dequeueMutation(item.entity,item.entityKey);
-      }catch(e){
-        const q2=_getSyncQ();const i2=q2.findIndex(x=>x.id===item.id);
-        if(i2!==-1){q2[i2].retries=(q2[i2].retries||0)+1;if(q2[i2].retries>=3)q2[i2].status="failed";_setSyncQ(q2);}
-      }
-    }
-  }finally{_drainBusy=false;_updateSyncBadge();}
+  if(!supa)return;
+  await SYNCQ.drain();
 }
 
 function _syncConflictLabel(item){
@@ -17756,80 +17614,34 @@ async function backfillDayVersions(){
 
 /* ---- Registro de consumo en la DB (tabla day_log) ---- */
 // Sube el estado del día (comidas marcadas, extras, entreno) a Supabase.
+// Sin red o con error queda en la cola (js/sync-queue.js).
 async function pushDay(ds){
-  if(!supa||!ds||!uid())return;
-  const state={...(S.days[ds]||{})};
-  prepareDayStateForSync(state);
-  const planVersionId=state.planVersionId||resolvePlanVersionIdForDate(ds);
-  if(planVersionId)state.planVersionId=planVersionId;
-  const payload={user_id:uid(),log_date:ds,state,plan_version_id:planVersionId||null,updated_at:new Date().toISOString()};
-  if(!navigator.onLine){enqueueMutation("day_log",ds,payload);return;}
-  try{
-    const result=await supa.from("day_log").upsert(payload,{onConflict:"user_id,log_date"});
-    if(result.error&&String((result.error&&result.error.message)||result.error).match(/plan_version_id|column/i)){
-      const{plan_version_id:_,...compat}=payload;
-      await supa.from("day_log").upsert(compat,{onConflict:"user_id,log_date"});
-    }else if(result.error)throw result.error;
-    // REQ-186: no reemplazar S.days[ds] con la copia enviada: si el día cambió
-    // mientras viajaba (p. ej. serie hecha → descanso), esa copia es vieja y
-    // borraría el cambio más nuevo. commitDay() ya normalizó el estado local.
-    if(planVersionId&&S.days[ds]&&!S.days[ds].planVersionId){S.days[ds].planVersionId=planVersionId;save();}
-    _rememberRemoteVersion("day_log",ds,payload.updated_at,payload);
-    _dequeueMutation("day_log",ds);
-  }catch(e){enqueueMutation("day_log",ds,payload);}
+  if(!supa)return;
+  await SYNCQ.pushDay(ds,S.days[ds]);
 }
 // Baja el estado de un día desde Supabase. Si hay mutaciones pendientes en la cola,
 // el estado local es la autoridad y no se sobreescribe con el estado del servidor.
 async function pullDay(ds){
-  if(!supa||!ds||!uid())return false;
-  if(_hasPendingDay(ds))return true; // estado local autoridad mientras pendiente
+  if(!supa)return false;
   const seq=_dayCommitSeq[ds]||0;
-  try{
-    let r=await supa.from("day_log").select("state,plan_version_id,updated_at").eq("user_id",uid()).eq("log_date",ds).maybeSingle();
-    if((_dayCommitSeq[ds]||0)!==seq)return true; // cambió mientras leíamos: manda lo local
-    if(r.error&&String((r.error&&r.error.message)||r.error).match(/plan_version_id|column/i))r=await supa.from("day_log").select("state,updated_at").eq("user_id",uid()).eq("log_date",ds).maybeSingle();
-    if(!r.error&&r.data&&r.data.state&&typeof r.data.state==="object"){
-      const state={...r.data.state};
-      prepareDayStateForSync(state);
-      const planVersionId=r.data.plan_version_id||state.planVersionId||resolvePlanVersionIdForDate(ds)||null;
-      if(planVersionId&&!state.planVersionId)state.planVersionId=planVersionId;
-      S.days[ds]=state;save();
-      _rememberRemoteVersion("day_log",ds,r.data.updated_at,{user_id:uid(),log_date:ds,state,plan_version_id:planVersionId,updated_at:r.data.updated_at});
-      if(!r.data.plan_version_id&&planVersionId)backfillDayVersions();
-      return true;
-    }
-  }catch(e){}
-  return false;
+  const r=await SYNCQ.pullDay(ds,{isStale:()=>(_dayCommitSeq[ds]||0)!==seq}); // cambió mientras leíamos: manda lo local
+  if(r.state){
+    S.days[ds]=r.state;save();
+    if(r.needsBackfill)backfillDayVersions();
+  }
+  return r.ok;
 }
 // Baja TODOS los días del usuario. Días con mutaciones pendientes en la cola se omiten
 // para preservar los cambios offline hechos en este dispositivo.
 async function pullAllDays(){
   if(!supa||!uid())return false;
-  const owner=uid();
   const seqs={..._dayCommitSeq};
-  try{
-    let r=await supa.from("day_log").select("log_date,state,plan_version_id,updated_at").eq("user_id",uid()).gte("log_date",START).lte("log_date",END);
-    if(r.error&&String((r.error&&r.error.message)||r.error).match(/plan_version_id|column/i))r=await supa.from("day_log").select("log_date,state,updated_at").eq("user_id",uid()).gte("log_date",START).lte("log_date",END);
-    if(owner!==uid())return false;
-    if(!r.error&&Array.isArray(r.data)){
-      r.data.forEach(row=>{
-        if(_hasPendingDay(row.log_date))return; // preservar cambios offline pendientes
-        if((_dayCommitSeq[row.log_date]||0)!==(seqs[row.log_date]||0))return; // REQ-186
-        if(row.state&&typeof row.state==="object"){
-          const state={...row.state};
-          prepareDayStateForSync(state);
-          const planVersionId=row.plan_version_id||state.planVersionId||resolvePlanVersionIdForDate(row.log_date)||null;
-          if(planVersionId&&!state.planVersionId)state.planVersionId=planVersionId;
-          S.days[row.log_date]=state;
-          _rememberRemoteVersion("day_log",row.log_date,row.updated_at,{user_id:uid(),log_date:row.log_date,state,plan_version_id:planVersionId,updated_at:row.updated_at});
-        }
-      });
-      save();
-      await backfillDayVersions();
-      return true;
-    }
-  }catch(e){}
-  return false;
+  const r=await SYNCQ.pullAllDays({from:START,to:END},{isStale:ds=>(_dayCommitSeq[ds]||0)!==(seqs[ds]||0)}); // REQ-186
+  if(!r.ok)return false;
+  Object.assign(S.days,r.days);
+  save();
+  await backfillDayVersions();
+  return true;
 }
 // REQ-186: cuenta los cambios locales por día; una lectura remota que empezó
 // antes de un cambio no debe pisarlo al llegar.
@@ -17862,40 +17674,14 @@ function syncDay(ds){if(supa)pullDay(ds).then(ok=>{if(ok&&(view==="hoy"||view===
 // kg es NOT NULL: sin peso no hay fila (el % grasa acompaña al peso).
 // Las inserciones de peso se encolan cuando no hay red; las eliminaciones son last-write-wins.
 async function pushWeight(week,kg,bf){
-  if(!supa||!uid())return;
-  const payload={user_id:uid(),cycle_start:START,week,kg:(kg==null?null:kg),bf_pct:(bf==null?null:bf),updated_at:new Date().toISOString()};
-  if(!navigator.onLine){if(kg!=null)enqueueMutation("weight_log","w"+week,payload);return;}
-  try{
-    const result=kg==null
-      ?await supa.from("weight_log").delete().eq("user_id",uid()).eq("cycle_start",START).eq("week",week)
-      :await supa.from("weight_log").upsert(payload,{onConflict:"user_id,cycle_start,week"});
-    if(result.error&&cycleNumber()===1){
-      if(kg==null)await supa.from("weight_log").delete().eq("user_id",uid()).eq("week",week);
-      else await supa.from("weight_log").upsert({user_id:uid(),week,kg,bf_pct:(bf==null?null:bf),updated_at:payload.updated_at},{onConflict:"user_id,week"});
-    }else if(result.error)throw result.error;
-    if(kg!=null)_rememberRemoteVersion("weight_log","w"+week,payload.updated_at,payload);
-    _dequeueMutation("weight_log","w"+week);
-  }catch(e){if(kg!=null)enqueueMutation("weight_log","w"+week,payload);}
+  if(!supa)return;
+  await SYNCQ.pushWeight(week,kg,bf);
 }
 async function pullWeights(){
   if(!supa||!uid())return false;
-  try{
-    let r=await supa.from("weight_log").select("week,kg,bf_pct,updated_at,cycle_start").eq("user_id",uid()).eq("cycle_start",START);
-    if(r.error&&cycleNumber()===1)r=await supa.from("weight_log").select("week,kg,bf_pct,updated_at").eq("user_id",uid());
-    if(!r.error&&Array.isArray(r.data)){
-      const w={...(S.weights||{})};
-      const remoteWeeks=new Set();
-      r.data.forEach(x=>{
-        remoteWeeks.add(String(x.week));
-        if(_hasPendingWeight(x.week))return;
-        w[x.week]={kg:Number(x.kg),bf:(x.bf_pct==null?null:Number(x.bf_pct))};
-        _rememberRemoteVersion("weight_log","w"+x.week,x.updated_at,{user_id:uid(),cycle_start:x.cycle_start||START,week:x.week,kg:x.kg,bf_pct:x.bf_pct,updated_at:x.updated_at});
-      });
-      Object.keys(w).forEach(week=>{if(!remoteWeeks.has(String(week))&&!_hasPendingWeight(week))delete w[week];});
-      S.weights=w;save();return true;
-    }
-  }catch(e){}
-  return false;
+  const r=await SYNCQ.pullWeights(()=>S.weights);
+  if(!r.ok)return false;
+  S.weights=r.weights;save();return true;
 }
 function syncWeights(){if(supa)pullWeights().then(ok=>{if(ok&&view==="progreso")renderProgress();});}
 

@@ -7,26 +7,29 @@
 // propiedad (hasMerge en openSyncConflicts, la rama "merge" de
 // resolveSyncConflict) quedaban muertos desde el commit original de REQ-73.
 //
-// Este test ejecuta las funciones REALES extraídas de index.html (no una
-// reimplementación) contra un conflicto con un campo en disputa y cambios
-// no conflictivos en ambos lados, y verifica que autoMergedPayload termine
+// Este test ejecuta el motor REAL (js/sync-queue.js, NAT-06; antes vivía en
+// index.html) contra un conflicto con un campo en disputa y cambios no
+// conflictivos en ambos lados, y verifica que autoMergedPayload termine
 // escrito en la cola con el merge parcial correcto.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import "../sync-conflicts.js";
+import "../js/sync-queue.js";
 
 const SYNC_ENGINE = globalThis.FITBUD_SYNC_CONFLICTS;
+const SYNC_LIB = globalThis.FITBUD_SYNC_QUEUE;
 assert.ok(SYNC_ENGINE && SYNC_ENGINE.mergeDayLogStates, "sync-conflicts.js debe exponer mergeDayLogStates");
+assert.ok(SYNC_LIB && SYNC_LIB.resolveQueuedPayload, "js/sync-queue.js debe exponer resolveQueuedPayload");
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(HERE, "..", "app", "index.html"), "utf8");
+const queueSrc = fs.readFileSync(path.join(HERE, "..", "js", "sync-queue.js"), "utf8");
 
 function extractFunctionSource(source, signature) {
   const start = source.indexOf(signature);
-  assert.ok(start >= 0, `No se encontró "${signature}" en index.html`);
+  assert.ok(start >= 0, `No se encontró "${signature}"`);
   let depth = 0, i = source.indexOf("{", start);
   for (; i < source.length; i++) {
     if (source[i] === "{") depth++;
@@ -35,18 +38,13 @@ function extractFunctionSource(source, signature) {
   return source.slice(start, i + 1);
 }
 
-const appendLogSrc = extractFunctionSource(html, "function appendSyncResolutionLogToPayload(");
-const payloadSameEnoughSrc = extractFunctionSource(html, "function _payloadSameEnough(");
-const resolveSrc = extractFunctionSource(html, "function _resolveQueuedConflictPayload(");
-const markConflictSrc = extractFunctionSource(html, "function _markSyncConflict(");
+// markConflict debe aceptar y guardar el merge parcial.
+assert.ok(extractFunctionSource(queueSrc, "function markConflict(").includes("autoMergedPayload"), "markConflict debe guardar autoMergedPayload en item.conflict");
 
-// _markSyncConflict debe aceptar y guardar el merge parcial.
-assert.ok(markConflictSrc.includes("autoMergedPayload"), "_markSyncConflict debe guardar autoMergedPayload en item.conflict");
-
-// El llamador en drainSyncQueue debe propagar resolved.autoMergedPayload.
+// El drain debe propagar resolved.autoMergedPayload.
 assert.ok(
-  html.includes("_markSyncConflict(item,remotePayload,resolved.conflicts,resolved.autoMergedPayload)"),
-  "drainSyncQueue debe pasar resolved.autoMergedPayload a _markSyncConflict"
+  queueSrc.includes("markConflict(item,remotePayload,resolved.conflicts,resolved.autoMergedPayload)"),
+  "drain debe pasar resolved.autoMergedPayload a markConflict"
 );
 
 // resolveSyncConflict (acción "merge") debe aplicar el estado localmente,
@@ -57,17 +55,14 @@ assert.ok(
   'resolveSyncConflict("merge") debe aplicar payload.state a S.days antes de reencolar'
 );
 
-let queue = [];
-function _getSyncQ() { return JSON.parse(JSON.stringify(queue)); }
-function _setSyncQ(q) { queue = q; }
-function _updateSyncBadge() {}
-function syncClientId() { return "test-client"; }
-
-const context = vm.createContext({ SYNC_ENGINE, _getSyncQ, _setSyncQ, _updateSyncBadge, syncClientId, console });
-vm.runInContext(appendLogSrc, context, { filename: "appendSyncResolutionLogToPayload.js" });
-vm.runInContext(payloadSameEnoughSrc, context, { filename: "_payloadSameEnough.js" });
-vm.runInContext(resolveSrc, context, { filename: "_resolveQueuedConflictPayload.js" });
-vm.runInContext(markConflictSrc, context, { filename: "_markSyncConflict.js" });
+// Cola real sobre un storage en memoria (el mismo formato que localStorage).
+const data = new Map();
+const storage = { get: (k) => (data.has(k) ? data.get(k) : null), set: (k, v) => void data.set(k, v), remove: (k) => void data.delete(k) };
+const remote = { select: async () => ({ data: null, error: null }), upsert: async () => ({ error: null }), delete: async () => ({ error: null }) };
+const syncq = SYNC_LIB.createSyncQueue({ storage, remote, conflicts: SYNC_ENGINE, userId: () => "u1" });
+const context = { now: "2026-10-26T10:00:00.000Z", clientId: "test-client" };
+const resolveQueued = (item, remotePayload) => SYNC_LIB.resolveQueuedPayload(SYNC_ENGINE, item, remotePayload, context);
+const queue = () => JSON.parse(data.get(SYNC_LIB.QUEUE_KEY) || "[]");
 
 // Repro exacta del auditor: base {lunch}, local cambia lunch + agrega
 // breakfast y un extra; remoto cambia lunch distinto.
@@ -84,13 +79,11 @@ const item = {
   basePayload: { state: baseState },
   baseRemoteUpdatedAt: "2026-10-26T08:00:00.000Z",
 };
-queue = [{ ...item, status: "pending", retries: 0 }];
+storage.set(SYNC_LIB.QUEUE_KEY, JSON.stringify([{ ...item, status: "pending", retries: 0 }]));
 
 const remotePayload = { user_id: "u1", log_date: "2026-10-26", state: remoteState, updated_at: "2026-10-26T09:30:00.000Z" };
 
-context.item = item;
-context.remotePayload = remotePayload;
-const resolved = vm.runInContext("_resolveQueuedConflictPayload(item, remotePayload)", context);
+const resolved = resolveQueued(item, remotePayload);
 
 assert.equal(resolved.ok, false, "meals.lunch distinto en ambos lados debe seguir marcando conflicto");
 assert.ok(Array.isArray(resolved.conflicts) && resolved.conflicts.includes("meals.lunch"), "el conflicto debe identificar meals.lunch");
@@ -102,12 +95,11 @@ assert.ok(
   "el payload combinado queda etiquetado como safe_merge en el historial"
 );
 
-context.resolved = resolved;
-vm.runInContext("_markSyncConflict(item, remotePayload, resolved.conflicts, resolved.autoMergedPayload)", context);
+syncq.markConflict(item, remotePayload, resolved.conflicts, resolved.autoMergedPayload);
 
-const stored = queue.find(x => x.id === "item-1");
+const stored = queue().find(x => x.id === "item-1");
 assert.equal(stored.status, "conflict", "el ítem debe quedar en estado conflict");
-assert.ok(stored.conflict && stored.conflict.autoMergedPayload, "REQ-280: item.conflict.autoMergedPayload debe existir tras _markSyncConflict");
+assert.ok(stored.conflict && stored.conflict.autoMergedPayload, "REQ-280: item.conflict.autoMergedPayload debe existir tras markConflict");
 assert.equal(stored.conflict.autoMergedPayload.state.meals.breakfast.done, true, "el merge parcial guardado en la cola conserva breakfast");
 
 // hasMerge en openSyncConflicts (index.html) es exactamente esta condición.
@@ -122,9 +114,7 @@ const weightItem = {
   baseRemoteUpdatedAt: "2026-10-26T08:00:00.000Z",
 };
 const remoteWeight = { user_id: "u1", cycle_start: "2026-10-19", week: 2, kg: 80.4, bf_pct: 20, updated_at: "2026-10-26T09:30:00.000Z" };
-context.item = weightItem;
-context.remotePayload = remoteWeight;
-const resolvedWeight = vm.runInContext("_resolveQueuedConflictPayload(item, remotePayload)", context);
+const resolvedWeight = resolveQueued(weightItem, remoteWeight);
 assert.equal(resolvedWeight.ok, false, "kg distinto en ambos lados debe conflictuar");
 assert.equal(resolvedWeight.autoMergedPayload, undefined, "weight_log no debe ofrecer Combinar seguro (fuera de alcance de REQ-280)");
 
