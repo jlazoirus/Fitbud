@@ -4,7 +4,12 @@
 import { test, expect } from "@playwright/test";
 import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, completeTimedBlock } from "./helpers.js";
 
+// La sesión de hoy depende del día de la semana (y algunos días no hay fuerza):
+// se fija un lunes, que en el plan por defecto abre con press de banca 6-10.
+const MONDAY = new Date(2026, 11, 7, 10, 0, 0);
+
 async function boot(page, context, history) {
+  await page.clock.setFixedTime(MONDAY);
   await installMocks(context);
   await seedLoggedInUser(page);
   await autoDismissNudges(page);

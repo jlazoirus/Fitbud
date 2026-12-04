@@ -171,6 +171,12 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Sin operación manual pendiente.
 - Aprendizaje: el mock de `plan_versions` es con memoria, así que un plan del ciclo 1 se siembra en la página con `ensurePlanVersion({cycleNumber:1,...})` antes de «Empezar de nuevo». El ciclo nuevo sin periodo de registro consulta al coach para el menú (`diet_week`), no para el entreno.
 
+### 2026-12-04T13:30Z · desarrollador · Claude Code (nube) · fix de test
+- Pedido por Jonathan («fix the test»). Sin REQ; rama `claude/keen-albattani-fov2ft` desde `main` `f81e519`; PR borrador.
+- `tests/e2e/carga-sugerida.spec.js` fallaba según el día: la sesión de hoy cambia con el día de la semana (lunes banca, miércoles a viernes sin fuerza, sábado sentadilla). Se fija el reloj a un lunes con `page.clock.setFixedTime`.
+- Sin operación manual pendiente.
+- Aprendizaje: un spec que lee «el primer ejercicio de hoy» debe fijar la fecha.
+
 ### 2026-12-03T14:30Z · nativo · Claude Code (Mac) · NAT-72
 - Pedido por Jonathan tras registrar las decisiones D-1..D-11. Reclamo `2193b37` en `main` (`claude-mac-20261203`); trabajo en `native/NAT-72-device-smoke`, PR #140.
 - `native-smoke.yml`: APK release x86_64 en emulador API 35 con Maestro; corrida 47120423948 verde con `bienvenida.png`. La rama de prueba (#141, sin `training-plan.js`) falla en el job de Android (la bienvenida no aparece) y en los tests de `src/core`. iOS solo a mano, aún sin correr.
