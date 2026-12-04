@@ -1604,7 +1604,9 @@
         "native/.env.example",
         "native/src/config/**",
         "native/tests/app-config.test.ts",
-        "native/README.md"
+        "native/README.md",
+        ".github/workflows/native-smoke.yml",
+        "docs/native-migration/device-smoke.md"
       ],
       "exclusiveGroup": "native-config",
       "status": "en_curso",
