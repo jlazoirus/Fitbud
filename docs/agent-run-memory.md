@@ -170,3 +170,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Ciclo nuevo: `carriedStrengthRoutine()` conserva la rutina de fuerza del plan anterior (compatibles en su orden, el resto por el mismo músculo), sin coach; `weeklyRoutine` pasa al ciclo nuevo; aviso en Entreno con «Cambiar ejercicios». PWA v277.
 - Sin operación manual pendiente.
 - Aprendizaje: el mock de `plan_versions` es con memoria, así que un plan del ciclo 1 se siembra en la página con `ensurePlanVersion({cycleNumber:1,...})` antes de «Empezar de nuevo». El ciclo nuevo sin periodo de registro consulta al coach para el menú (`diet_week`), no para el entreno.
+
+### 2026-12-04T13:30Z · desarrollador · Claude Code (nube) · fix de test
+- Pedido por Jonathan («fix the test»). Sin REQ; rama `claude/keen-albattani-fov2ft` desde `main` `f81e519`; PR borrador.
+- `tests/e2e/carga-sugerida.spec.js` fallaba según el día: la sesión de hoy cambia con el día de la semana (lunes banca, miércoles a viernes sin fuerza, sábado sentadilla). Se fija el reloj a un lunes con `page.clock.setFixedTime`.
+- Sin operación manual pendiente.
+- Aprendizaje: un spec que lee «el primer ejercicio de hoy» debe fijar la fecha.
