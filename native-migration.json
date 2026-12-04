@@ -361,7 +361,8 @@
         "scripts/validate-sync-queue.mjs",
         "app/index.html",
         "service-worker.js",
-        "scripts/release-gate.mjs"
+        "scripts/release-gate.mjs",
+        "scripts/validate-sync-safe-merge.mjs"
       ],
       "exclusiveGroup": "index-html",
       "status": "en_curso",
