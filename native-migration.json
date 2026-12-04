@@ -630,9 +630,9 @@
         "native/assets/fonts/**",
         "native/app/dev/**"
       ],
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-nat22",
+      "claimedAt": "2026-12-04T19:13:21.715Z",
       "doneAt": null,
       "note": ""
     },
