@@ -182,3 +182,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - `native-smoke.yml`: APK release x86_64 en emulador API 35 con Maestro; corrida 47120423948 verde con `bienvenida.png`. La rama de prueba (#141, sin `training-plan.js`) falla en el job de Android (la bienvenida no aparece) y en los tests de `src/core`. iOS solo a mano, aún sin correr.
 - Pendiente manual: cerrar NAT-21 con evidencia de iOS (lanzar el workflow con `ios` tras fusionar) y la de Android de esta corrida.
 - Aprendizaje: Maestro 2.12 guarda `takeScreenshot` dentro de `--test-output-dir`; el script del emulator-runner corre cada línea por separado, así que los `cd` no se heredan.
+
+### 2026-12-04T19:30Z · nativo · Claude Code (Mac) · NAT-21 cerrada
+- Pedido por Jonathan («Sí, ciérrala») tras fusionar NAT-72 (#140, `8ce36c6`). Commit directo en `main` desde un worktree limpio.
+- Evidencia: Android corrida 47226668399 e iOS corrida 47398186328 (`workflow_dispatch`, `ios`), ambas con `bienvenida.png` y Maestro sin fallos.
+- Sin operación manual pendiente. Desbloquea parte de NAT-23/24 (siguen otras dependencias).
+- Aprendizaje: los runners macOS arm64 de GitHub pueden no asignarse (cancelado a los 15 min sin pasos); relanzar con `gh run rerun --failed`.
