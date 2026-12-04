@@ -165,6 +165,12 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Sin operación manual pendiente. Hallazgos anotados en ADR-001: texto de red local de `expo-dev-launcher` en inglés en iOS (NAT-80/63) y `expo-system-ui` para `userInterfaceStyle` en Android (NAT-22).
 - Aprendizaje: en la nube, Maven Central responde 429 a Gradle (también tras redirecciones del Plugin Portal). Pasar `-I` con un script que anteponga el espejo `maven-central.storage-download.googleapis.com` y vuelva a declarar `gradlePluginPortal()` en `pluginManagement`. `expo install --fix` escribe rangos `~`: fijar versiones a mano.
 
+### 2026-12-04T15:00Z · desarrollador · Claude Code (nube) · REQ-410
+- Pedido por Jonathan («go» tras cerrar #138 como duplicado de REQ-406). Rama `claude/keen-albattani-fov2ft` reiniciada desde `main` `deac50a`; PR borrador.
+- Ciclo nuevo: `carriedStrengthRoutine()` conserva la rutina de fuerza del plan anterior (compatibles en su orden, el resto por el mismo músculo), sin coach; `weeklyRoutine` pasa al ciclo nuevo; aviso en Entreno con «Cambiar ejercicios». PWA v277.
+- Sin operación manual pendiente.
+- Aprendizaje: el mock de `plan_versions` es con memoria, así que un plan del ciclo 1 se siembra en la página con `ensurePlanVersion({cycleNumber:1,...})` antes de «Empezar de nuevo». El ciclo nuevo sin periodo de registro consulta al coach para el menú (`diet_week`), no para el entreno.
+
 ### 2026-12-03T14:30Z · nativo · Claude Code (Mac) · NAT-72
 - Pedido por Jonathan tras registrar las decisiones D-1..D-11. Reclamo `2193b37` en `main` (`claude-mac-20261203`); trabajo en `native/NAT-72-device-smoke`, PR #140.
 - `native-smoke.yml`: APK release x86_64 en emulador API 35 con Maestro; corrida 47120423948 verde con `bienvenida.png`. La rama de prueba (#141, sin `training-plan.js`) falla en el job de Android (la bienvenida no aparece) y en los tests de `src/core`. iOS solo a mano, aún sin correr.
