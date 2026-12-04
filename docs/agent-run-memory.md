@@ -188,3 +188,10 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Evidencia: Android corrida 47226668399 e iOS corrida 47398186328 (`workflow_dispatch`, `ios`), ambas con `bienvenida.png` y Maestro sin fallos.
 - Sin operación manual pendiente. Desbloquea parte de NAT-23/24 (siguen otras dependencias).
 - Aprendizaje: los runners macOS arm64 de GitHub pueden no asignarse (cancelado a los 15 min sin pasos); relanzar con `gh run rerun --failed`.
+
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-22
+- Pedido desde la sesión de coordinación de la migración. Reclamo `9a66dc5` en `main` (`claude-mac-nat22`); trabajo en `native/NAT-22-design-system`.
+- `native/src/ui`: tokens derivados de `:root` de `app/index.html` (una prueba los compara con la web), Unbounded 700/800 y Manrope 400–800 (OFL) cargadas con `expo-font` en `UIProvider`, y `Screen`, `ScreenHeader`, `Text`, `Button`, `Card`, `Sheet`, `ListRow`, `Field`, `PasswordField`, `MacroRing`, `MacroMeter`, `ProgressBar`, `Toast`, `Chip`, `EmptyState`, `Icon` y `BrandMark`. Catálogo en `/dev` (solo `__DEV__` o `EXPO_PUBLIC_DEV_CATALOG=1`). 15 snapshots y pruebas de AA, 44 pt y áreas seguras.
+- Decisiones: el texto de error usa `#f87171` porque `--bad` da 4,43:1 sobre `surface2`; `expo-system-ui` sí hace falta (anotado en ADR-001), va en una tarea `native-config`. Sin hápticos: `VIBRATE` sigue bloqueado.
+- Pendiente manual: `UIProvider` en `app/_layout.tsx` (NAT-25); capturas del catálogo en iOS/Android cuando el flujo de Maestro pueda abrir `/dev` (este Mac no tiene Xcode ni emulador). Verificado en el build web exportado.
+- Aprendizaje: en RN 0.88 `StyleSheet.absoluteFillObject` ya no existe (usar `absoluteFill` o el objeto explícito), y el relleno de `SafeAreaView` es nativo: en Jest se prueba la prop `edges`, no el estilo.
