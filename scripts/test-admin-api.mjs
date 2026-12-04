@@ -85,6 +85,20 @@ assert(res.statusCode === 200 && res.body.ok === true, "Debe enviar invitación 
 const inviteRequest = requests.find((item) => item.url.includes("/auth/v1/invite") && item.method === "POST");
 assert(inviteRequest, "Debe llamar al endpoint de invitación de Supabase Auth.");
 assert(inviteRequest.url.includes("redirect_to="), "Debe enviar redirect_to seguro para la invitación.");
+assert(new URL(inviteRequest.url).searchParams.get("redirect_to") === "https://evolvapp.club/app/?auth=invite",
+  "La invitación abre la app en modo crear contraseña, no la consola ni la portada: " + inviteRequest.url);
+
+// Desde la consola /admin la invitación tampoco debe volver a /admin.
+requests = [];
+res = capture();
+await handler({
+  method: "POST",
+  headers: { authorization: "Bearer admin-token", origin: "https://evolvapp.club" },
+  body: { action: "inviteUser", email: invitedUser.email, redirectTo: "https://evolvapp.club/admin?auth=invite" },
+}, res);
+const adminInvite = requests.find((item) => item.url.includes("/auth/v1/invite") && item.method === "POST");
+assert(adminInvite && new URL(adminInvite.url).searchParams.get("redirect_to") === "https://evolvapp.club/app/?auth=invite",
+  "Invitar desde /admin manda a /app/?auth=invite: " + (adminInvite && adminInvite.url));
 const invitePayload = JSON.parse(inviteRequest.body);
 assert(invitePayload.email === invitedUser.email, "Debe enviar el correo al invite.");
 assert(invitePayload.data.fitbros_invited === true && invitePayload.data.invited_by === admin.id, "Debe auditar metadata de invitación.");
