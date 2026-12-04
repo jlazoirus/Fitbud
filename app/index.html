@@ -468,6 +468,8 @@
   .tempo-list{margin:6px 0 10px;padding-left:18px;display:grid;gap:6px;font-size:14px;line-height:1.4}
   .plan-opt{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:1px 7px;margin-left:4px;vertical-align:1px}
   .link-btn{background:none;border:none;padding:0;color:var(--purple-200);text-decoration:underline;font:inherit;cursor:pointer}
+  .routine-carry p{margin:0 0 4px}
+  .routine-carry-changes{margin:4px 0 0;padding-left:18px;font-size:13px}
   .nutrition-intake .intake-progress{margin:2px 0 6px;color:var(--txt)}
   .nutrition-intake .intake-exit{display:inline-block;min-height:44px;margin-top:6px;font-size:13px;color:var(--muted)}
   .set-extra{font-size:10px;font-weight:600;color:var(--terra-300);text-transform:uppercase;letter-spacing:.08em;margin-left:4px}
@@ -4657,12 +4659,18 @@ async function prepareFirstWeekTraining(setup){
   const actionKey="first_week_training";
   const requestId=beginCoachAction(actionKey);
   if(!requestId)return{ok:false,problems:["El entrenamiento ya está en preparación."]};
-  const warnings=[];let weeks;
+  const warnings=[];let weeks,carry=null;
   try{
     // REQ-408: solo la semana 1 consulta al coach (con el tiempo de REQ-336);
     // las demás repiten su rutina de fuerza con la dosis de su fase.
     const total=expectedWeeks.length;
     if(setup){setup.message="Preparando tu rutina";renderFirstWeekSetup(setup);}
+    // REQ-410: un plan nuevo conserva la rutina de fuerza del anterior, sin consultar al coach.
+    carry=cycleNumber()>1?carriedStrengthRoutine(expectedWeeks):null;
+    if(carry){
+      const first=await generateTrainingWeek(expectedWeeks[0],prefs,{fallbackOnly:true,base:new Map(carry.base)});
+      weeks=await buildRoutineWeeks(expectedWeeks,prefs,first.week,new Map(carry.base));
+    }else{
     const results=await runFirstWeekCoachParts(1,async()=>{
       const result=await generateTrainingWeek(expectedWeeks[0],prefs,{action:"training_plan",requestId,partKey:`week-${expectedWeeks[0].week}`,fallbackOnly:!aiAvailable()});
       if(!result.ok)throw new Error(result.issues[0]||"La semana no pasó las validaciones.");
@@ -4671,6 +4679,7 @@ async function prepareFirstWeekTraining(setup){
     let first=results[0]&&results[0].ok?results[0].value:null;
     if(!first){first=await generateTrainingWeek(expectedWeeks[0],prefs,{fallbackOnly:true});warnings.push(`semana ${expectedWeeks[0].week}`);}
     weeks=await buildRoutineWeeks(expectedWeeks,prefs,first.week);
+    }
     if(setup){setup.message=`Preparando entrenamiento: ${total} de ${total} semanas`;renderFirstWeekSetup(setup);}
   }finally{endCoachAction(actionKey);}
   const plan={
@@ -4687,6 +4696,7 @@ async function prepareFirstWeekTraining(setup){
   return{
     ok:true,plan,prefs,expectedWeeks,warnings,trialFirstWeekOnly,
     prompt:trainingPlanPromptMetadata(prefs,expectedWeeks),
+    carry:carry?{fromCycle:carry.fromCycle,changes:carry.changes}:null,
   };
 }
 async function persistFirstWeekPlan(nutrition,training){
@@ -4758,7 +4768,9 @@ async function prepareFirstCycleWeek(ds,options){
       profile.prefs.cycleFirstWeekPreparedAt=nowStr;
       profile.prefs.cycleFirstDayPreparedAt=nowStr;
     }
-    const markedPrefs={...migrateProfilePrefs((profile&&profile.prefs)||{}),cycleFirstWeekPreparedAt:nowStr,cycleFirstDayPreparedAt:nowStr};
+    const carried=training&&training.ok&&training.carry?{routineCarry:{cycle:cycleNumber(),fromCycle:training.carry.fromCycle,changes:training.carry.changes,status:"kept"}}:{};
+    if(profile&&profile.prefs&&carried.routineCarry)profile.prefs.routineCarry=carried.routineCarry;
+    const markedPrefs={...migrateProfilePrefs((profile&&profile.prefs)||{}),cycleFirstWeekPreparedAt:nowStr,cycleFirstDayPreparedAt:nowStr,...carried};
     try{await saveProfilePrefs(markedPrefs,{source:"system",reason:"Primera semana preparada",skipPlanVersion:true});}catch(e){}
     summary.ok=summary.errors.length===0;
     window._firstWeekSetup=summary;
@@ -4829,6 +4841,9 @@ async function saveOnboarding(){
     onboardingPending:false,pendingChallenge:null,restartCycle:false,
     onboardingCompletedAt:previous.onboardingCompletedAt||now,onboardingReviewedAt:now,cycleStartedAt:now,
     ...(firstCycle||newCycle?{cycleFirstDayPreparedAt:null,cycleFirstWeekPreparedAt:null}:{}),
+    // REQ-410: la rutina acordada con el coach sigue en el ciclo nuevo (se valida al usarla).
+    ...(newCycle&&previous.weeklyRoutine&&Number(previous.weeklyRoutine.cycle)===Number(previous.planCycleNumber||1)
+      ?{weeklyRoutine:{...previous.weeklyRoutine,cycle:planCycleNumber,start:planStartDate,end:planEndDate}}:{}),
     ...(intakeStarts?{nutritionIntake:{version:1,status:"observing",startedAt:planStartDate,endedAt:null,cycle:planCycleNumber}}:{}),
     ...(firstCycle||newCycle?{onboardingEssentialOnly:true,profileRefinedAt:PROFILE_QUESTIONS.complete(PROFILE_QUESTIONS.state(previous))?(previous.profileRefinedAt||now):null}:{}),
   };
@@ -9082,6 +9097,7 @@ function renderWorkout(){
   ${planCardHtml}
   <p class="plan-week-help muted small">Tus semanas cuentan desde el día que empezaste tu plan.</p>
   ${planWeekNoticeHtml(ds)}
+  ${routineCarryNoticeHtml()}
   ${weeklyRoutineNoticeHtml(ds)}
   ${workoutCardHtml}
   ${(freeDay||startable)&&!manualActivities(st).length?"":manualActivityBlock(ds,restDay)}
@@ -14988,6 +15004,65 @@ function planStrengthRoutine(plan){
   (plan&&plan.weeks||[]).forEach(week=>addStrengthRoutine(base,week));
   return base;
 }
+// REQ-410: el plan nuevo parte de la rutina de fuerza del plan anterior.
+function previousCycleTrainingPlan(){
+  const cycle=cycleNumber();
+  const rows=PLAN_VERSIONS.filter(row=>Number(row.cycle_number)<cycle&&row.status!=="draft"
+    &&row.snapshot&&row.snapshot.trainingPlan&&Array.isArray(row.snapshot.trainingPlan.weeks));
+  rows.sort((a,b)=>Number(b.cycle_number)-Number(a.cycle_number)
+    ||(b.status==="active")-(a.status==="active")||Number(b.version_number)-Number(a.version_number));
+  return rows[0]||null;
+}
+// Conserva cada ejercicio que sigue siendo compatible con la sesión nueva y
+// sustituye el resto por otro del mismo músculo (o patrón); avisa qué cambió.
+function carriedStrengthRoutine(expectedWeeks){
+  const row=previousCycleTrainingPlan();if(!row)return null;
+  const previous=planStrengthRoutine(row.snapshot.trainingPlan);if(!previous.size)return null;
+  const specs=new Map();
+  (expectedWeeks||[]).forEach(week=>(week.sessions||[]).forEach(spec=>{
+    if(spec.type==="strength"&&spec.role&&!specs.has(spec.role))specs.set(spec.role,spec);
+  }));
+  const base=new Map(),changes=[];
+  specs.forEach((spec,role)=>{
+    const old=previous.get(role);if(!old)return;
+    const allowed=spec.allowedExerciseIds||[],allowedSet=new Set(allowed);
+    const reserved=new Set(old.ids.filter(id=>allowedSet.has(id))),used=new Set(),ids=[];
+    old.ids.forEach(id=>{
+      if(allowedSet.has(id)&&!used.has(id)){ids.push(id);used.add(id);return;}
+      const source=exerciseBySlug(id,true);
+      const muscle=source&&EXERCISE_SUBSTITUTION.primaryMuscle(source);
+      const options=allowed.filter(slug=>!used.has(slug)&&!reserved.has(slug)).map(slug=>exerciseBySlug(slug,true)).filter(Boolean);
+      const replacement=options.find(ex=>muscle&&EXERCISE_SUBSTITUTION.primaryMuscle(ex)===muscle)
+        ||options.find(ex=>source&&source.movement_pattern&&ex.movement_pattern===source.movement_pattern);
+      if(replacement){ids.push(replacement.slug);used.add(replacement.slug);}
+      changes.push({from:source?source.name:id,to:replacement?replacement.name:null});
+    });
+    if(ids.length>=2)base.set(role,{ids,name:old.name});
+  });
+  return base.size?{base,changes,fromCycle:Number(row.cycle_number)}:null;
+}
+function routineCarryState(){
+  const carry=profile&&profile.prefs&&profile.prefs.routineCarry;
+  return carry&&typeof carry==="object"&&Number(carry.cycle)===cycleNumber()?carry:null;
+}
+function routineCarryNoticeHtml(){
+  const carry=routineCarryState();
+  if(!carry||carry.status!=="kept"||trainingSafetyHold())return "";
+  const changes=(Array.isArray(carry.changes)?carry.changes:[]).slice(0,6);
+  const list=changes.length?`<p class="muted small">Cambió tu perfil, así que ajustamos lo que ya no era compatible:</p><ul class="routine-carry-changes">${changes.map(c=>`<li>${c.to?`${esc(c.from)} → ${esc(c.to)}`:`Sin ${esc(c.from)}: no hay otro compatible`}</li>`).join("")}</ul>`:"";
+  return `<section class="alert violet routine-carry" aria-labelledby="routineCarryTitle">
+    <p id="routineCarryTitle"><b>Mantienes tu rutina</b> del plan anterior. Las cargas sugeridas siguen desde lo que registraste.</p>
+    ${list}
+    <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm" onclick="changeCarriedRoutine()">Cambiar ejercicios</button><button type="button" class="btn btn-sm" onclick="setRoutineCarryStatus('ack')">Entendido</button></div>
+  </section>`;
+}
+async function setRoutineCarryStatus(status){
+  const carry=routineCarryState();if(!carry)return;
+  const result=await saveProfilePrefs({...profile.prefs,routineCarry:{...carry,status}},{skipPlanVersion:true});
+  if(result&&result.error){toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return;}
+  render();
+}
+function changeCarriedRoutine(){openTrainingPlanGenerator();}
 function deterministicTrainingWeekPayload(expected,prefs,base){
   const dose=trainingPhaseDose(expected.phase,prefs);
   const planPrefs={...prefs,primarySport:effectiveTrainingPrimarySport(prefs)};
@@ -15252,7 +15327,9 @@ async function applyTrainingPlanDraft(){
   const button=document.querySelector("#trainingPlanOut .btn-accent");if(button)button.disabled=true;
   try{
     const active=await activateTrainingPlanDraft(draft.versionId);
-    window._trainingDraft=null;closeModal();render();
+    window._trainingDraft=null;closeModal();
+    if(routineCarryState()&&routineCarryState().status==="kept")await setRoutineCarryStatus("changed");
+    render();
     toast(`Plan activo desde ${prettyDate(active.valid_from)}`);
   }catch(error){
     if(button)button.disabled=false;

@@ -2331,26 +2331,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-410 - Entreno: el plan nuevo conserva tu rutina
 
-**Estado: pendiente.** Depende de REQ-408. Diseño: `docs/training-stable-routine.md`.
-
-### Origen
-Jonathan, 2026-11-16: se sigue la misma rutina y se progresa sobre ella.
-### Problema
-Al empezar otro plan, la rutina se rehace y la acordada con el coach desaparece.
-### Causa raíz
-`weeklyRoutineSession()` (`app/index.html:7515`) descarta la rutina de otro ciclo; el plan nuevo parte de cero.
-### Objetivo
-El plan nuevo mantiene los ejercicios de cada sesión de fuerza, salvo que el usuario pida cambiarlos.
-### Alcance
-El ciclo nuevo reutiliza los ejercicios del plan anterior y la rutina del coach. La revisión dice «Mantienes tu rutina» y ofrece «Cambiar ejercicios». Si cambió el perfil, se conserva lo compatible y se avisa qué se sustituyó.
-### Fuera de alcance
-Cambiar días o duración del plan; historial.
-### Riesgos
-Arrastrar un ejercicio incompatible con el lugar, el nivel o una limitación.
-### Criterios de aceptación
-Ciclo nuevo sin cambios de perfil: mismas sesiones y ejercicios. Con equipo distinto: solo cambian los incompatibles, con aviso. «Cambiar ejercicios» prepara otra rutina. Las cargas sugeridas siguen desde el historial.
-### Verificación sugerida
-`tests/e2e/plan-weeks.spec.js`, `coach-rutina.spec.js` y release gate.
+**Estado: implementado.** Al empezar otro ciclo, `carriedStrengthRoutine()` toma la rutina de fuerza del plan anterior (`plan_versions`): conserva cada ejercicio compatible, en su orden, y sustituye el resto por otro del mismo músculo (o patrón), sin consultar al coach. La rutina acordada con el coach pasa al ciclo nuevo. Entreno avisa «Mantienes tu rutina» con lo que cambió, «Cambiar ejercicios» (prepara otra rutina) y «Entendido». Las cargas sugeridas siguen desde el historial (REQ-409). PWA v277. ✓ `tests/e2e/rutina-plan-nuevo.spec.js` (390/1280 px). Detalle en `docs/requirements-history.md`.
 
 ## REQ-411 - Nutrición: cuentas con historial ven «Así comes» sin periodo
 
