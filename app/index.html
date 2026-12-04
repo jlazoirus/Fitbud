@@ -12549,13 +12549,23 @@ async function finishPasswordRecovery(){
     return;
   }
   if(history&&history.replaceState)history.replaceState({},document.title,location.pathname);
-  const invite=passwordRecoveryMode==="invite";
+  if(passwordRecoveryMode==="invite"){
+    // Activar la cuenta deja a la persona dentro: el enlace ya validó quién es.
+    // Las invitaciones enviadas antes del arreglo abren /admin (la consola):
+    // la sesión queda guardada y la app sigue en /app.
+    if(ADMIN_CONSOLE){location.replace("/app/");return;}
+    try{const r=await supa.auth.getSession();session=(r.data&&r.data.session)||session;}catch(_){}
+    passwordRecovery=false;passwordRecoveryError="";passwordRecoveryMode="recovery";
+    toast("Cuenta activada. ¡Bienvenido a Evolv!");
+    await onAuth();
+    return;
+  }
   passwordRecovery=false;
   passwordRecoveryError="";
   passwordRecoveryMode="recovery";
   await signOutUser();
   window._authMode="in";
-  toast(invite?"Cuenta activada. Inicia sesión nuevamente.":"Contraseña actualizada. Inicia sesión nuevamente.");
+  toast("Contraseña actualizada. Inicia sesión nuevamente.");
 }
 
 /* ============================================================
@@ -19541,6 +19551,9 @@ function setupAuthListener(){
     else if(event==="SIGNED_IN"){
       const redirectMode=passwordRedirectMode();
       if(redirectMode){passwordRecovery=true;passwordRecoveryError="";passwordRecoveryMode=redirectMode;authReady=true;render();return;}
+      // Mientras crea su contraseña, cargar la app volvería a pintar la pantalla y
+      // borraría lo que lleva escrito; onAuth corre al terminar.
+      if(passwordRecovery)return;
       if(!profile||profile.id!==uid())onAuth();
     }
   });
