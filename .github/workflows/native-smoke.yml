@@ -1,0 +1,181 @@
+# NAT-72 — arranque real de la app en un emulador Android (y, a mano, en un simulador iOS)
+# con el JavaScript empaquetado, sin Metro ni credenciales de Expo o de las tiendas.
+# Procedimiento y lista de comprobación: docs/native-migration/device-smoke.md
+name: Native smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "native/package.json"
+      - "native/package-lock.json"
+      - "native/app.config.ts"
+      - "native/eas.json"
+      - "native/metro.config.js"
+      - "native/src/core/**"
+      - "native/e2e/**"
+      - ".github/workflows/native-smoke.yml"
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Plataforma (iOS solo a mano, D-11)"
+        type: choice
+        options: [android, ios, ambas]
+        default: android
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-smoke-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: "true"
+  EXPO_NO_TELEMETRY: "1"
+  MAESTRO_VERSION: "2.12.1"
+  MAESTRO_SHA256: "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
+
+jobs:
+  android:
+    name: Android — arranque en emulador
+    if: github.event_name == 'pull_request' || inputs.platform != 'ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node LTS y caché npm
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - name: Java 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Gradle con caché
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Instalar app nativa
+        working-directory: native
+        run: npm ci --no-fund
+      - name: Generar el proyecto Android
+        working-directory: native
+        run: npx expo prebuild --platform android --no-install
+      - name: Compilar el APK release (JavaScript empaquetado, sin Metro)
+        working-directory: native/android
+        # Firma de depuración de la plantilla de Expo: sirve para el emulador, no para tiendas.
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      - name: Instalar Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Preinstalar emulador e imagen (con reintentos)
+        # La descarga del paquete del emulador puede llegar corrupta («Error reading Zip content»); se reintenta.
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          for i in 1 2 3; do
+            echo y | "$SDKM" --install emulator "system-images;android-35;google_apis;x86_64" > /dev/null \
+              && test -x "$ANDROID_HOME/emulator/emulator" && exit 0
+            echo "Intento $i fallido; reintentando"; sleep 20
+          done
+          exit 1
+      - name: Emulador, instalación y flujo de Maestro
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            mkdir -p smoke-artifacts
+            adb install -r native/android/app/build/outputs/apk/release/app-release.apk
+            adb logcat -c
+            # Un reintento si adb pierde el emulador recién arrancado («device offline»); un cierre real de la app falla las dos veces.
+            cd smoke-artifacts && (maestro test ../native/e2e/smoke.yaml --format junit --output maestro-report.xml --test-output-dir maestro || (adb reconnect offline; adb wait-for-device; sleep 15; maestro test ../native/e2e/smoke.yaml --format junit --output maestro-report.xml --test-output-dir maestro)) || (adb logcat -d > logcat.txt; exit 1)
+            adb logcat -d > smoke-artifacts/logcat.txt
+            if grep -E "FATAL EXCEPTION|(Dominio|Contrato|Catálogo) compartid[oa] ausente" smoke-artifacts/logcat.txt; then echo "La app registró un error fatal al arrancar" && exit 1; fi
+            test -n "$(find smoke-artifacts -name 'bienvenida*.png' -print -quit)"
+      - name: Subir captura y reporte
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-smoke-android
+          path: smoke-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
+
+  ios:
+    name: iOS — arranque en simulador (manual)
+    if: github.event_name == 'workflow_dispatch' && inputs.platform != 'android'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node LTS y caché npm
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: native/package-lock.json
+      - name: Java 17 (Maestro)
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Instalar app nativa
+        working-directory: native
+        run: npm ci --no-fund
+      - name: Generar el proyecto iOS
+        working-directory: native
+        run: npx expo prebuild --platform ios
+      - name: Compilar Release para simulador, sin firma
+        working-directory: native/ios
+        run: |
+          WORKSPACE=$(ls -d *.xcworkspace | head -1)
+          SCHEME="${WORKSPACE%.xcworkspace}"
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+      - name: Instalar Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Simulador, instalación y flujo de Maestro
+        run: |
+          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          test -n "$UDID" && test "$UDID" != "null"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          APP=$(ls -d native/ios/build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          mkdir -p smoke-artifacts && cd smoke-artifacts
+          maestro --device "$UDID" test ../native/e2e/smoke.yaml --format junit --output maestro-report.xml --test-output-dir maestro
+          test -n "$(find . -name 'bienvenida*.png' -print -quit)"
+      - name: Subir captura y reporte
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-smoke-ios
+          path: smoke-artifacts/
+          if-no-files-found: warn
+          retention-days: 30
