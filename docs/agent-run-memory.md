@@ -164,3 +164,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Expo Doctor 20/20 tras fijar 17 parches de SDK 58 con versión exacta (expo 58.1.1, misma RN 0.88.1). Manifiesto combinado de Android verificado: los 35 bloqueados no aparecen; se bloqueó `SYSTEM_ALERT_WINDOW` (plantilla de prebuild). Quedan INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE y el permiso interno de AndroidX.
 - Sin operación manual pendiente. Hallazgos anotados en ADR-001: texto de red local de `expo-dev-launcher` en inglés en iOS (NAT-80/63) y `expo-system-ui` para `userInterfaceStyle` en Android (NAT-22).
 - Aprendizaje: en la nube, Maven Central responde 429 a Gradle (también tras redirecciones del Plugin Portal). Pasar `-I` con un script que anteponga el espejo `maven-central.storage-download.googleapis.com` y vuelva a declarar `gradlePluginPortal()` en `pluginManagement`. `expo install --fix` escribe rangos `~`: fijar versiones a mano.
+
+### 2026-12-04T15:00Z · desarrollador · Claude Code (nube) · REQ-410
+- Pedido por Jonathan («go» tras cerrar #138 como duplicado de REQ-406). Rama `claude/keen-albattani-fov2ft` reiniciada desde `main` `deac50a`; PR borrador.
+- Ciclo nuevo: `carriedStrengthRoutine()` conserva la rutina de fuerza del plan anterior (compatibles en su orden, el resto por el mismo músculo), sin coach; `weeklyRoutine` pasa al ciclo nuevo; aviso en Entreno con «Cambiar ejercicios». PWA v277.
+- Sin operación manual pendiente.
+- Aprendizaje: el mock de `plan_versions` es con memoria, así que un plan del ciclo 1 se siembra en la página con `ensurePlanVersion({cycleNumber:1,...})` antes de «Empezar de nuevo». El ciclo nuevo sin periodo de registro consulta al coach para el menú (`diet_week`), no para el entreno.

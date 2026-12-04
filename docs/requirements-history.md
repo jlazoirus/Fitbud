@@ -14138,6 +14138,32 @@ Sugerir de más tras una pausa o con mala técnica; chocar con REQ-337/346.
 ### Implementación
 `workout-player.js`: `recentPerformances()`, `progressionSuggestion()` (por serie, con `kind` y `message` sin RPE/RIR) y sus auxiliares (`repRange`, `numericLoad`, `formatLoad` con coma, `loadIncrement`). App: `progressionForStep()` arma el contexto (fase de la semana para la descarga, modo suave, días desde la última vez) y cede ante un entreno repetido (REQ-346); `prefillStepFromLastTime()` precarga la sugerencia en vez de la última vez; `lastPerformanceHtml()` antepone `.perf-today` y la vista previa suma `.plan-today`. La variante distinta (más fácil o progresión) no sirve de referencia; sin variante cuenta como estándar.
 
+## REQ-410 - Entreno: el plan nuevo conserva tu rutina
+
+**Estado: implementado (2026-12-04).** Depende de REQ-408. Diseño: `docs/training-stable-routine.md`.
+
+### Origen
+Jonathan, 2026-11-16: se sigue la misma rutina y se progresa sobre ella.
+### Problema
+Al empezar otro plan, la rutina se rehace y la acordada con el coach desaparece.
+### Causa raíz
+`weeklyRoutineSession()` (`app/index.html:7515`) descarta la rutina de otro ciclo; el plan nuevo parte de cero.
+### Objetivo
+El plan nuevo mantiene los ejercicios de cada sesión de fuerza, salvo que el usuario pida cambiarlos.
+### Alcance
+El ciclo nuevo reutiliza los ejercicios del plan anterior y la rutina del coach. La revisión dice «Mantienes tu rutina» y ofrece «Cambiar ejercicios». Si cambió el perfil, se conserva lo compatible y se avisa qué se sustituyó.
+### Fuera de alcance
+Cambiar días o duración del plan; historial.
+### Riesgos
+Arrastrar un ejercicio incompatible con el lugar, el nivel o una limitación.
+### Criterios de aceptación
+Ciclo nuevo sin cambios de perfil: mismas sesiones y ejercicios. Con equipo distinto: solo cambian los incompatibles, con aviso. «Cambiar ejercicios» prepara otra rutina. Las cargas sugeridas siguen desde el historial.
+### Verificación sugerida
+`tests/e2e/plan-weeks.spec.js`, `coach-rutina.spec.js` y release gate.
+### Implementación
+`app/index.html`: `previousCycleTrainingPlan()` elige la versión con `trainingPlan` del ciclo anterior más reciente (activa primero). `carriedStrengthRoutine(expectedWeeks)` cruza cada sesión de fuerza del plan nuevo (por `role`) con la del anterior: el ejercicio permitido se queda; el que no, se sustituye por uno permitido del mismo músculo principal (`EXERCISE_SUBSTITUTION.primaryMuscle`) o del mismo patrón, sin repetir; cada cambio queda en `changes` ({from,to}); un rol nuevo se arma como siempre. `prepareFirstWeekTraining()` en un ciclo > 1 con rutina previa arma la semana 1 con esa base (`fallbackOnly`, sin coach) y las demás con `buildRoutineWeeks()` (REQ-408). `prepareFirstCycleWeek()` guarda `prefs.routineCarry {cycle,fromCycle,changes,status:"kept"}`; `routineCarryNoticeHtml()` lo muestra en Entreno hasta «Entendido» (`ack`) o hasta aplicar otra rutina con «Cambiar ejercicios» (`openTrainingPlanGenerator()`, que parte de cero; `changed`). `saveOnboarding()` pasa `weeklyRoutine` (REQ-359) al ciclo nuevo con su `cycle/start/end`; `weeklyRoutineWorkout()` la sigue validando contra el perfil. PWA `fitbud-pwa-v277`.
+
+
 ## REQ-415 - Hoy: «Plan de hoy» como lista con avance del día
 
 **Estado: implementado (2026-11-24).** Serie REQ-415→421 (simplicidad de la demo de CEO App). Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
