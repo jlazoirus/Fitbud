@@ -1607,9 +1607,9 @@
         "native/README.md"
       ],
       "exclusiveGroup": "native-config",
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-20261204",
+      "claimedAt": "2026-12-04T19:10:35.910Z",
       "doneAt": null,
       "note": ""
     },
