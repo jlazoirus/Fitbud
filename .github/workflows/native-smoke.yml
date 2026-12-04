@@ -33,6 +33,9 @@ concurrency:
 env:
   CI: "true"
   EXPO_NO_TELEMETRY: "1"
+  # NAT-78: la configuración exige un origen de API. La prueba de arranque no llama a la API;
+  # se usa un origen local inalcanzable para que CI nunca toque producción.
+  EXPO_PUBLIC_API_BASE_URL: "http://127.0.0.1:9"
   MAESTRO_VERSION: "2.12.1"
   MAESTRO_SHA256: "54dbb0716425626604973cbb374c585ca30272375d9ce15177a1152765ddd9d7"
 
