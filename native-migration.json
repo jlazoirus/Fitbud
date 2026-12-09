@@ -361,12 +361,13 @@
         "scripts/validate-sync-queue.mjs",
         "app/index.html",
         "service-worker.js",
-        "scripts/release-gate.mjs"
+        "scripts/release-gate.mjs",
+        "scripts/validate-sync-safe-merge.mjs"
       ],
       "exclusiveGroup": "index-html",
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-nat06",
+      "claimedAt": "2026-12-04T19:13:37.527Z",
       "doneAt": null,
       "note": ""
     },
@@ -608,11 +609,11 @@
         "native/app/_layout.tsx",
         "native/README.md"
       ],
-      "status": "bloqueado",
+      "status": "hecho",
       "owner": "codex-native-kickoff",
       "claimedAt": "2026-11-10T11:39:41.854Z",
-      "doneAt": null,
-      "note": "Puente implementado y probado: 10 Jest, TypeScript/lint, preview web y export Hermes iOS/Android verdes. Falta ejecutar la app en un dispositivo/simulador con Hermes; este Mac no tiene Xcode completo ni Android SDK y Expo/EAS aún no está vinculado. Retomar validación al habilitar ese entorno; no se certifica arranque nativo."
+      "doneAt": "2026-12-04",
+      "note": "Puente implementado y probado (10 Jest, TypeScript/lint, export Hermes). Arranque verificado con NAT-72 en Release con JS empaquetado: Android emulador API 35 (https://github.com/jlazoirus/Fitbud/actions/runs/47226668399) e iOS simulador (https://github.com/jlazoirus/Fitbud/actions/runs/47398186328), ambos con captura bienvenida.png y sin errores. Cerrada por Claude Code a pedido de Jonathan el 2026-12-04."
     },
     {
       "id": "NAT-22",
@@ -630,9 +631,9 @@
         "native/assets/fonts/**",
         "native/app/dev/**"
       ],
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-nat22",
+      "claimedAt": "2026-12-04T19:13:21.715Z",
       "doneAt": null,
       "note": ""
     },
@@ -1604,12 +1605,14 @@
         "native/.env.example",
         "native/src/config/**",
         "native/tests/app-config.test.ts",
-        "native/README.md"
+        "native/README.md",
+        ".github/workflows/native-smoke.yml",
+        "docs/native-migration/device-smoke.md"
       ],
       "exclusiveGroup": "native-config",
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-20261204",
+      "claimedAt": "2026-12-04T19:10:35.910Z",
       "doneAt": null,
       "note": ""
     },

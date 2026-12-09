@@ -102,6 +102,7 @@ Convenciones para todas las tareas:
 
 - **Objetivo:** cola `fitbud_syncq_v1`, metadatos y `pushDay`/`pullDay`/`pushWeight`/`pullWeights` como lógica pura sobre dos puertos: `storage` (get/set/remove asíncronos) y `remote` (upsert/select). Usa `sync-conflicts.js`.
 - **Alcance:** `js/sync-queue.js`, adaptadores web (`localStorage`, supabase-js) dentro de `app/index.html`, `service-worker.js`, `scripts/validate-sync-queue.mjs` (pending/failed/conflict, reintentos, purga al cambiar de usuario — REQ-156, aislamiento por `user_id`).
+- **También:** `scripts/validate-sync-safe-merge.mjs` (REQ-280) extrae de `app/index.html` las funciones que pasan al módulo; se reescribe sobre `js/sync-queue.js` con las mismas aserciones (ampliación del 2026-12-04).
 - **Aceptación:** `test-sync-conflicts.mjs` y `sync-isolation.spec.js` siguen verdes; el módulo no conoce `localStorage` ni `supa`.
 - **Verificación:** verde web.
 
@@ -549,6 +550,7 @@ Varias tareas anteriores esperan a estas (lista y motivo en la revisión, §6.1)
 - **Objetivo:** que cada perfil de build apunte a su servidor y que ningún build de desarrollo use producción por descuido (H-10).
 - **Alcance:** `extra.apiBaseUrl` validado en `native/app.config.ts` (el perfil `production` exige `https://evolvapp.club`; sin valor, falla); `env` por perfil en `native/eas.json`; `native/src/config/env.ts` como única fuente de la URL, el cliente, la versión y el id de actualización; `native/src/config/remote-config.ts`, que lee `/api/config` y conserva la última respuesta válida con dependencias inyectadas; pruebas Jest. Detalle en la revisión §5, NAT-78.
 - **Fuera de alcance:** crear el entorno de pruebas (NAT-H11); el cliente de Supabase (NAT-23).
+- **También:** como la configuración falla sin la URL, el `expo prebuild` de `.github/workflows/native-smoke.yml` y los comandos locales de `docs/native-migration/device-smoke.md` la declaran (ampliación del 2026-12-04).
 - **Aceptación:** `npx expo config` falla sin la variable y publica la URL de producción con el perfil `production`.
 - **Verificación:** verde nativo.
 

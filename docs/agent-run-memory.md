@@ -187,3 +187,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Corte `main` `8ce36c6`; inventario documental sin selector de trabajo ni lock. Un commit en `docs/backlog-index` para revisión.
 - Verificación: tres self-tests, `native-next-task.mjs --validate` y cruce de 499 IDs. REQ-411 a REQ-414 siguen pendientes al corte.
 - Seguimiento humano: NAT-H10 espera el cierre formal tras NAT-71. El orden de envío y cierre de NAT-H12 difiere entre D-8 y el backlog.
+
+### 2026-12-04T19:30Z · nativo · Claude Code (Mac) · NAT-21 cerrada
+- Pedido por Jonathan («Sí, ciérrala») tras fusionar NAT-72 (#140, `8ce36c6`). Commit directo en `main` desde un worktree limpio.
+- Evidencia: Android corrida 47226668399 e iOS corrida 47398186328 (`workflow_dispatch`, `ios`), ambas con `bienvenida.png` y Maestro sin fallos.
+- Sin operación manual pendiente. Desbloquea parte de NAT-23/24 (siguen otras dependencias).
+- Aprendizaje: los runners macOS arm64 de GitHub pueden no asignarse (cancelado a los 15 min sin pasos); relanzar con `gh run rerun --failed`.
