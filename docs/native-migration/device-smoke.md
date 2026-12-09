@@ -14,6 +14,8 @@ La bienvenida es la prueba de que el puente funciona: `native/app/_layout.tsx` i
 
 El flujo automático está en `native/e2e/smoke.yaml` (Maestro). Los textos están en `native/app/index.tsx`; si cambian, se actualiza el flujo en el mismo PR.
 
+Los caminos 2 y 3 necesitan `EXPO_PUBLIC_API_BASE_URL` (NAT-78): en `native/.env` para los comandos locales y en las variables de entorno de EAS (`development` o `preview`) para los builds en EAS. La bienvenida no llama a la API, así que cualquier origen válido sirve, por ejemplo `http://localhost:3000`.
+
 ## Camino 1 — CI en GitHub Actions (recomendado)
 
 Workflow: `.github/workflows/native-smoke.yml`. No usa credenciales de Expo ni de las tiendas.

@@ -1610,10 +1610,10 @@
         "docs/native-migration/device-smoke.md"
       ],
       "exclusiveGroup": "native-config",
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-mac-20261204",
       "claimedAt": "2026-12-04T19:10:35.910Z",
-      "doneAt": null,
+      "doneAt": "2026-12-04",
       "note": ""
     },
     {
