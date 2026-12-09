@@ -365,10 +365,10 @@
         "scripts/validate-sync-safe-merge.mjs"
       ],
       "exclusiveGroup": "index-html",
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-mac-nat06",
       "claimedAt": "2026-12-04T19:13:37.527Z",
-      "doneAt": null,
+      "doneAt": "2026-12-04",
       "note": ""
     },
     {

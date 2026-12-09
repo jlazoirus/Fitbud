@@ -15,6 +15,7 @@ const APP_SHELL = [
   "./js/training-routine.js",
   "./domain-contracts.js",
   "./sync-conflicts.js",
+  "./js/sync-queue.js",
   "./manifest.webmanifest",
   "./assets/icon-180.png",
   "./assets/icon-192.png",

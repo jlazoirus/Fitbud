@@ -188,3 +188,11 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Evidencia: Android corrida 47226668399 e iOS corrida 47398186328 (`workflow_dispatch`, `ios`), ambas con `bienvenida.png` y Maestro sin fallos.
 - Sin operación manual pendiente. Desbloquea parte de NAT-23/24 (siguen otras dependencias).
 - Aprendizaje: los runners macOS arm64 de GitHub pueden no asignarse (cancelado a los 15 min sin pasos); relanzar con `gh run rerun --failed`.
+
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-06
+- Lanzado desde otra sesión de Claude Code. Reclamo `c561423` en `main` (`claude-mac-nat06`); el lock del desarrollador estaba vencido (REQ-410, PID muerto, worktree borrado). Rama `native/NAT-06-sync-queue`.
+- `js/sync-queue.js` (`FITBUD_SYNC_QUEUE`): cola `fitbud_syncq_v1`, metadatos, `drain`, `pushDay`/`pullDay`/`pullAllDays`/`pushWeight`/`pullWeights` sobre los puertos `storage` y `remote`. La web conserva adaptadores (localStorage, supabase-js, `S`, badge y modal); SW v278. Puente nativo con fachada tipada y prueba con storage asíncrono.
+- Alcance ampliado en `5986bd0`: `validate-sync-safe-merge.mjs` (REQ-280) extraía funciones de `app/index.html`; ahora prueba el módulo con las mismas aserciones.
+- Verificación: `validate-sync-queue.mjs` (síncrono y asíncrono), release gate con `E2E_PORT=8941` (8923 lo ocupaba otro checkout) y `native` typecheck/lint/test. `home-optional-menu.spec.js` falla igual en `main` (espera «Torso A», hoy toca «Pierna A»: depende del día).
+- Sin operación manual pendiente. Desbloquea NAT-74 (simulación de dos clientes) junto a NAT-24.
+- Aprendizaje: un storage síncrono que el motor recorre con generadores mantiene síncronas las operaciones de cola en la web (E2E llaman `enqueueMutation`/`_getSyncQ` sin `await`); AsyncStorage recibe promesas del mismo código. `--claim` ya hace su propio commit; el gate corta la suite E2E a los 15 min (`E2E_TIMEOUT_MS`), así que en un Mac cargado conviene subirlo.

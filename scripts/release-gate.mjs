@@ -60,7 +60,7 @@ if (modifiedLines.length) {
 
 // ── Sintaxis de módulos JS ────────────────────────────────────────────────────
 console.log("\n[ Sintaxis de módulos JS ]");
-for (const file of ["js/nutrition-pure.js", "js/nutrition-domain.js", "js/meal-log.js", "js/streak-friends.js", "js/training-routine.js", "domain-contracts.js", "exercise-catalog.js", "workout-player.js", "training-plan.js", "sync-conflicts.js"]) {
+for (const file of ["js/nutrition-pure.js", "js/nutrition-domain.js", "js/meal-log.js", "js/streak-friends.js", "js/training-routine.js", "domain-contracts.js", "exercise-catalog.js", "workout-player.js", "training-plan.js", "sync-conflicts.js", "js/sync-queue.js"]) {
   if (existsSync(join(ROOT, file))) {
     run(`node --check ${file}`, `node --check "${join(ROOT, file)}"`);
   }
@@ -72,6 +72,7 @@ run("validate-shared-modules.mjs", "node scripts/validate-shared-modules.mjs");
 run("validate-native-copy.mjs", "node scripts/validate-native-copy.mjs");
 run("validate-api-client.mjs", "node scripts/validate-api-client.mjs");
 run("validate-day-model.mjs", "node scripts/validate-day-model.mjs");
+run("validate-sync-queue.mjs", "node scripts/validate-sync-queue.mjs");
 run("test-nutrition-pure.mjs", "node scripts/test-nutrition-pure.mjs");
 run("test-meal-log.mjs", "node scripts/test-meal-log.mjs");
 run("validate-contracts.mjs", "node scripts/validate-contracts.mjs");
