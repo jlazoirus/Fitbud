@@ -201,3 +201,11 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Decisiones: el texto de error usa `#f87171` porque `--bad` da 4,43:1 sobre `surface2`; `expo-system-ui` sí hace falta (anotado en ADR-001), va en una tarea `native-config`. Sin hápticos: `VIBRATE` sigue bloqueado.
 - Pendiente manual: `UIProvider` en `app/_layout.tsx` (NAT-25); capturas del catálogo en iOS/Android cuando el flujo de Maestro pueda abrir `/dev` (este Mac no tiene Xcode ni emulador). Verificado en el build web exportado.
 - Aprendizaje: en RN 0.88 `StyleSheet.absoluteFillObject` ya no existe (usar `absoluteFill` o el objeto explícito), y el relleno de `SafeAreaView` es nativo: en Jest se prueba la prop `edges`, no el estilo.
+
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-06
+- Lanzado desde otra sesión de Claude Code. Reclamo `c561423` en `main` (`claude-mac-nat06`); el lock del desarrollador estaba vencido (REQ-410, PID muerto, worktree borrado). Rama `native/NAT-06-sync-queue`.
+- `js/sync-queue.js` (`FITBUD_SYNC_QUEUE`): cola `fitbud_syncq_v1`, metadatos, `drain`, `pushDay`/`pullDay`/`pullAllDays`/`pushWeight`/`pullWeights` sobre los puertos `storage` y `remote`. La web conserva adaptadores (localStorage, supabase-js, `S`, badge y modal); SW v278. Puente nativo con fachada tipada y prueba con storage asíncrono.
+- Alcance ampliado en `5986bd0`: `validate-sync-safe-merge.mjs` (REQ-280) extraía funciones de `app/index.html`; ahora prueba el módulo con las mismas aserciones.
+- Verificación: `validate-sync-queue.mjs` (síncrono y asíncrono), release gate con `E2E_PORT=8941` (8923 lo ocupaba otro checkout) y `native` typecheck/lint/test. `home-optional-menu.spec.js` falla igual en `main` (espera «Torso A», hoy toca «Pierna A»: depende del día).
+- Sin operación manual pendiente. Desbloquea NAT-74 (simulación de dos clientes) junto a NAT-24.
+- Aprendizaje: un storage síncrono que el motor recorre con generadores mantiene síncronas las operaciones de cola en la web (E2E llaman `enqueueMutation`/`_getSyncQ` sin `await`); AsyncStorage recibe promesas del mismo código. `--claim` ya hace su propio commit; el gate corta la suite E2E a los 15 min (`E2E_TIMEOUT_MS`), así que en un Mac cargado conviene subirlo.
