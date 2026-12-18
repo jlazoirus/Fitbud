@@ -1,5 +1,6 @@
 import type { ConfigContext } from 'expo/config';
 import appConfig from '../app.config';
+import eas from '../eas.json';
 
 const context = {
   config: {},
@@ -16,6 +17,9 @@ describe('Configuración de builds y actualizaciones', () => {
     delete process.env.EAS_PROJECT_ID;
     delete process.env.EXPO_OWNER;
     delete process.env.EAS_BUILD;
+    delete process.env.APP_ENV;
+    delete process.env.EAS_BUILD_PROFILE;
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://staging.evolvapp.club';
   });
 
   afterEach(() => {
@@ -124,5 +128,81 @@ describe('Configuración de builds y actualizaciones', () => {
     expect(() => appConfig(context)).toThrow('EXPO_OWNER');
     process.env.EXPO_OWNER = 'https://expo.dev/accounts/jlazo';
     expect(() => appConfig(context)).toThrow('EXPO_OWNER');
+  });
+});
+
+describe('URL de la API por perfil (NAT-78)', () => {
+  const originalEnv = process.env;
+
+  beforeEach(() => {
+    process.env = { ...originalEnv };
+    delete process.env.EXPO_PUBLIC_API_BASE_URL;
+    delete process.env.APP_ENV;
+    delete process.env.EAS_BUILD_PROFILE;
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+  });
+
+  it('falla sin la variable, también en EAS', () => {
+    expect(() => appConfig(context)).toThrow('Falta EXPO_PUBLIC_API_BASE_URL');
+    process.env.EAS_BUILD = 'true';
+    process.env.EXPO_PUBLIC_API_BASE_URL = '  ';
+    expect(() => appConfig(context)).toThrow('Falta EXPO_PUBLIC_API_BASE_URL');
+  });
+
+  it('publica el origen en extra.apiBaseUrl', () => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://staging.evolvapp.club';
+    expect(appConfig(context).extra?.apiBaseUrl).toBe('https://staging.evolvapp.club');
+  });
+
+  it.each([
+    'http://evolvapp.club',
+    'https://evolvapp.club/',
+    'https://evolvapp.club/api',
+    'https://evolvapp.club?x=1',
+    'evolvapp.club',
+    'ftp://evolvapp.club',
+    'http://192.168.1.10:3000',
+    'https://user@evolvapp.club',
+  ])('rechaza %s: solo un origen https', (url) => {
+    process.env.EXPO_PUBLIC_API_BASE_URL = url;
+    expect(() => appConfig(context)).toThrow('EXPO_PUBLIC_API_BASE_URL debe ser un origen https');
+  });
+
+  it.each(['http://localhost:3000', 'http://127.0.0.1:8787', 'http://10.0.2.2:3000'])(
+    'acepta %s para desarrollo local',
+    (url) => {
+      process.env.EXPO_PUBLIC_API_BASE_URL = url;
+      expect(appConfig(context).extra?.apiBaseUrl).toBe(url);
+    },
+  );
+
+  it('el perfil production exige https://evolvapp.club', () => {
+    process.env.APP_ENV = 'production';
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://evolvapp.club';
+    expect(appConfig(context).extra?.apiBaseUrl).toBe('https://evolvapp.club');
+
+    for (const url of ['https://staging.evolvapp.club', 'http://localhost:3000', '']) {
+      process.env.EXPO_PUBLIC_API_BASE_URL = url;
+      expect(() => appConfig(context)).toThrow('EXPO_PUBLIC_API_BASE_URL');
+    }
+  });
+
+  it('reconoce el perfil production de EAS aunque falte APP_ENV', () => {
+    process.env.EAS_BUILD_PROFILE = 'production';
+    process.env.EXPO_PUBLIC_API_BASE_URL = 'https://staging.evolvapp.club';
+    expect(() => appConfig(context)).toThrow('perfil production');
+  });
+
+  it('eas.json fija producción solo en production; los demás perfiles no traen URL del repo', () => {
+    expect(eas.build.production.env).toEqual({
+      APP_ENV: 'production',
+      EXPO_PUBLIC_API_BASE_URL: 'https://evolvapp.club',
+    });
+    for (const name of ['development', 'development-simulator', 'preview'] as const) {
+      expect(JSON.stringify(eas.build[name])).not.toContain('EXPO_PUBLIC_API_BASE_URL');
+    }
   });
 });
