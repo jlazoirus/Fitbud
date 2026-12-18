@@ -109,6 +109,8 @@ codeInserts = []; patches = [];
 res = await call({ action: "betaAccept", id: 7 });
 assert(res.statusCode === 200 && res.body.mode === "email" && res.body.email === "ana@correo.test", "Con correo: modo email.");
 assert(invites.length === 1 && invites[0].body.email === "ana@correo.test", "Envía la invitación de Supabase al correo.");
+assert(!new URL(invites[0].url).searchParams.has("redirect_to") || new URL(invites[0].url).searchParams.get("redirect_to").endsWith("/app/?auth=invite"),
+  "La invitación beta no vuelve a /admin: " + invites[0].url);
 assert(entitlements.length === 1 && entitlements[0].plan_id === "quarterly" && entitlements[0].status === "courtesy", "Da los 90 días de acceso beta.");
 assert(codeInserts.length === 0, "Con correo no hace falta código.");
 assert(overrides.length === 1 && overrides[0].length === 8 && overrides[0].every((o) => o.daily_limit === 10000 && o.enabled === true && o.expires_at === entitlements[0].expires_at),

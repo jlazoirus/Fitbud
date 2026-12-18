@@ -189,6 +189,12 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Sin operación manual pendiente. Desbloquea parte de NAT-23/24 (siguen otras dependencias).
 - Aprendizaje: los runners macOS arm64 de GitHub pueden no asignarse (cancelado a los 15 min sin pasos); relanzar con `gh run rerun --failed`.
 
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-78
+- Pedido por Jonathan («continua») tras cerrar NAT-21. Reclamo `4111ad3` en `main` (`claude-mac-20261204`); ampliación documental de `paths` en `e61173e` (workflow de arranque y `device-smoke.md`). Rama `native/NAT-78-env-config`.
+- `app.config.ts` exige `EXPO_PUBLIC_API_BASE_URL` (origen https, loopback http solo en desarrollo, `https://evolvapp.club` en `production`); `eas.json` la fija en `production`; `src/config/env.ts` y `remote-config.ts` con pruebas. `npx expo config` verificado en los tres casos.
+- Pendiente manual: crear `EXPO_PUBLIC_API_BASE_URL` en las variables de EAS de `development` y `preview` antes del primer build de esos perfiles (NAT-H11 definirá el origen de pruebas).
+- Aprendizaje: el cargador de `app.config.ts` no resuelve imports de TS sin extensión; con `.ts` exige `allowImportingTsExtensions`. Las reglas viven en el propio `app.config.ts`.
+
 ### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-22
 - Pedido desde la sesión de coordinación de la migración. Reclamo `9a66dc5` en `main` (`claude-mac-nat22`); trabajo en `native/NAT-22-design-system`.
 - `native/src/ui`: tokens derivados de `:root` de `app/index.html` (una prueba los compara con la web), Unbounded 700/800 y Manrope 400–800 (OFL) cargadas con `expo-font` en `UIProvider`, y `Screen`, `ScreenHeader`, `Text`, `Button`, `Card`, `Sheet`, `ListRow`, `Field`, `PasswordField`, `MacroRing`, `MacroMeter`, `ProgressBar`, `Toast`, `Chip`, `EmptyState`, `Icon` y `BrandMark`. Catálogo en `/dev` (solo `__DEV__` o `EXPO_PUBLIC_DEV_CATALOG=1`). 15 snapshots y pruebas de AA, 44 pt y áreas seguras.

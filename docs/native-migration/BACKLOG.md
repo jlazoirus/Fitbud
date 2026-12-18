@@ -102,6 +102,7 @@ Convenciones para todas las tareas:
 
 - **Objetivo:** cola `fitbud_syncq_v1`, metadatos y `pushDay`/`pullDay`/`pushWeight`/`pullWeights` como lógica pura sobre dos puertos: `storage` (get/set/remove asíncronos) y `remote` (upsert/select). Usa `sync-conflicts.js`.
 - **Alcance:** `js/sync-queue.js`, adaptadores web (`localStorage`, supabase-js) dentro de `app/index.html`, `service-worker.js`, `scripts/validate-sync-queue.mjs` (pending/failed/conflict, reintentos, purga al cambiar de usuario — REQ-156, aislamiento por `user_id`).
+- **También:** `scripts/validate-sync-safe-merge.mjs` (REQ-280) extrae de `app/index.html` las funciones que pasan al módulo; se reescribe sobre `js/sync-queue.js` con las mismas aserciones (ampliación del 2026-12-04).
 - **Aceptación:** `test-sync-conflicts.mjs` y `sync-isolation.spec.js` siguen verdes; el módulo no conoce `localStorage` ni `supa`.
 - **Verificación:** verde web.
 
