@@ -189,6 +189,19 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Sin operación manual pendiente. Desbloquea parte de NAT-23/24 (siguen otras dependencias).
 - Aprendizaje: los runners macOS arm64 de GitHub pueden no asignarse (cancelado a los 15 min sin pasos); relanzar con `gh run rerun --failed`.
 
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-78
+- Pedido por Jonathan («continua») tras cerrar NAT-21. Reclamo `4111ad3` en `main` (`claude-mac-20261204`); ampliación documental de `paths` en `e61173e` (workflow de arranque y `device-smoke.md`). Rama `native/NAT-78-env-config`.
+- `app.config.ts` exige `EXPO_PUBLIC_API_BASE_URL` (origen https, loopback http solo en desarrollo, `https://evolvapp.club` en `production`); `eas.json` la fija en `production`; `src/config/env.ts` y `remote-config.ts` con pruebas. `npx expo config` verificado en los tres casos.
+- Pendiente manual: crear `EXPO_PUBLIC_API_BASE_URL` en las variables de EAS de `development` y `preview` antes del primer build de esos perfiles (NAT-H11 definirá el origen de pruebas).
+- Aprendizaje: el cargador de `app.config.ts` no resuelve imports de TS sin extensión; con `.ts` exige `allowImportingTsExtensions`. Las reglas viven en el propio `app.config.ts`.
+
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-22
+- Pedido desde la sesión de coordinación de la migración. Reclamo `9a66dc5` en `main` (`claude-mac-nat22`); trabajo en `native/NAT-22-design-system`.
+- `native/src/ui`: tokens derivados de `:root` de `app/index.html` (una prueba los compara con la web), Unbounded 700/800 y Manrope 400–800 (OFL) cargadas con `expo-font` en `UIProvider`, y `Screen`, `ScreenHeader`, `Text`, `Button`, `Card`, `Sheet`, `ListRow`, `Field`, `PasswordField`, `MacroRing`, `MacroMeter`, `ProgressBar`, `Toast`, `Chip`, `EmptyState`, `Icon` y `BrandMark`. Catálogo en `/dev` (solo `__DEV__` o `EXPO_PUBLIC_DEV_CATALOG=1`). 15 snapshots y pruebas de AA, 44 pt y áreas seguras.
+- Decisiones: el texto de error usa `#f87171` porque `--bad` da 4,43:1 sobre `surface2`; `expo-system-ui` sí hace falta (anotado en ADR-001), va en una tarea `native-config`. Sin hápticos: `VIBRATE` sigue bloqueado.
+- Pendiente manual: `UIProvider` en `app/_layout.tsx` (NAT-25); capturas del catálogo en iOS/Android cuando el flujo de Maestro pueda abrir `/dev` (este Mac no tiene Xcode ni emulador). Verificado en el build web exportado.
+- Aprendizaje: en RN 0.88 `StyleSheet.absoluteFillObject` ya no existe (usar `absoluteFill` o el objeto explícito), y el relleno de `SafeAreaView` es nativo: en Jest se prueba la prop `edges`, no el estilo.
+
 ### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-06
 - Lanzado desde otra sesión de Claude Code. Reclamo `c561423` en `main` (`claude-mac-nat06`); el lock del desarrollador estaba vencido (REQ-410, PID muerto, worktree borrado). Rama `native/NAT-06-sync-queue`.
 - `js/sync-queue.js` (`FITBUD_SYNC_QUEUE`): cola `fitbud_syncq_v1`, metadatos, `drain`, `pushDay`/`pullDay`/`pullAllDays`/`pushWeight`/`pullWeights` sobre los puertos `storage` y `remote`. La web conserva adaptadores (localStorage, supabase-js, `S`, badge y modal); SW v278. Puente nativo con fachada tipada y prueba con storage asíncrono.
