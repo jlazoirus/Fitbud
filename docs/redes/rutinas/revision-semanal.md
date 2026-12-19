@@ -1,0 +1,30 @@
+# Rutina: revisión semanal de redes de Evolv
+
+- **Dueño:** Jonathan (corre como tarea programada en su cuenta, los lunes 7:32 am, hora de Lima).
+- **Fuente de verdad:** este archivo. La tarea programada solo dice "clona el repo y sigue `docs/redes/rutinas/revision-semanal.md`". Para cambiar la rutina se edita este archivo y se hace push; no hay que tocar la tarea.
+- **Una rutina, un dueño:** nadie más la programa en paralelo. Si dos cuentas la corren, se duplican los cambios en Metricool y el presupuesto de Meta.
+
+---
+
+Es lunes: toca la revisión semanal de redes de Evolv. Desde el 3 dic 2026 Jonathan pidió no pedirle permiso para cada ajuste: aplica directamente los cambios del calendario en Metricool y cuéntale después qué hiciste. Límites que siguen vigentes: no borres publicaciones (pásalas a borrador), no repitas clips de Higgsfield, no hagas commits ni merges, y nunca superes USD 100 en total en la campaña.
+
+REGLA DE GENERACIÓN (Jonathan, 9 dic 2026): los clips malos se arreglan en la generación, NUNCA recortando el video. Todo clip nuevo de Higgsfield sigue este proceso:
+- Primero una imagen fija (generate_image, modelo auto) que fije la escena. Revísala antes de animar: objetos completos y realistas, anatomía correcta (piernas y brazos unidos al cuerpo, 5 dedos), espacio libre arriba para el texto. Si falla, se rehace la imagen.
+- Luego se anima esa imagen como primer cuadro (start_image) con minimax_hailuo variante minimax-2.3, 6 s, 768. No usar modelos turbo/lite/flash para escenas con manos, comida u objetos.
+- El prompt pide UNA toma continua y un movimiento simple (cámara o una acción natural que no cambie objetos). Prohibido pedir que un objeto cambie de estado (cortar, partir, morder, servir, verter, romper): el estado final ya debe estar en la imagen. Incluir siempre "one continuous shot, no cuts, objects keep the same shape, size and position, no morphing".
+- Filtro del clip crudo ANTES de editarlo: reels/clip-gate.sh clip.mp4 carpeta (marca saltos bruscos y cortes) y se abren TODAS sus hojas de cuadros revisando forma, tamaño y cantidad de cada objeto, manos, caras y física. La cifra automática no detecta deformaciones graduales: la revisión visual de cada cuadro es obligatoria. Si falla: se regenera (nueva imagen o nuevo prompt), no se recorta. Máximo 2 reintentos; después se cambia la escena por una más simple.
+
+REGLA OBLIGATORIA (Jonathan, 9 dic 2026): quien produce o programa una pieza analiza frame by frame TODAS sus animaciones antes de que salga, incluidas piezas viejas o reutilizadas y los anuncios. Sin excepción:
+- Extrae TODOS los cuadros del mp4 final (30 fps) con las zonas de la interfaz sombreadas (1080x1920: arriba y<270, abajo y>1520, botones derechos x>940 entre y 1000 y 1700) y ábrelos todos en hojas de contacto. Si la pieza es HTML propia, corre además el chequeo DOM (qa-frames.js: 0 problemas).
+- Verifica cuadro a cuadro: ningún texto bajo la interfaz de Instagram/TikTok ni fuera del lienzo, nada encimado ni cortado, texto legible a tamaño real (revisa al menos un cuadro a 1:1), una idea por escena, sin texto tipo "Comenta yo", sin artefactos de IA poco realistas (sudor excesivo, manos o caras deformes, objetos que cambian de forma, cortes que el modelo inventó).
+- Si algo falla en un clip generado, se regenera con la regla de generación. Si no se puede a tiempo, pásala a borrador y avísale a Jonathan.
+
+1. Metricool (brandId 7991494, America/Lima): métricas por publicación de la semana anterior (lunes a domingo) en TikTok, Instagram y YouTube (Facebook dejó de recibir publicaciones desde el 7 dic), más seguidores y visitas al perfil. Inscripciones desde redes: tablas community_signups y beta_recruitment_submissions de Supabase (columna source).
+2. Agrega una fila por publicación al final de la hoja de historial (Google Sheets 1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0). Lo que Metricool no entregue queda vacío; si un dato faltante de la semana anterior ya llegó, complétalo en su fila.
+3. Aplica las reglas de la sección "Medición y ajuste" del documento de estrategia (https://claude.ai/artifact/Ludo5o1aKXhuLpLbPtn7mv) contra la mediana de las últimas 8 piezas de cada red y anota la decisión en la columna decision.
+4. Revisa las publicaciones programadas de la semana y aplica los ajustes en Metricool: pasa CADA video programado por la regla frame by frame de arriba y sus clips por el filtro de clip crudo; duplicados a borrador, portadas de YouTube con cuadro del video (videoCoverMilliseconds, no videoThumbnailUrl), textos que digan "beta" cambiados a "Mira los planes: enlace en el perfil" (la bio va a /planes desde el 1 dic). Siempre getScheduledPosts antes de crear o editar.
+5. Campaña de lanzamiento en Meta, solo Lima. TOPE TOTAL USD 100. Plan aprobado: prueba A/B 16–22 dic con los anuncios A Don Imprevisto, B semana en 30 segundos, C plan perfecto 3 días a USD 8/día ≈ USD 56; pausa 23–25 dic; 26 dic–4 ene solo el ganador a USD 4/día ≈ USD 40; margen ≈ USD 4. Los videos de los anuncios también pasan ambas reglas antes de subirse.
+   - 7 y 14 dic: revisa el checklist previo (píxel REQ-376 publicado, META_PIXEL_ID y META_CAPI_TOKEN en Vercel, Adspirer conectado, oferta "Plan mensual S/ 29.90 · 7 días para pedir reembolso" vigente, anuncios subidos en pausa con utm_content=a|b|c) y resuelve lo que puedas tú; dile a Jonathan solo lo que necesite hacer él.
+   - 21 dic en adelante: si Adspirer está disponible (cuida su cuota de 15 operaciones al mes), lee resultados (gasto, impresiones, costo por visita a /planes, inicios de pago, compras; cruza con billing_events.payload.campana) y mueve el presupuesto según el plan, sin superar USD 100 en total.
+6. Agrega al final del documento la sección "Revisión semana del <fecha>" con 3 a 5 cifras contra las metas, las decisiones y los cambios aplicados (incluye qué piezas y clips pasaron las revisiones, qué se regeneró y cuántos créditos costó).
+7. Termina con un resumen corto para Jonathan: qué funcionó, qué no y qué cambiaste. Si una herramienta falla, dilo tal cual y no inventes datos.
