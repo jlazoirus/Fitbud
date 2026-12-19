@@ -17,7 +17,7 @@ Para el trabajo de producto y código, el punto de entrada sigue siendo `AGENTS.
 | --- | --- | --- |
 | Calendario y métricas de redes | Metricool, brandId `7991494`, zona America/Lima | TikTok, Instagram, YouTube (Facebook sin publicaciones desde el 7 dic 2026) |
 | Historial por publicación | Google Sheets `1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0` | Una fila por publicación, columna `decision` |
-| Estrategia de redes | `docs/redes/estrategia-redes-q4-2026.md` (copia del 18 dic 2026) | La versión viva sigue en el Claude Doc de Jonathan: https://claude.ai/artifact/Ludo5o1aKXhuLpLbPtn7mv |
+| Estrategia de redes | `docs/redes/estrategia-redes-q4-2026.md` | **Versión viva.** Desde el 19 dic 2026 la estrategia se edita aquí, no en el Claude Doc de Jonathan (ese queda como histórico; Claudia no puede editarlo). |
 | Inscripciones desde redes | Supabase: `community_signups`, `beta_recruitment_submissions` (columna `source`) | |
 | Compras por campaña | Supabase: `billing_events.payload.campana` | |
 | Anuncios | Meta (solo Lima) y TikTok, vía Adspirer | Tope total de la campaña de lanzamiento: USD 100 |
@@ -30,7 +30,7 @@ Cada rutina tiene **un solo dueño** que la programa en su cuenta. La tarea prog
 
 | Rutina | Archivo | Dueño | Cuándo |
 | --- | --- | --- | --- |
-| Revisión semanal de redes | `rutinas/revision-semanal.md` | Jonathan | Lunes 7:32 am (Lima) |
+| Revisión semanal de redes | `rutinas/revision-semanal.md` | Claudia | Lunes 7:32 am (Lima) |
 
 Si Claudia arma una rutina nueva (por ejemplo, producción de reels), se agrega aquí con su nombre como dueña antes de programarla.
 
@@ -39,7 +39,7 @@ Si Claudia arma una rutina nueva (por ejemplo, producción de reels), se agrega 
 1. Antes de empezar: `git pull`. Lee este archivo y la rutina o el documento que toque.
 2. Los cambios a reglas, rutinas o estrategia se hacen en estos archivos, no solo en el chat.
 3. Al terminar una sesión: commit y push. Para cambios grandes, rama y PR.
-4. Las tareas programadas **no** hacen commits ni merges; eso lo hacen Jonathan o Claudia.
+4. Las tareas programadas no hacen merges. La única excepción de commits es la revisión semanal: puede hacer commit y push a `main` **solo de archivos dentro de `docs/redes/`**, para dejar la revisión de cada semana. Nunca toca código ni otras carpetas.
 5. Cada uno conecta Metricool, Google, GitHub y Adspirer en su propia cuenta de Claude, con su usuario.
 
 ## Pendiente
