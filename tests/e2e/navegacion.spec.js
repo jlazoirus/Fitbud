@@ -3,7 +3,7 @@ import { test, expect } from "@playwright/test";
 import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, SUPA_URL, USER_EMAIL } from "./helpers.js";
 
 test.describe("Navegación", () => {
-  test("usuario logueado recorre las 5 tabs sin errores de consola", async ({ page, context }) => {
+  test("usuario logueado recorre las tabs sin errores de consola", async ({ page, context }) => {
     await installMocks(context);
     await seedLoggedInUser(page);
     await autoDismissNudges(page);
@@ -29,7 +29,11 @@ test.describe("Navegación", () => {
 
     // REQ-423: Perfil se abre desde la barra superior, no desde el menú.
     await expect(tabs.getByText("Perfil")).toHaveCount(0);
-    await expect(tabs.locator("button")).toHaveCount(4);
+    // REQ-424: Coach es la quinta pestaña, con su conversación.
+    await expect(tabs.locator("button")).toHaveCount(5);
+    await tabs.getByText("Coach").click();
+    await expect(app.locator("h1")).toHaveText("Coach");
+    await expect(page.locator('[data-tab="coach"]')).toHaveAttribute("aria-current", "page");
     await page.locator("#profileBtn").click();
     await expect(app).toContainText(/Perfil|Cerrar sesión/i);
 

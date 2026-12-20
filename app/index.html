@@ -1280,8 +1280,13 @@
   .coach-action-note{margin-top:8px;padding:9px 10px;border-radius:var(--r-sm);background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.24);color:#fcd34d;font-size:12px;line-height:1.4}
   .coach-chip{background:var(--surf1);border:1px solid var(--border-acc);border-radius:999px;padding:7px 13px;font-size:13px;color:var(--purple-200);cursor:pointer;transition:.15s;text-align:left}
   .coach-chip:active{transform:scale(.97)}
-  .coach-home-title{margin:24px 0 10px;font-family:var(--font-body);font-size:.9375rem;font-weight:800;line-height:1.3;letter-spacing:0}
-  .coach-msgs-home{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+  /* REQ-424: pestaña Coach; la conversación ocupa la pantalla y la caja queda abajo */
+  .coach-view{display:flex;flex-direction:column;min-height:100%}
+  .coach-view-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .coach-view-thread{flex:1;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+  .coach-view-chips{margin:2px 0 0}
+  .coach-view-note{margin:0 0 12px}
+  .coach-view-input{position:sticky;bottom:calc(-20px - var(--safe-bottom));margin:0 -14px calc(-20px - var(--safe-bottom));padding-bottom:calc(12px + 8px)}
   /* REQ-216: modo conversacional (beta oculta) */
   .chat-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
   .chat-thread{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
@@ -4805,7 +4810,7 @@ function showMacroInfo(key){
 // Cabecera de pantalla (eyebrow + título display + chip de ícono a la derecha)
 // REQ-423: Perfil vuelve a la pantalla desde la que se abrió.
 function profileBackHtml(){
-  const labels={hoy:"Hoy",nutricion:"Nutrición",entreno:"Entreno",progreso:"Progreso"};
+  const labels={hoy:"Hoy",nutricion:"Nutrición",entreno:"Entreno",progreso:"Progreso",coach:"Coach"};
   const back=MAIN_VIEWS.includes(profileReturnView)?profileReturnView:"hoy";
   return `<button type="button" class="screen-back" onclick="setView('${back}')">${miniIcon("chevronLeft",18)}${labels[back]}</button>`;
 }
@@ -4889,6 +4894,7 @@ function render(){
   if(view==="nutricion")return renderNutrition();
   if(view==="entreno")return renderWorkout();
   if(view==="progreso")return renderProgress();
+  if(view==="coach")return renderCoachView();
   if(view==="invitaciones")return renderReferrals();
   if(view==="perfil")return renderProfile();
   if(ADMIN_CONSOLE&&isAdmin()&&view==="foods")return renderFoods();
@@ -5100,7 +5106,8 @@ function renderTabs(){
   const bar=$("#tabs");
   if(!bar.firstElementChild){
     // REQ-423: Perfil se abre desde la barra superior; el menú queda con cuatro pestañas.
-    const tabs=[["hoy","Hoy"],["nutricion","Nutrición"],["entreno","Entreno"],["progreso","Progreso"]];
+    // REQ-424: Coach es la quinta pestaña, con su conversación.
+    const tabs=[["hoy","Hoy"],["nutricion","Nutrición"],["entreno","Entreno"],["progreso","Progreso"],["coach","Coach"]];
     bar.innerHTML=tabs.map(([v,l])=>`<button type="button" data-tab="${v}" onclick="setView('${v}')"><span class="ic" aria-hidden="true">${tabIcon(v)}</span><span>${l}</span></button>`).join("");
   }
   for(const button of bar.children){
@@ -5110,11 +5117,10 @@ function renderTabs(){
     else button.removeAttribute("aria-current");
   }
 }
-const MAIN_VIEWS=["hoy","nutricion","entreno","progreso"];
+const MAIN_VIEWS=["hoy","nutricion","entreno","progreso","coach"];
 let profileReturnView="hoy";
 function setView(v){
   if(ADMIN_VIEWS.includes(v)&&(!isAdmin()||!ADMIN_CONSOLE))v="perfil";
-  if(v==="coach")v="hoy";
   // REQ-422: ir a otra pantalla desde Avisos cierra la ventana.
   if($("#noticesBody"))closeModal();
   if(v==="perfil"&&MAIN_VIEWS.includes(view))profileReturnView=view;
@@ -6295,7 +6301,7 @@ function dismissCoachWelcome(permanent){
   renderHoy();
 }
 function focusCoachQuestion(){
-  setView("hoy");
+  setView("coach");
   const input=document.getElementById("coachInput");
   if(input){input.scrollIntoView({block:"center",behavior:"auto"});input.focus();}
 }
@@ -6325,7 +6331,7 @@ function coachWelcomeAsk(topic,userText){
   const msgs=loadCoachChat();
   msgs.push({id:coachRequestId(),role:"user",text:userText||COACH_WELCOME_QUESTIONS[topic],ts},
     {id:coachRequestId(),role:"assistant",text:answer.text,type:"educativo",localGuide:topic,ts:ts+1});
-  saveCoachChat(msgs);setView("hoy");scrollCoachToBottom();
+  saveCoachChat(msgs);setView("coach");scrollCoachToBottom();
   requestAnimationFrame(()=>{const reply=[...document.querySelectorAll(".coach-guide-reply")].pop();if(reply){reply.focus({preventScroll:true});reply.scrollIntoView({block:"center",behavior:"auto"});}});
 }
 function coachWelcomeNavigate(topic){
@@ -6338,7 +6344,7 @@ function coachWelcomeNavigate(topic){
   if(answer.action==="time")openWorkoutContingency(current,"tiempo");
 }
 
-/* ---------- HOME (Hoy + Coach integrado): REQ-42 ---------- */
+/* ---------- HOME (Hoy): REQ-42; el coach tiene su pestaña (REQ-424) ---------- */
 // REQ-364: el resumen compacto precede a la acción principal. Los macros se ven en Nutrición.
 function renderHoy(){
   const today=todayStr();
@@ -6353,27 +6359,6 @@ function renderHoy(){
   const menuSuggestion=homeMenuSuggestionHtml(ds);
   const context=homeContextData(ds,agenda,menuSuggestion);
   const greeting=homeGreetingData(name);
-  const hasAI=aiAvailable();
-  const canUse=hasAI&&isActive()&&hasRequiredConsents()&&hasCurrentScreening();
-  const msgs=loadCoachChat();
-  const msgsHtml=msgs.map(renderCoachMessage).join("");
-  const typingHtml=coachTypingHtml();
-  const clearBtn=msgs.length>0?`<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="btn btn-sm" style="font-size:11px;padding:4px 10px;color:var(--muted)" onclick="clearCoachChat()">Limpiar conversación</button></div>`:"";
-  const localGuides=msgs.filter(m=>m.localGuide||m.role==="user").map(renderCoachMessage).join("");
-  // REQ-392: el coach es una fila con su pregunta; sin chips que compitan con el día.
-  const coachSection=canUse?`
-    <h2 class="coach-home-title">Pregúntale a tu coach</h2>
-    ${clearBtn}
-    <div class="coach-msgs-home" id="coachMsgs">${msgsHtml}${typingHtml}</div>
-    <div class="coach-input-row" style="margin:0 -14px;border-radius:0">
-      <textarea id="coachInput" aria-label="Pregunta a tu coach" placeholder="Escribe tu pregunta…" rows="1"
-        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();coachSendFromInput();}"
-        oninput="this.style.height='42px';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
-      <button ${coachActionsInFlight.has("coach-convo")?"disabled":""} onclick="coachSendFromInput()" title="Enviar" aria-label="Enviar pregunta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-    </div>`
-    :localGuides?`<h2 class="coach-home-title">Tu coach te acompaña</h2><div class="coach-msgs-home" id="coachMsgs">${localGuides}</div>`
-    :hasAI?`<h2 class="coach-home-title">Tu coach</h2><div class="ai-box" style="margin:0 0 12px">⚠️ ${!isActive()?"Tu cuenta no está activa.":"Revisa privacidad y seguridad en Perfil para usar tu coach."}</div>`
-    :"";
   $("#app").innerHTML=`
   ${appTopBarHtml()}
   <header class="shead home-head">
@@ -6392,13 +6377,52 @@ function renderHoy(){
   ${trainingSafetyHold()&&!agenda.items.some(item=>item.kind==="safety")?`<div class="alert"><b>Entrenamiento en pausa.</b> Revisa la evaluación de seguridad en Perfil antes de retomar.</div>`:""}
   ${context.slot}
   ${adminBetaPendingCardHtml()}
-  ${ds===today?profileQuestionCardHtml():""}
-  ${coachSection}`;
+  ${ds===today?profileQuestionCardHtml():""}`;
   maybeStartFitbrosTour();
   void maybeClaimProfileQuestion();
   if($("#noticesBody"))refreshNotices();
 }
-function renderCoach(){chatModeActive()?renderChatMode():renderHoy();}
+// REQ-424: el coach es una pestaña propia. Solo se repinta si está a la vista.
+function renderCoach(){
+  if(chatModeActive())return renderChatMode();
+  if(view==="coach")return renderCoachView();
+}
+function coachSuggestionChips(){
+  const safety=!!trainingSafetyHold();
+  const asks=[["workout",safety?"¿Cómo empiezo con seguridad?":COACH_WELCOME_QUESTIONS.workout],...(safety?[]:[["time",COACH_WELCOME_QUESTIONS.time]]),["meals",COACH_WELCOME_QUESTIONS.meals]];
+  return `<div class="chat-chips coach-view-chips">${asks.map(([topic,label])=>`<button type="button" class="coach-chip" onclick="coachWelcomeAsk('${topic}')">${esc(label)}</button>`).join("")}</div>`;
+}
+function renderCoachView(){
+  const hasAI=aiAvailable();
+  const canUse=hasAI&&isActive()&&hasRequiredConsents()&&hasCurrentScreening();
+  const msgs=loadCoachChat();
+  const shown=canUse?msgs:msgs.filter(m=>m.localGuide||m.role==="user");
+  const thread=shown.map(renderCoachMessage).join("");
+  const intro=`<div class="coach-msg coach"><div class="chat-bubble">Soy tu coach. Pregúntame por tus comidas, tu entreno o cómo ajustar tu semana.</div></div>`;
+  const notice=canUse?""
+    :hasAI?`<div class="ai-box coach-view-note">${!isActive()?"Tu cuenta no está activa.":"Revisa privacidad y seguridad en Perfil para escribirle a tu coach."}</div>`
+    :`<div class="muted small coach-view-note">Tu coach por escrito no está disponible ahora; las preguntas de arriba siguen funcionando.</div>`;
+  $("#app").innerHTML=`<div class="coach-view">
+    ${appTopBarHtml()}
+    <header class="shead coach-view-head">
+      <div><div class="shead-sub">Conversación</div><h1>Coach</h1></div>
+      ${shown.length?`<button type="button" class="btn btn-sm" onclick="clearCoachChat()">Limpiar conversación</button>`:""}
+    </header>
+    <div class="coach-view-thread" id="coachMsgs" aria-live="polite">
+      ${intro}
+      ${thread}
+      ${shown.length?"":coachSuggestionChips()}
+      ${coachTypingHtml()}
+    </div>
+    ${notice}
+    ${canUse?`<div class="coach-input-row coach-view-input">
+      <textarea id="coachInput" aria-label="Pregunta a tu coach" placeholder="Escribe tu pregunta…" rows="1"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();coachSendFromInput();}"
+        oninput="this.style.height='42px';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
+      <button ${coachActionsInFlight.has("coach-convo")?"disabled":""} onclick="coachSendFromInput()" title="Enviar" aria-label="Enviar pregunta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>`:""}
+  </div>`;
+}
 
 /* ---------- NUTRICIÓN: detalle de comidas + coach ---------- */
 // REQ-330/397: único registro de algo comido fuera del menú (se suma al día).
@@ -8284,7 +8308,7 @@ function submitRoutineConversation(){
   if(!routine&&!keep&&!preserve.length){document.getElementById('rc_error').textContent="Cuéntame qué haces o qué quieres cambiar para preparar tu propuesta.";return;}
   const brief={requiredStyle:style,preserve};
   const question=`Quiero ajustar mi rutina semanal. Prefiero: ${FITBUD_TRAINING_ROUTINE.STYLES[style]}.\nMi rutina actual: ${routine||'Quiero partir de mi plan actual.'}\nQuiero conservar o cambiar: ${keep||'Conservar los ejercicios seleccionados.'}\nEjercicios que elegí conservar: ${preserve.map(id=>exerciseBySlug(id).name).join(', ')||'Sin selección adicional'}.\nPrepara una propuesta que pueda revisar y aplicar a mis próximos entrenamientos.`;
-  closeModal();setView('hoy');sendCoachMessage(question,brief);
+  closeModal();setView('coach');sendCoachMessage(question,brief);
 }
 function routineProposalDecision(msg){
   if(msg._routineBase&&msg._routineBase!==routineBaseKey())return {ok:false,reason:"Tu perfil o rutina cambió. Pide una propuesta actualizada."};
@@ -10071,7 +10095,10 @@ Esta acción es la excepción al alcance de hoy: se repite en los días elegidos
   }finally{
     endCoachAction(actionKey);
   }
-  if(owner===uid()){renderCoach();scrollCoachToBottom();}
+  if(owner===uid()){
+    if(view!=="coach"&&!chatModeActive())toast("Tu coach respondió. Míralo en Coach.");
+    renderCoach();scrollCoachToBottom();
+  }
 }
 
 // Aplica la acción propuesta por el coach tras confirmación del usuario.
@@ -10133,6 +10160,7 @@ function applyCoachAction(msgId){
 function scrollCoachToBottom(){
   // REQ-216: en modo conversación el hilo vive en la columna (#app), no en una caja propia.
   if(chatModeActive()){requestAnimationFrame(()=>{const app=$("#app");if(app)app.scrollTop=app.scrollHeight;});return;}
+  if(view!=="coach")return; // REQ-424: no mover otras pantallas
   requestAnimationFrame(()=>{
     const el=document.getElementById("coachMsgs");
     if(el)el.scrollTop=el.scrollHeight;
@@ -10315,7 +10343,7 @@ function coachSendFromInput(){
   sendCoachMessage(txt);
 }
 
-// renderCoach() is now an alias — coach is integrated in renderHoy() (REQ-42)
+// REQ-424: renderCoach() repinta la pestaña Coach o el modo conversación.
 
 /* ---------- PERFIL: preferencias (mixto) + cuenta + admin ---------- */
 function profileMarkDirty(){
@@ -19493,6 +19521,7 @@ function tourSteps(){
     {sel:'[data-tab="nutricion"]',title:"Nutrición",body:"Tus comidas del día con calorías y macros. Registra, reemplaza por otra opción o agrega un extra.",placement:"top"},
     {sel:'[data-tab="entreno"]',title:"Entreno",body:"Tu entreno guiado paso a paso: calentamiento, series e intervalos con temporizador y demostraciones.",placement:"top"},
     {sel:'[data-tab="progreso"]',title:"Progreso",body:"Registra tu peso semanal y mira tu evolución, racha y adherencia.",placement:"top"},
+    {sel:'[data-tab="coach"]',title:"Coach",body:"Conversa con tu coach sobre tus comidas, tu entreno o cómo ajustar tu semana.",placement:"top"},
     {sel:"#noticesBtn",title:"Avisos",body:"Check-in, semana del plan y recordatorios te esperan aquí. El número dice cuántos hay.",placement:"bottom"},
     {sel:"#profileBtn",title:"Perfil",body:"Ajusta metas, comidas, entrenamiento y privacidad. Cada 4 semanas te proponemos revisar.",placement:"bottom"}
   ];
