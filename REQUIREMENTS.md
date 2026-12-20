@@ -2463,23 +2463,50 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-424 - Coach en su propia pestaña, con conversación
 
-**Estado: implementado. Cliente: web.** Pedido explícito de Jonathan sobre la PWA. Hoy pierde «Pregúntale a tu coach» y su caja de texto. La barra inferior suma «Coach» (quinta pestaña, `renderCoachView()`): cabecera «Coach», hilo a pantalla completa con saludo, tres preguntas sugeridas mientras está vacío (respuestas locales, sin llamadas), «Limpiar conversación» y caja de texto fija abajo. Mismo hilo, cuotas y validaciones de `sendCoachMessage()`. La bienvenida del coach en Hoy, «Escribir otra pregunta» y la conversación de rutina de Entreno llevan a la pestaña. Si la respuesta llega en otra pestaña, no la mueve: aviso «Tu coach respondió». El modo conversación (REQ-216) no cambia. PWA v280. ✓ `coach-pestana.spec.js`, `navegacion.spec.js`, `home.spec.js`, `coach-welcome.spec.js`, `coach-rutina.spec.js`.
+**Estado: implementado. Cliente: web.** Hoy pierde «Pregúntale a tu coach». «Coach» es la quinta pestaña (`renderCoachView()`): hilo a pantalla completa, preguntas sugeridas locales y caja abajo; mismo `sendCoachMessage()`. Respuesta en otra pestaña: aviso sin mover. PWA v280. ✓ `coach-pestana.spec.js`, `navegacion.spec.js`. Detalle en `docs/requirements-history.md`.
+
+## REQ-425 - Hoy: aviso claro tras semanas sin entrenar
+
+**Estado: pendiente. Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
 
 ### Origen
-Jonathan, 2026-12-20, con captura de Hoy en iPhone: quitar «Pregúntale a tu coach» de Hoy y tener «Coach» en la barra inferior para conversar.
+Jonathan y Claudia, 2026-12-20, con captura de Hoy: la franja «Tu plan» es poco intuitiva.
 ### Problema
-La conversación vivía al final de Hoy, bajo el plan, la semana y los avisos: había que bajar toda la pantalla para escribir y el hilo competía con el día.
+Tras 14 días sin entrenar, Hoy muestra «TU PLAN · Hace 2 semanas que no entrenas» con «Retomar» y «Empezar de nuevo», del mismo peso. «Tu plan» no dice de qué trata; «Retomar» solo oculta la tarjeta 7 días; el impacto de reiniciar no se ve. Verificado con mocks.
 ### Causa raíz
-REQ-42 integró el coach en `renderHoy()`; `setView("coach")` redirigía a Hoy.
+`restartNudgeCard()` (`app/index.html:17281`, REQ-214): kicker genérico y dos `.btn` sin acción principal; `dismissRestartNudge()` (`:17297`) no navega.
 ### Objetivo
-Un lugar propio para conversar con el coach, a un toque desde cualquier pestaña.
+Entender en un vistazo qué pasó y qué hacer.
 ### Alcance
-Quitar la sección de `renderHoy()`; pestaña `coach` en `renderTabs()`/`MAIN_VIEWS`/`render()`; vista con hilo, sugerencias, aviso si falta consentimiento o la cuenta no está activa, y caja de texto. `renderCoach()` solo repinta Coach o el modo conversación; `scrollCoachToBottom()` no mueve otras pantallas. Paso del recorrido guiado para la pestaña.
+Misma regla (14 días, posponer 7). «Entreno» · «Llevas N semanas sin entrenar». Acción lima «Entrenar hoy»: pospone y abre el entreno de hoy (o el próximo; con pausa de seguridad, la evaluación). Secundaria: «Reiniciar el plan desde la semana 1», diciendo que el historial se conserva. «Ahora no» pospone.
 ### Fuera de alcance
-App nativa (su coach llega con el track NAT); historial persistente entre sesiones; cambios de cuotas o del servicio.
+Umbral, `openRestartPlan()` y tarjetas de REQ-284.
 ### Riesgos
-Cinco pestañas en 320 px: probado sin desborde. Respuestas que llegan fuera de la pestaña: aviso en lugar de mover.
+Llevar a un entreno bloqueado; cubierto por la pausa de seguridad.
 ### Criterios de aceptación
-Hoy no muestra la caja del coach. La barra tiene Hoy, Nutrición, Entreno, Progreso y Coach. En Coach se escribe, llega la respuesta y el hilo se conserva al cambiar de pestaña. Las sugerencias responden sin llamadas pagadas. Sin vocabulario técnico (REQ-31).
+Con 14+ días sin entrenar: una acción lima que abre Entreno y oculta el aviso 7 días; reinicio secundario con su consecuencia. REQ-31. Sin desborde a 320 px.
 ### Verificación sugerida
-`tests/e2e/coach-pestana.spec.js` a 320/390/1280 px y release gate.
+Spec E2E nuevo a 320/390/1280 px, `home.spec.js`, release gate.
+
+## REQ-426 - Nutrición: eliminar una comida ya registrada
+
+**Estado: pendiente. Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
+
+### Origen
+Jonathan y Claudia, 2026-12-20: una comida registrada no se puede eliminar, solo marcar o desmarcar.
+### Problema
+Registrada, la tarjeta solo ofrece «✓ Registrada»; «···» no tiene «Eliminar» y oculta «Saltar». Desmarcar deja lo registrado a mano como comida pendiente. Los extras sí se eliminan (`delExtra()`). Verificado con mocks.
+### Causa raíz
+`openMealMore()` (`app/index.html:12920`) ofrece «Saltar» solo con `!ms.done` y `skipMeal()` (`:3141`) rechaza registradas; no hay acción que quite registro y contenido.
+### Objetivo
+Deshacer por completo un registro hecho por error.
+### Alcance
+«Eliminar registro» en «···» con confirmación: quita `done` y lo registrado a mano (como `revertMeal()`); opción «No la haré hoy» para saltarla. Totales, Hoy y «Esta semana» se recalculan; sincroniza por `day_log`. Aviso con «Deshacer».
+### Fuera de alcance
+Días futuros; días fuera de la ventana de corrección (REQ-23).
+### Riesgos
+Borrar por error: confirmación y «Deshacer».
+### Criterios de aceptación
+Almuerzo registrado y eliminado: sin registrar, con el plato del plan y sin sus kcal en el día. Registro a mano eliminado: vuelve al plan. «No la haré hoy»: saltada. «Deshacer» restaura.
+### Verificación sugerida
+`comida-tarjeta.spec.js` ampliado, `hoy-semana.spec.js`, release gate.
