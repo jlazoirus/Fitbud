@@ -12,14 +12,15 @@ test.describe("Accesibilidad", () => {
     const errors = collectConsoleErrors(page);
     await gotoApp(page);
 
-    for (const tab of ["Hoy", "Nutrición", "Entreno", "Progreso", "Perfil"]) {
+    for (const tab of ["Hoy", "Nutrición", "Entreno", "Progreso", "Coach", "Perfil"]) {
       // REQ-423: Perfil se abre desde la barra superior.
       await (tab === "Perfil" ? page.locator("#profileBtn") : page.locator("#tabs").getByText(tab)).click();
       await expect(page.locator("main")).toHaveCount(1);
       await expect(page.locator("#app h1"), `h1 en ${tab}`).toHaveCount(1);
     }
     // El campo del coach se anuncia con nombre, no solo con placeholder
-    await page.locator("#tabs").getByText("Hoy").click();
+    // REQ-424: vive en la pestaña Coach.
+    await page.locator("#tabs").getByText("Coach").click();
     await expect(page.getByRole("textbox", { name: "Pregunta a tu coach" })).toBeVisible();
     expect(errors).toEqual([]);
   });

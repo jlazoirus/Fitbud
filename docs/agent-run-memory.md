@@ -209,3 +209,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Verificación: `validate-sync-queue.mjs` (síncrono y asíncrono), release gate con `E2E_PORT=8941` (8923 lo ocupaba otro checkout) y `native` typecheck/lint/test. `home-optional-menu.spec.js` falla igual en `main` (espera «Torso A», hoy toca «Pierna A»: depende del día).
 - Sin operación manual pendiente. Desbloquea NAT-74 (simulación de dos clientes) junto a NAT-24.
 - Aprendizaje: un storage síncrono que el motor recorre con generadores mantiene síncronas las operaciones de cola en la web (E2E llaman `enqueueMutation`/`_getSyncQ` sin `await`); AsyncStorage recibe promesas del mismo código. `--claim` ya hace su propio commit; el gate corta la suite E2E a los 15 min (`E2E_TIMEOUT_MS`), así que en un Mac cargado conviene subirlo.
+
+### 2026-12-20T17:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-424
+- Pedido directo de Jonathan con captura de Hoy: quitar «Pregúntale a tu coach» y llevar la conversación a una pestaña «Coach». Sin selector ni lock: sesión en la nube sobre la rama `claude/clever-hamilton-4db6ip` (no `main`), un commit.
+- `renderCoachView()` en `app/index.html`; quinta pestaña; `renderCoach()` solo repinta Coach o el modo conversación; `scrollCoachToBottom()` no mueve otras pantallas; aviso «Tu coach respondió» si la respuesta llega fuera. Bienvenida, «Escribir otra pregunta» y la conversación de rutina de Entreno llevan a Coach. SW v280.
+- Verificación: `coach-pestana.spec.js` (nuevo), `navegacion`, `home`, `coach-welcome`, `coach-rutina`; detector impeccable limpio. `home-optional-menu.spec.js` sigue fallando igual sin estos cambios (depende del día).
+- Pendiente: merge a `main`. Las skills del repo (impeccable, ux-heuristics, evolv-redes) ya vienen en `.claude/skills`; no hubo nada que instalar.

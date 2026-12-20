@@ -8,7 +8,7 @@ PWA de nutrición y entrenamiento personalizados: planes de 4/10 semanas, regist
 
 Promesa: comida y entrenamiento viables hoy, instrucciones e historial conservado.
 
-REQ-364..367/392..395/415/416/422/423: Hoy con «Plan de hoy», «Esta semana» y un mensaje; Avisos y Perfil arriba (`appTopBarHtml`). REQ-324: fechas (`docs/plan-weeks.md`). REQ-349: sustituciones y renovación opcional (`docs/nutrition-continuity.md`). REQ-360: hábitos (`docs/habitual-meals.md`).
+REQ-364..367/392..395/415/416/422..424: Hoy: «Plan de hoy», «Esta semana», un mensaje; Avisos/Perfil arriba (`appTopBarHtml`); coach en pestaña (`renderCoachView()`). REQ-324: fechas (`docs/plan-weeks.md`). REQ-349: sustituciones y renovación opcional (`docs/nutrition-continuity.md`). REQ-360: hábitos (`docs/habitual-meals.md`).
 
 ## Arquitectura vigente
 

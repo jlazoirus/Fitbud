@@ -25,7 +25,12 @@ async function proposal(page,context,mutate=x=>x){
   });
   return {action,requests};
 }
+// REQ-424: el coach vive en su pestaña.
+async function openCoach(page){
+  if(!(await page.locator('#coachInput').isVisible()))await page.locator('[data-tab="coach"]').click();
+}
 async function ask(page){
+  await openCoach(page);
   await page.locator('#coachInput').fill('Quiero cambiar mi rutina: prensa y curl femoral, solo máquinas.');
   await page.locator('#coachInput').press('Enter');
   await expect(page.locator('.coach-msg.coach:not(#coachTyping)').last()).toContainText('Revísala antes de guardar');
@@ -153,7 +158,7 @@ test('preferencia de máquinas en Perfil y planes pendientes; el chat mantiene H
     ids:effectiveWorkout(todayStr()).workout.exerciseIds.map(id=>({id,equipment:exerciseBySlug(id).equipment}))}));
   expect(resources.prefs).toBe('machines');expect(resources.ids.length).toBeGreaterThan(1);
   for(const item of resources.ids)expect(item.equipment).not.toEqual(expect.arrayContaining(['barbell']));
-  await page.evaluate(()=>{saveCoachChat([{id:'xss',role:'coach',text:'**Hola**\\n<img src=x onerror="window.injected=true">',type:'educativo'}]);setView('hoy');});
+  await page.evaluate(()=>{saveCoachChat([{id:'xss',role:'coach',text:'**Hola**\\n<img src=x onerror="window.injected=true">',type:'educativo'}]);setView('coach');});
   await expect(page.locator('.coach-msg.coach:not(#coachTyping) .chat-bubble').last()).toContainText('<img');
   await expect(page.locator('.coach-msg.coach:not(#coachTyping) .chat-bubble img')).toHaveCount(0);
   expect(await page.evaluate(()=>window.injected)).toBeUndefined();
@@ -194,6 +199,7 @@ test('ajustar un día conserva el resto de la rutina y volver al plan no borra s
 test('fallo del servicio o respuesta incompleta no guardan una rutina',async({page,context})=>{
   const {calls}=await boot(page,context);
   await context.route('**/api/claude',route=>route.fulfill({status:422,contentType:'application/json',body:JSON.stringify({error:'No disponible'})}));
+  await openCoach(page);
   await page.locator('#coachInput').fill('Prepara mi rutina');await page.locator('#coachInput').press('Enter');
   await expect(page.locator('.chat-type').last()).toHaveText('No disponible');
   expect(calls.filter(c=>c.table==='profiles'&&c.payload?.prefs?.weeklyRoutine)).toHaveLength(0);
@@ -207,6 +213,7 @@ test('respuesta tardía no se entrega a otra cuenta; la evaluación de seguridad
   await boot(page,context);
   let release;const ready=new Promise(resolve=>{release=resolve;});let requested=false;
   await context.route('**/api/claude',async route=>{requested=true;await ready;await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({text:JSON.stringify({type:'educativo',respuesta:'Rutina privada de la cuenta anterior'})})});});
+  await openCoach(page);
   await page.locator('#coachInput').fill('Quiero ajustar mi rutina');await page.locator('#coachInput').press('Enter');
   await expect.poll(()=>requested).toBe(true);
   await page.evaluate(()=>{session.user.id='another-user';profile.prefs={...profile.prefs,weeklyRoutine:null};});
