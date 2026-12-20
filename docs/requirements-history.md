@@ -14359,6 +14359,31 @@ Contenido de Perfil (REQ-421), consola de administración (sus pestañas no camb
 ### Verificación
 `tests/e2e/navegacion.spec.js`, `perfil.spec.js`, `accesibilidad.spec.js`, `tactil.spec.js`.
 
+## REQ-424 - Coach en su propia pestaña, con conversación
+
+**Estado: implementado (2026-12-20). Cliente: web.**
+
+Pedido explícito de Jonathan sobre la PWA. Hoy pierde «Pregúntale a tu coach» y su caja de texto. La barra inferior suma «Coach» (quinta pestaña, `renderCoachView()`): cabecera «Coach», hilo a pantalla completa con saludo, tres preguntas sugeridas mientras está vacío (respuestas locales, sin llamadas), «Limpiar conversación» y caja de texto fija abajo. Mismo hilo, cuotas y validaciones de `sendCoachMessage()`. La bienvenida del coach en Hoy, «Escribir otra pregunta» y la conversación de rutina de Entreno llevan a la pestaña. Si la respuesta llega en otra pestaña, no la mueve: aviso «Tu coach respondió». El modo conversación (REQ-216) no cambia. PWA v280. ✓ `coach-pestana.spec.js`, `navegacion.spec.js`, `home.spec.js`, `coach-welcome.spec.js`, `coach-rutina.spec.js`.
+
+### Origen
+Jonathan, 2026-12-20, con captura de Hoy en iPhone: quitar «Pregúntale a tu coach» de Hoy y tener «Coach» en la barra inferior para conversar.
+### Problema
+La conversación vivía al final de Hoy, bajo el plan, la semana y los avisos: había que bajar toda la pantalla para escribir y el hilo competía con el día.
+### Causa raíz
+REQ-42 integró el coach en `renderHoy()`; `setView("coach")` redirigía a Hoy.
+### Objetivo
+Un lugar propio para conversar con el coach, a un toque desde cualquier pestaña.
+### Alcance
+Quitar la sección de `renderHoy()`; pestaña `coach` en `renderTabs()`/`MAIN_VIEWS`/`render()`; vista con hilo, sugerencias, aviso si falta consentimiento o la cuenta no está activa, y caja de texto. `renderCoach()` solo repinta Coach o el modo conversación; `scrollCoachToBottom()` no mueve otras pantallas. Paso del recorrido guiado para la pestaña.
+### Fuera de alcance
+App nativa (su coach llega con el track NAT); historial persistente entre sesiones; cambios de cuotas o del servicio.
+### Riesgos
+Cinco pestañas en 320 px: probado sin desborde. Respuestas que llegan fuera de la pestaña: aviso en lugar de mover.
+### Criterios de aceptación
+Hoy no muestra la caja del coach. La barra tiene Hoy, Nutrición, Entreno, Progreso y Coach. En Coach se escribe, llega la respuesta y el hilo se conserva al cambiar de pestaña. Las sugerencias responden sin llamadas pagadas. Sin vocabulario técnico (REQ-31).
+### Verificación sugerida
+`tests/e2e/coach-pestana.spec.js` a 320/390/1280 px y release gate.
+
 ### REQ-385 - Onboarding: entrenar sin fuerza es una opción más
 
 **Estado: implementado.** Detalle: `docs/onboarding/2026-11-11-feedback.md`.
