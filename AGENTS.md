@@ -105,6 +105,10 @@ El selector del auditor rota el journey automáticamente (estado en `.git/fitbro
 - **Cobro siempre en la web:** el pago ocurre en `evolvapp.club` (tienda web con Culqi: `/planes` → `/pago`, REQ-331..334; Stripe Checkout quedó sin activar), también cuando exista app nativa; la app nativa no ofrece compras dentro de la app ni enlaza a comprar, y lee el entitlement del servidor (plan y contingencia ante las tiendas: `docs/native-migration/COBRO-WEB.md`). Un usuario beta no ve precios mientras dure su acceso (REQ-208).
 - **Un commit y un push por corrida.** Si el worktree deja de estar limpio por otra sesión, detenerse sin sobrescribir.
 
+## Contenido de redes: skill evolv-contenido
+
+`.claude/skills/evolv-contenido/SKILL.md` es el agente que produce, revisa cuadro por cuadro y programa las piezas de Instagram, TikTok y YouTube, y corre la revisión semanal. Usa los scripts de `scripts/social/` (`clip-gate.sh`, `overlay.cjs`, `compose.sh`, `frame-sheets.sh`). La hoja de métricas es [Google Sheets](https://docs.google.com/spreadsheets/d/1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0/edit). No toca código de la app.
+
 ## Diseño de interfaz: skill impeccable
 
 `.claude/skills/impeccable/` es la skill de diseño (pbakaus/impeccable, copia sin editar). En Claude Code, `.claude/settings.json` corre su detector tras cada Edit/Write de UI y una pasada completa al cerrar el turno; los hallazgos reales se corrigen, no se silencian. Cualquier agente puede correrlo a mano: `.claude/skills/impeccable/scripts/impeccable detect app/index.html` (la portada pública es `index.html`, REQ-352). Config compartida en `.impeccable/config.json` (telemetría apagada).
