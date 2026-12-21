@@ -1101,6 +1101,11 @@
   .nut-setup .agenda-title{font-size:16px;line-height:1.4}
   /* REQ-284: tarjeta de regreso (rescate de ayer / bienvenida) */
   .return-card .agenda-head{justify-content:flex-start;align-items:center}
+  /* REQ-425: volver a entrenar es la acción; reiniciar y posponer van como enlaces */
+  .restart-nudge .agenda-actions .btn{width:100%}
+  .restart-nudge-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}
+  .restart-nudge-links button{min-height:44px;padding:4px 0;background:none;color:var(--txt);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+  .restart-nudge-note{margin:2px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
   .return-flame{flex:0 0 auto;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-dim);border:1px solid var(--border-acc)}
   .return-flame svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .return-body{font-size:14px;line-height:1.5;color:var(--txt);margin:0;max-width:62ch}
@@ -17278,26 +17283,55 @@ function restartNudgeDue(){
   const snoozed=Date.parse(p.restartNudgeDismissedAt||"");
   return !(Number.isFinite(snoozed)&&Date.now()-snoozed<RESTART_NUDGE_SNOOZE_DAYS*86400000);
 }
+// REQ-425: el aviso dice qué pasó y tiene una sola acción principal: volver a
+// entrenar hoy. Reiniciar el ciclo queda como opción secundaria, con su efecto.
 function restartNudgeCard(){
   if(!restartNudgeDue())return "";
   const since=[lastTrainingDate(),START].filter(Boolean).sort().pop();
   const weeks=Math.floor(daysBetween(since,todayStr())/7);
-  return `<section class="agenda-card agenda-state" style="margin:0 0 14px">
+  return `<section class="agenda-card agenda-state restart-nudge" aria-label="Volver a entrenar" style="margin:0 0 14px">
     <div class="agenda-head"><div>
-      <div class="agenda-kicker">Tu plan</div>
-      <h2 class="agenda-title">Hace ${weeks} semana${weeks===1?"":"s"} que no entrenas</h2>
-      <div class="agenda-sub">¿Retomamos donde ibas o prefieres empezar de nuevo desde la semana 1? Tu historial se conserva.</div>
+      <div class="agenda-kicker">Entreno</div>
+      <h2 class="agenda-title">Llevas ${weeks} semana${weeks===1?"":"s"} sin entrenar</h2>
+      <div class="agenda-sub">Tu plan sigue donde lo dejaste. Vuelve hoy con el entreno que toca.</div>
     </div></div>
-    <div class="agenda-actions row" style="gap:8px">
-      <button class="btn" style="flex:1" onclick="dismissRestartNudge()">Retomar</button>
-      <button class="btn" style="flex:1" onclick="openRestartPlan()">Empezar de nuevo</button>
+    <div class="agenda-actions"><button type="button" class="btn btn-accent" onclick="restartNudgeTrainToday()">Entrenar hoy</button></div>
+    <div class="restart-nudge-links">
+      <button type="button" onclick="openRestartPlan()">Reiniciar el plan desde la semana 1</button>
+      <button type="button" onclick="dismissRestartNudge()">Ahora no</button>
     </div>
+    <p class="restart-nudge-note">Si reinicias, tu historial se conserva y el ciclo actual queda guardado.</p>
   </section>`;
 }
+function restartNudgeSnoozedPrefs(){
+  return {...((profile&&profile.prefs)||{}),restartNudgeDismissedAt:new Date().toISOString()};
+}
 async function dismissRestartNudge(){
-  const prefs={...((profile&&profile.prefs)||{}),restartNudgeDismissedAt:new Date().toISOString()};
+  const prefs=restartNudgeSnoozedPrefs();
   profile.prefs=prefs;render();
-  toast("Vamos: tu plan sigue donde ibas");
+  if($("#noticesBody"))refreshNotices();
+  toast("Te lo recordamos en una semana");
+  await saveProfilePrefs(prefs);
+}
+// Próximo día del plan con entreno (hoy incluido); null si no queda ninguno.
+function nextTrainingDay(from){
+  for(let ds=from;ds<=END;ds=addDays(ds,1)){
+    if(workoutPrescription(ds).sessionType!=="rest")return ds;
+  }
+  return null;
+}
+async function restartNudgeTrainToday(){
+  const prefs=restartNudgeSnoozedPrefs();
+  profile.prefs=prefs;
+  const today=todayStr();
+  if(trainingSafetyHold()){
+    toast("Antes de entrenar, revisa tu evaluación de seguridad");
+    setView("perfil");
+  }else{
+    const next=nextTrainingDay(today)||today;
+    setView("entreno");
+    if(next!==today){current=next;render();scrollAppTop();toast(`Hoy toca descanso. Tu próximo entreno es el ${prettyDate(next)}.`);}
+  }
   await saveProfilePrefs(prefs);
 }
 /* ---------- REQ-284: tarjeta de regreso en Hoy ---------- */

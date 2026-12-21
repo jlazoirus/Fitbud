@@ -215,3 +215,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - `renderCoachView()` en `app/index.html`; quinta pestaña; `renderCoach()` solo repinta Coach o el modo conversación; `scrollCoachToBottom()` no mueve otras pantallas; aviso «Tu coach respondió» si la respuesta llega fuera. Bienvenida, «Escribir otra pregunta» y la conversación de rutina de Entreno llevan a Coach. SW v280.
 - Verificación: `coach-pestana.spec.js` (nuevo), `navegacion`, `home`, `coach-welcome`, `coach-rutina`; detector impeccable limpio. `home-optional-menu.spec.js` sigue fallando igual sin estos cambios (depende del día).
 - Pendiente: merge a `main`. Las skills del repo (impeccable, ux-heuristics, evolv-redes) ya vienen en `.claude/skills`; no hubo nada que instalar.
+
+### 2026-12-21T10:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-425
+- Pedido directo de Jonathan: implementar REQ-425 y REQ-426, un commit y un push cada uno, en la rama de sesión `claude/clever-hamilton-4db6ip` (sin lock: no es `main`).
+- `restartNudgeCard()` con una sola acción lima «Entrenar hoy» (`restartNudgeTrainToday()`, `nextTrainingDay()`); reinicio y «Ahora no» como enlaces. SW v281.
+- Verificación: `ciclo-nuevo.spec.js` (nuevos casos a 320/390/1280, «Ahora no», reinicio y pausa de seguridad), `home`, `avisos`, `plan-weeks`, `racha`, `rutina-plan-nuevo`; detector impeccable limpio.
+- Aprendizaje: con la pausa de seguridad, Hoy puede priorizar otro mensaje; el aviso sigue en Avisos.

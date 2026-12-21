@@ -2467,26 +2467,7 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-425 - Hoy: aviso claro tras semanas sin entrenar
 
-**Estado: pendiente. Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
-
-### Origen
-Jonathan y Claudia, 2026-12-20, con captura de Hoy: la franja «Tu plan» es poco intuitiva.
-### Problema
-Tras 14 días sin entrenar, Hoy muestra «TU PLAN · Hace 2 semanas que no entrenas» con «Retomar» y «Empezar de nuevo», del mismo peso. «Tu plan» no dice de qué trata; «Retomar» solo oculta la tarjeta 7 días; el impacto de reiniciar no se ve. Verificado con mocks.
-### Causa raíz
-`restartNudgeCard()` (`app/index.html:17281`, REQ-214): kicker genérico y dos `.btn` sin acción principal; `dismissRestartNudge()` (`:17297`) no navega.
-### Objetivo
-Entender en un vistazo qué pasó y qué hacer.
-### Alcance
-Misma regla (14 días, posponer 7). «Entreno» · «Llevas N semanas sin entrenar». Acción lima «Entrenar hoy»: pospone y abre el entreno de hoy (o el próximo; con pausa de seguridad, la evaluación). Secundaria: «Reiniciar el plan desde la semana 1», diciendo que el historial se conserva. «Ahora no» pospone.
-### Fuera de alcance
-Umbral, `openRestartPlan()` y tarjetas de REQ-284.
-### Riesgos
-Llevar a un entreno bloqueado; cubierto por la pausa de seguridad.
-### Criterios de aceptación
-Con 14+ días sin entrenar: una acción lima que abre Entreno y oculta el aviso 7 días; reinicio secundario con su consecuencia. REQ-31. Sin desborde a 320 px.
-### Verificación sugerida
-Spec E2E nuevo a 320/390/1280 px, `home.spec.js`, release gate.
+**Estado: implementado. Cliente: web.** `restartNudgeCard()`: «Entreno» · «Llevas N semanas sin entrenar», una acción lima «Entrenar hoy» (`restartNudgeTrainToday()`: pospone 7 días y abre el entreno de hoy o el próximo, `nextTrainingDay()`; con pausa de seguridad, Perfil). «Reiniciar el plan desde la semana 1» y «Ahora no» como enlaces, con la nota de que el historial se conserva. PWA v281. ✓ `ciclo-nuevo.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-426 - Nutrición: eliminar una comida ya registrada
 
