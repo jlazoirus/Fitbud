@@ -2471,23 +2471,4 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 
 ## REQ-426 - Nutrición: eliminar una comida ya registrada
 
-**Estado: pendiente. Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
-
-### Origen
-Jonathan y Claudia, 2026-12-20: una comida registrada no se puede eliminar, solo marcar o desmarcar.
-### Problema
-Registrada, la tarjeta solo ofrece «✓ Registrada»; «···» no tiene «Eliminar» y oculta «Saltar». Desmarcar deja lo registrado a mano como comida pendiente. Los extras sí se eliminan (`delExtra()`). Verificado con mocks.
-### Causa raíz
-`openMealMore()` (`app/index.html:12920`) ofrece «Saltar» solo con `!ms.done` y `skipMeal()` (`:3141`) rechaza registradas; no hay acción que quite registro y contenido.
-### Objetivo
-Deshacer por completo un registro hecho por error.
-### Alcance
-«Eliminar registro» en «···» con confirmación: quita `done` y lo registrado a mano (como `revertMeal()`); opción «No la haré hoy» para saltarla. Totales, Hoy y «Esta semana» se recalculan; sincroniza por `day_log`. Aviso con «Deshacer».
-### Fuera de alcance
-Días futuros; días fuera de la ventana de corrección (REQ-23).
-### Riesgos
-Borrar por error: confirmación y «Deshacer».
-### Criterios de aceptación
-Almuerzo registrado y eliminado: sin registrar, con el plato del plan y sin sus kcal en el día. Registro a mano eliminado: vuelve al plan. «No la haré hoy»: saltada. «Deshacer» restaura.
-### Verificación sugerida
-`comida-tarjeta.spec.js` ampliado, `hoy-semana.spec.js`, release gate.
+**Estado: implementado. Cliente: web.** En «···» de una comida registrada, «Eliminar registro» (`openDeleteMealRecord()`/`deleteMealRecord()`): confirma, quita `done` y lo registrado a mano (`revertMealState()`, extraído de `revertMeal()`) y ofrece «Eliminar y no la haré hoy». El aviso trae «Deshacer» (`toast()` acepta `action`). PWA v282. ✓ `comida-tarjeta.spec.js`. Detalle en `docs/requirements-history.md`.

@@ -221,3 +221,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - `restartNudgeCard()` con una sola acción lima «Entrenar hoy» (`restartNudgeTrainToday()`, `nextTrainingDay()`); reinicio y «Ahora no» como enlaces. SW v281.
 - Verificación: `ciclo-nuevo.spec.js` (nuevos casos a 320/390/1280, «Ahora no», reinicio y pausa de seguridad), `home`, `avisos`, `plan-weeks`, `racha`, `rutina-plan-nuevo`; detector impeccable limpio.
 - Aprendizaje: con la pausa de seguridad, Hoy puede priorizar otro mensaje; el aviso sigue en Avisos.
+
+### 2026-12-21T10:40Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-426
+- Segundo commit del pedido (REQ-425 fue `5890a24`). «Eliminar registro» en «···» de una comida registrada, con confirmación, «Eliminar y no la haré hoy» y «Deshacer» en el aviso (`toast()` admite `action`). `revertMealState()` sale de `revertMeal()` sin cambiar su comportamiento. SW v282.
+- Verificación: `comida-tarjeta.spec.js` (2 casos nuevos), `nutricion`, `hoy-semana`, `sustitucion`, `textos`; detector impeccable y `validate-css-tokens` limpios.
+- Aprendizaje: `registro-extra-visible.spec.js` escribe en `/Users/jonathan/.fitbros/qa-archive/req-330` y falla fuera del Mac (ENOENT), no por la app.
