@@ -135,3 +135,45 @@ test("la tarjeta cabe sin desbordar (320, 390, 1280)", async ({ page, context })
   }
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });
+
+// REQ-426: una comida registrada por error se puede eliminar del todo, con «Deshacer».
+test("eliminar el registro de una comida del plan y deshacerlo", async ({ page, context }) => {
+  const { errors, card, overlay } = await setup(page, context, { almuerzo: { ...planned(), done: true } });
+  const kcal = () => page.evaluate(() => Math.round(dayTotals(todayStr()).t.kcal));
+  expect(await kcal()).toBe(495);
+  await card.getByRole("button", { name: "Más opciones de Almuerzo" }).click();
+  await expect(overlay.getByRole("button", { name: /Saltar esta comida/ })).toHaveCount(0);
+  await overlay.getByRole("button", { name: /Eliminar registro/ }).click();
+  await expect(overlay).toContainText("Deja de contar en tus calorías");
+  await overlay.getByRole("button", { name: "Eliminar registro", exact: true }).click();
+  await expect(overlay).toHaveCount(0);
+  const after = await meal(page);
+  expect(after.done).toBe(false);
+  expect(after.ovr.name).toBe("Bowl de pollo"); // el plato del plan sigue
+  expect(await kcal()).toBe(0);
+  await expect(card.getByRole("button", { name: "Registrar Almuerzo", exact: true })).toBeVisible();
+  const toast = page.locator("#toast");
+  await expect(toast).toContainText("Registro eliminado.");
+  await toast.getByRole("button", { name: "Deshacer", exact: true }).click();
+  expect((await meal(page)).done).toBe(true);
+  expect(await kcal()).toBe(495);
+  expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
+});
+
+test("eliminar lo registrado a mano vuelve al plan; «no la haré hoy» la deja saltada", async ({ page, context }) => {
+  const own = { done: true, ovr: { name: "Sánguche de pollo", kcal: 610, p: 32, c: 60, f: 24, userSet: true } };
+  const { overlay } = await setup(page, context, { almuerzo: own });
+  const card = page.locator(".meal-card", { hasText: "Sánguche de pollo" });
+  await card.getByRole("button", { name: "Más opciones de Almuerzo" }).click();
+  await overlay.getByRole("button", { name: /Eliminar registro/ }).click();
+  await expect(overlay).toContainText("vuelve lo que tenía tu plan");
+  await overlay.getByRole("button", { name: "Eliminar y no la haré hoy", exact: true }).click();
+  const after = await meal(page);
+  expect(after.done).toBe(false);
+  expect(after.ovr).toBeUndefined();
+  expect(after.skipped).toBe(true);
+  await expect(page.locator(".meal.skipped")).toContainText("Saltada");
+  await expect(page.locator("#app")).not.toContainText("Sánguche de pollo");
+  // Queda en el registro del día para sincronizar.
+  expect(await page.evaluate(() => (dayState(todayStr()).contingencyLog || []).some((e) => e.type === "meal_revert" && e.id === "almuerzo"))).toBe(true);
+});

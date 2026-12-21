@@ -14407,6 +14407,29 @@ Con 14+ días sin entrenar: una acción lima que abre Entreno y oculta el aviso 
 ### Verificación sugerida
 Spec E2E nuevo a 320/390/1280 px, `home.spec.js`, release gate.
 
+## REQ-426 - Nutrición: eliminar una comida ya registrada
+
+**Estado: implementado (2026-12-21). Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
+
+### Origen
+Jonathan y Claudia, 2026-12-20: una comida registrada no se puede eliminar, solo marcar o desmarcar.
+### Problema
+Registrada, la tarjeta solo ofrece «✓ Registrada»; «···» no tiene «Eliminar» y oculta «Saltar». Desmarcar deja lo registrado a mano como comida pendiente. Los extras sí se eliminan (`delExtra()`). Verificado con mocks.
+### Causa raíz
+`openMealMore()` (`app/index.html:12920`) ofrece «Saltar» solo con `!ms.done` y `skipMeal()` (`:3141`) rechaza registradas; no hay acción que quite registro y contenido.
+### Objetivo
+Deshacer por completo un registro hecho por error.
+### Alcance
+«Eliminar registro» en «···» con confirmación: quita `done` y lo registrado a mano (como `revertMeal()`); opción «No la haré hoy» para saltarla. Totales, Hoy y «Esta semana» se recalculan; sincroniza por `day_log`. Aviso con «Deshacer».
+### Fuera de alcance
+Días futuros; días fuera de la ventana de corrección (REQ-23).
+### Riesgos
+Borrar por error: confirmación y «Deshacer».
+### Criterios de aceptación
+Almuerzo registrado y eliminado: sin registrar, con el plato del plan y sin sus kcal en el día. Registro a mano eliminado: vuelve al plan. «No la haré hoy»: saltada. «Deshacer» restaura.
+### Verificación sugerida
+`comida-tarjeta.spec.js` ampliado, `hoy-semana.spec.js`, release gate.
+
 ### REQ-385 - Onboarding: entrenar sin fuerza es una opción más
 
 **Estado: implementado.** Detalle: `docs/onboarding/2026-11-11-feedback.md`.
