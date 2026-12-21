@@ -11,6 +11,7 @@ Produce piezas cortas para @evolv (Instagram, TikTok, YouTube Shorts), las revis
 
 | Qué | Dónde |
 |---|---|
+| Lineamientos y backlog de piezas (lo corrige la persona revisora) | https://claude.ai/artifact/WvpNnTieoBvhfEuFRcNJNL |
 | Hoja de historial de métricas | [Google Sheets](https://docs.google.com/spreadsheets/d/1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0/edit), ID `1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0`, pestaña `Untitled` |
 | Documento de estrategia (pilares, series, metas, "Medición y ajuste") | https://claude.ai/artifact/Ludo5o1aKXhuLpLbPtn7mv |
 | Metricool | brandId `7991494`, zona `America/Lima` |
@@ -19,6 +20,16 @@ Produce piezas cortas para @evolv (Instagram, TikTok, YouTube Shorts), las revis
 | Scripts | `scripts/social/` (este repo) |
 
 Columnas de la hoja (A–Q): `semana_inicio, red, pieza, fecha_publicacion, pilar_serie, gancho, vistas, alcance, tiempo_promedio_s, visto_completo_pct, me_gusta, comentarios, compartidos, guardados, visitas_perfil, seguidores_nuevos, decision`. Una fila por pieza y red; YouTube va en una fila por semana porque Metricool no da datos por video.
+
+## 0. Antes de generar: lineamientos y backlog
+
+El documento [Lineamientos y backlog de piezas](https://claude.ai/artifact/WvpNnTieoBvhfEuFRcNJNL) manda sobre este archivo. Léelo completo, con sus comentarios, antes de generar o programar cualquier pieza (herramientas de Claude Docs: `read` del documento y luego de su pestaña).
+
+- Si la tarea "Revisión de lineamientos cerrada" no está marcada, **no generes piezas nuevas**: dile al usuario qué está pendiente de revisión y detente. La revisión semanal de métricas sí corre.
+- Solo se generan las filas en estado **Aprobada**. Las de **Cambios pedidos** se rehacen siguiendo sus notas. **Propuesta** y **Descartada** no se tocan.
+- Si un lineamiento del documento contradice una regla de este archivo, gana el documento.
+- Al programar una pieza, cambia su estado a **Programada** y anota fecha y hora en la fila. Una pieza nueva que propongas entra como **Propuesta**, nunca como Aprobada.
+- Si la persona revisora pasa una pieza **Programada** a Cambios pedidos o Descartada, pásala a borrador en Metricool.
 
 ## Reglas que no se rompen
 

@@ -107,7 +107,7 @@ El selector del auditor rota el journey automáticamente (estado en `.git/fitbro
 
 ## Contenido de redes: skill evolv-contenido
 
-`.claude/skills/evolv-contenido/SKILL.md` es el agente que produce, revisa cuadro por cuadro y programa las piezas de Instagram, TikTok y YouTube, y corre la revisión semanal. Usa los scripts de `scripts/social/` (`clip-gate.sh`, `overlay.cjs`, `compose.sh`, `frame-sheets.sh`). La hoja de métricas es [Google Sheets](https://docs.google.com/spreadsheets/d/1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0/edit). No toca código de la app.
+`.claude/skills/evolv-contenido/SKILL.md` es el agente que produce, revisa cuadro por cuadro y programa las piezas de Instagram, TikTok y YouTube, y corre la revisión semanal. Usa los scripts de `scripts/social/` (`clip-gate.sh`, `overlay.cjs`, `compose.sh`, `frame-sheets.sh`). La hoja de métricas es [Google Sheets](https://docs.google.com/spreadsheets/d/1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0/edit). Antes de generar, lee el documento [Lineamientos y backlog de piezas](https://claude.ai/artifact/WvpNnTieoBvhfEuFRcNJNL): solo se generan piezas en estado Aprobada. No toca código de la app.
 
 ## Diseño de interfaz: skill impeccable
 
