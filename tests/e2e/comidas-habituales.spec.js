@@ -1,6 +1,5 @@
-// REQ-360: tras una semana de registros, "Preparar mi semana" repite lo que el
-// usuario come en cada franja los días que llega a su meta (si siempre desayuna
-// lo mismo, se le sugiere lo mismo). Red simulada (el coach responde con el mock
+// REQ-360/412: "Preparar mi semana" repite lo que el usuario come en cada franja
+// (si siempre desayuna lo mismo, se le sugiere lo mismo) y evita lo que no cumple. Red simulada (el coach responde con el mock
 // de helpers.js); cero llamadas pagadas.
 import { test, expect } from "@playwright/test";
 import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, USER_ID, collectConsoleErrors } from "./helpers.js";
@@ -80,19 +79,63 @@ for(const [width,offlineCoach] of [[320,true],[390,false],[1280,true]])test(`una
   expect(errors).toEqual([]);
 });
 
-test("los días que no llegaron a la meta no enseñan hábitos",async({page,context})=>{
-  const {prompts,errors}=await boot(page,context,{days:history({onTarget:false}),offlineCoach:true});
-  const learned=await page.evaluate(()=>habitualMealsForGeneration());
-  expect(learned.ready).toBe(false);
-  expect(learned.qualifiedDays).toBe(0);
-  await prepareWeek(page);
-  await expect(page.locator('#genwOut [data-habit="1"]')).toHaveCount(0);
+test("REQ-412: los días fuera de meta también enseñan hábitos",async({page,context})=>{
+  const {prompts,errors}=await boot(page,context,{days:history({onTarget:false}).slice(0,3),offlineCoach:true});
+  expect(await page.evaluate(()=>habitualMealsForGeneration().bySlot.desayuno.nombre)).toBe("Avena con palta");
+  expect(new Set(await prepareWeek(page))).toEqual(new Set(["Avena con palta"]));
   expect(prompts).toEqual([]);expect(errors).toEqual([]);
 });
 
-test("menos de una semana de registros todavía no repite comidas",async({page,context})=>{
-  const {errors}=await boot(page,context,{days:history().slice(0,5)});
-  expect(await page.evaluate(()=>habitualMealsForGeneration().ready)).toBe(false);
+// Cuatro desayunos con avena sugerida: uno cumplido, uno saltado y dos reemplazados por pan con huevo.
+const oats=byId(102),suggestedOats={name:oats.name,dishSlug:oats.slug};
+const bread={name:"Pan con huevo",kcal:420,p:22,c:40,f:16,userSet:true,suggested:suggestedOats};
+const unfulfilled=()=>[
+  row(daysFromToday(-1),{desayuno:{done:true,ovr:bread},cena:eaten(103,700,50,70,20)}),
+  row(daysFromToday(-2),{desayuno:{done:true,ovr:bread},cena:eaten(104,700,50,70,20)}),
+  row(daysFromToday(-3),{desayuno:{done:false,skipped:true,ovr:{...eaten(102,450,15,60,15).ovr}}}),
+  row(daysFromToday(-4),{desayuno:eaten(102,450,15,60,15)}),
+];
+for(const [width,offlineCoach] of [[320,true],[390,false],[1280,true]])test(`REQ-412: lo que no cumples no vuelve y su reemplazo sí (${width}px, ${offlineCoach?"motor local":"coach"})`,async({page,context})=>{
+  await page.setViewportSize({width,height:900});
+  const {prompts,errors,calls}=await boot(page,context,{days:unfulfilled(),offlineCoach});
+  expect(await page.evaluate(()=>pausedMealsForGeneration())).toEqual({desayuno:[oats.slug]});
+  expect(new Set(await prepareWeek(page))).toEqual(new Set(["Pan con huevo"]));
+  if(!offlineCoach)expect(prompts.find(p=>p.includes("No sugieras estos platos"))).toContain(`desayuno: ${oats.name}`);
+  // La pausa no se guarda en el perfil.
+  expect(await page.evaluate(()=>JSON.stringify(profile.prefs).includes("avena-platano"))).toBe(false);
+  // Ninguna medición lleva nombres de comida.
+  expect(JSON.stringify(calls.filter(c=>/event/.test(c.table||"")))).not.toMatch(/Avena|Pan con huevo/);
+  expect(errors).toEqual([]);
+});
+
+test("REQ-412: reemplazar una comida del menú recuerda lo sugerido y elegirlo a mano levanta la pausa",async({page,context})=>{
+  const {errors}=await boot(page,context,{days:unfulfilled(),offlineCoach:true});
+  const out=await page.evaluate(({oats})=>{
+    const ds=todayStr(),ms=mealState(ds,"desayuno");
+    ms.ovr={name:"Yogur con plátano",dishSlug:"yogur-platano",kcal:400,p:20,c:50,f:10,gen:true};
+    applyMealSubstitution(ds,"desayuno",{name:"Pan con huevo",kcal:420,p:22,c:40,f:16},true);
+    const first=ms.ovr.suggested;
+    // Cambiar otra vez conserva la sugerencia original; volver a ella la borra.
+    applyMealSubstitution(ds,"desayuno",{name:"Tamal",kcal:420,p:22,c:40,f:16},true);
+    const second=ms.ovr.suggested;
+    applyMealSubstitution(ds,"desayuno",{name:"Yogur con plátano",kcal:300,p:15,c:40,f:8},true);
+    const back=ms.ovr.suggested;
+    const before=pausedMealsForGeneration();
+    mealState(addDays(ds,1),"desayuno").ovr={name:oats.name,dishName:oats.name,userSet:true};
+    return{first,second,back,before,after:pausedMealsForGeneration()};
+  },{oats});
+  expect(out.first).toEqual({name:"Yogur con plátano",dishSlug:"yogur-platano"});
+  expect(out.second).toEqual(out.first);
+  expect(out.back).toBeUndefined();
+  expect(out.before).toEqual({desayuno:[oats.slug]});
+  expect(out.after).toEqual({});
+  expect(errors).toEqual([]);
+});
+
+test("REQ-412: un plato vetado no vuelve aunque sea el reemplazo de siempre",async({page,context})=>{
+  const {errors}=await boot(page,context,{days:unfulfilled(),offlineCoach:true,prefs:{dislikedIngredients:"huevo"}});
+  const breakfasts=await prepareWeek(page);
+  expect(breakfasts).not.toContain("Pan con huevo");expect(breakfasts).not.toContain(oats.name);
   expect(errors).toEqual([]);
 });
 

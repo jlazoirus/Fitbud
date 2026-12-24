@@ -10203,7 +10203,7 @@ function applyCoachAction(msgId){
   }else if(a.tipo==="cambiar_plato"){
     const ms=mealState(ds,decision.meal.id);
     const prev=ms.ovr?ms.ovr.name:null;
-    ms.ovr={name:decision.dish.name,dishName:decision.dish.name,userSet:true};
+    ms.ovr=keepSuggestedMeal(ms.ovr,{name:decision.dish.name,dishName:decision.dish.name,userSet:true});
     addContingencyEntry(ds,{type:"coach_meal_change",id:decision.meal.id,reason:"coach_action",chosen:decision.dish.name,prev});
     commitDay(ds);
     toast("Comida actualizada");
@@ -12595,7 +12595,7 @@ function applyReplace(ds,id,i,reason){
   const{options}=window._replaceOpts;const o=options[i];const ms=mealState(ds,id);
   const prev=ms.ovr?ms.ovr.name:null;
   delete ms.menuUnavailable;
-  ms.ovr={name:o.name,dishName:o.dishName||null,userSet:true};
+  ms.ovr=keepSuggestedMeal(ms.ovr,{name:o.name,dishName:o.dishName||null,userSet:true});
   if(reason)ms.ovr.contingencyReason=reason;
   addContingencyEntry(ds,{type:"meal_replace",id,reason:reason||null,chosen:o.name,prev});
   const scope=(document.querySelector("input[name='replScope']:checked")||{}).value||"day";
@@ -12640,7 +12640,7 @@ function propagateMealOverride(ds,id,ovr){
   const w=weekOf(ds,planPrefsForDate(ds))||weekOf(ds)||(WEEKS&&WEEKS[0]);if(!w)return;
   weekDays(w).filter(d=>d>ds).forEach(d=>{
     const day=buildDay(d);if(!day.meals.find(m=>m.id===id))return;
-    const ms=mealState(d,id);if(!ms.done){ms.ovr=Object.assign({},ovr);commitDay(d);}
+    const ms=mealState(d,id);if(!ms.done){const{suggested,...next}=ovr;ms.ovr=keepSuggestedMeal(ms.ovr,next);commitDay(d);}
   });
 }
 function openMealContingency(ds,id){
@@ -12932,7 +12932,7 @@ function applyChangeMeal(i){
     }
   }
   delete ms.menuUnavailable;
-  ms.ovr=newOvr;
+  ms.ovr=keepSuggestedMeal(ms.ovr,newOvr);
   // Rebalanceo de comidas futuras (REQ-83) — conectado a finalizeNutritionDay()
   // (REQ-142): la comida cambiada y todo lo demás quedan lockedMeals, las
   // futuras candidatas entran como proposal (conservan plato) y
@@ -12954,7 +12954,7 @@ function applyChangeMeal(i){
     ];
     const futureProposal=[...futureCurrent.values()];
     const finalized=nd.finalizeNutritionDay&&DB.loaded
-      ?finalizeDayWithGate(ds,day,target,prefs,futureProposal,{lockedMeals})
+      ?finalizeDayWithGate(ds,day,target,prefs,futureProposal,{lockedMeals,keepPaused:true})
       :null;
     if(finalized&&Array.isArray(finalized.comidas)){
       ranked_item.futureMeals.forEach(fm=>{
@@ -14096,8 +14096,8 @@ function applyMealSubstitution(ds,id,v,eaten){
   const before=mealValue(b,ms);
   const prev={ovr:ms.ovr?JSON.parse(JSON.stringify(ms.ovr)):null,done:!!ms.done,skipped:!!ms.skipped};
   delete ms.menuUnavailable;
-  ms.ovr=Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},
-    v.macrosUnknown?{macrosUnknown:true}:{},v.nutritionMeta?{nutritionMeta:v.nutritionMeta}:{},v.components?{components:v.components}:{});
+  ms.ovr=keepSuggestedMeal(ms.ovr,Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},
+    v.macrosUnknown?{macrosUnknown:true}:{},v.nutritionMeta?{nutritionMeta:v.nutritionMeta}:{},v.components?{components:v.components}:{}));
   ms.done=!!eaten;delete ms.skipped;
   ms.subst={at:new Date().toISOString(),prev,sig:substSignature(ms)};
   addContingencyEntry(ds,{type:"meal_replace",id,reason:"logged_instead",prev:{name:before.name||null,kcal:mealHasContent(before)?before.kcal:null},chosen:{name:v.name,kcal:v.kcal},rebalanced:[]});
@@ -14289,7 +14289,7 @@ function saveEditor(){
     commitDay(e.ds);closeModal();render();toast("Comida reemplazada · puedes deshacerlo en la comida");
     return;
   }
-  if(e.kind==="meal"){const ms=mealState(e.ds,e.id);delete ms.menuUnavailable;ms.ovr=Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},portion!==1?{portion}:{},v.macrosUnknown?{macrosUnknown:true}:{},meta?{nutritionMeta:meta}:{},components.length?{components}:{});}
+  if(e.kind==="meal"){const ms=mealState(e.ds,e.id);delete ms.menuUnavailable;ms.ovr=keepSuggestedMeal(ms.ovr,Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},portion!==1?{portion}:{},v.macrosUnknown?{macrosUnknown:true}:{},meta?{nutritionMeta:meta}:{},components.length?{components}:{}));}
   else if(e.kind==="extra"){const d=dayState(e.ds);if(e.extraIdx!=null){const x=Object.assign(d.extras[e.extraIdx],v);if(portion===1)delete x.portion;if(!v.macrosUnknown)delete x.macrosUnknown;if(!components.length)delete x.components;}else d.extras.push(Object.assign({done:true,oid:nextExtraOid(d)},v));}
   commitDay(e.ds);closeModal();render();toast("Guardado");
 }
@@ -14397,7 +14397,7 @@ function coachHardRestrictions(){
 // Bump a 11 — referencia de platos rotada por usuario y regla de variedad de cocina.
 // REQ-254: bump a 12 — el prompt incluye el nivel de cocina y los platos se filtran por cooking_level.
 // REQ-360: hábitos; REQ-377: variedad; REQ-378: consejos simples en conversación.
-const COACH_PROMPT_VERSION=16;
+const COACH_PROMPT_VERSION=17;
 function coachCompatibilityContext(action){
   const p=migrateProfilePrefs((profile&&profile.prefs)||{});
   const target=effectiveDayTarget(p);
@@ -14414,6 +14414,7 @@ function coachCompatibilityContext(action){
       blockedDishes:(Array.isArray(p.blockedDishes)?p.blockedDishes:[]).map(b=>b&&b.key).sort(),
       // REQ-360: un hábito nuevo o distinto no debe reutilizar un menú preparado sin él.
       habitualMeals:Object.entries(habitualMealsForGeneration().bySlot||{}).map(([slot,h])=>slot+":"+(h.dishSlug||coachKey(h.nombre))).sort(),
+      pausedMeals:Object.entries(pausedMealsForGeneration()).map(([slot,keys])=>slot+":"+keys.join(",")).sort(),
     },
     training:{
       primarySport:p.primarySport,plannedPrimarySport:effectiveTrainingPrimarySport(p),
@@ -14563,9 +14564,22 @@ function recentDishSlugs(ds,daysBack){
   }
   return used;
 }
-// REQ-360: comidas habituales aprendidas de los días (antes de hoy) que llegaron a la
-// meta. Tras una semana con registros, el menú nuevo repite el plato que el usuario
-// suele comer en cada franja esos días. Privado: se calcula en el dispositivo desde
+// REQ-412: al reemplazar una comida se conserva qué se había sugerido, para saber qué
+// platos no se cumplen. Volver al mismo plato o ajustar su porción no es un reemplazo.
+function keepSuggestedMeal(prev,next){
+  const from=prev&&(prev.userSet?prev.suggested:prev.name?{name:prev.name,...(prev.dishSlug?{dishSlug:prev.dishSlug}:{})}:null);
+  return from&&coachKey(from.name)!==coachKey(next.name)?{...next,suggested:from}:next;
+}
+// Lo sugerido en una franja antes de que el usuario la cambiara (menú aplicado o plan).
+function suggestedMealOf(b,ms){
+  const o=ms&&ms.ovr;
+  if(o&&!o.userSet)return o.name?{name:o.name,dishSlug:habitualMealSlug(b,ms,mealValue(b,ms))}:null;
+  if(o&&o.suggested)return{name:o.suggested.name,dishSlug:o.suggested.dishSlug||habitualMealSlug({},null,o.suggested)};
+  return b.name?{name:b.name,dishSlug:b.dishSlug||habitualMealSlug({},null,b)}:null;
+}
+// REQ-360/412: comidas habituales aprendidas de lo registrado en los 28 días antes de
+// hoy, y platos sugeridos que no se cumplen (en pausa para esa franja). El menú nuevo
+// repite lo primero y evita lo segundo. Privado: se calcula en el dispositivo desde
 // day_log y no se guarda ni se envía a analytics.
 let _habitCache={key:"",value:null};
 function habitualMealSlug(b,ms,v){
@@ -14585,19 +14599,47 @@ function habitualMealsHistory(windowDays){
   const today=todayStr(),rows=[];
   for(let i=1;i<=windowDays;i++){
     const ds=addDays(today,-i),st=S.days&&S.days[ds];
-    if(!st||!st.meals||!Object.values(st.meals).some(m=>m&&m.done))continue;
+    if(!st||!st.meals||!Object.values(st.meals).some(m=>m&&(m.done||m.skipped||m.ovr&&m.ovr.userSet)))continue;
     try{
-      const day=buildDay(ds),meals=[];
+      const day=buildDay(ds),meals=[],missed=[],chosen=[];
       day.meals.forEach(b=>{
-        const ms=st.meals[b.id];if(!ms||!ms.done)return;
-        const v=mealValue(b,ms);if(!mealHasContent(v)||!v.name)return;
+        const ms=st.meals[b.id];if(!ms)return;
+        const v=mealValue(b,ms),userSet=!!(ms.ovr&&ms.ovr.userSet),suggested=suggestedMealOf(b,ms);
+        const replaced=userSet&&!!v.name&&!!suggested&&coachKey(suggested.name)!==coachKey(v.name);
+        if(suggested&&(replaced||ms.skipped&&!userSet))missed.push({slot_id:b.id,nombre:suggested.name,dishSlug:suggested.dishSlug});
+        if(userSet&&v.name&&!ms.skipped)chosen.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v)});
+        if(!ms.done||!mealHasContent(v)||!v.name)return;
         const own=ms.ovr&&normalizeComponents(ms.ovr.components).length?componentLinesForHabits(ms.ovr.components):[];
-        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own});
+        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own,...(replaced?{replaced:true}:{})});
       });
-      if(meals.length)rows.push({date:ds,meals,totals:dayTotals(ds).t,target:day.target});
+      if(meals.length||missed.length||chosen.length)rows.push({date:ds,meals,missed,chosen,totals:dayTotals(ds).t,target:day.target});
     }catch(_){/* un día ilegible no impide aprender del resto */}
   }
   return rows;
+}
+// Platos puestos a mano para hoy o los próximos días: levantan la pausa enseguida.
+function upcomingChosenMeals(){
+  const today=todayStr(),rows=[];
+  for(let i=0;i<14;i++){
+    const ds=addDays(today,i),st=S.days&&S.days[ds];
+    const chosen=Object.entries((st&&st.meals)||{}).filter(([,ms])=>ms&&!ms.skipped&&ms.ovr&&ms.ovr.userSet&&ms.ovr.name)
+      .map(([slot,ms])=>({slot_id:slot,nombre:ms.ovr.name,dishSlug:habitualMealSlug({},ms,ms.ovr)}));
+    if(chosen.length)rows.push({date:ds,chosen});
+  }
+  return rows;
+}
+// REQ-412: {franja:[clave]} de lo sugerido que se salta o se reemplaza.
+function pausedMealsForGeneration(){
+  const learned=learnedMealsFromLog();
+  return learned?learned.paused:{};
+}
+function pausedMealNames(){
+  const out={};
+  Object.entries(pausedMealsForGeneration()).forEach(([slot,keys])=>{
+    const names=keys.map(key=>{const dish=(DB.dishes||[]).find(d=>dishBlockKey(d)===key);return dish&&dish.name;}).filter(Boolean);
+    if(names.length)out[slot]=names;
+  });
+  return out;
 }
 // REQ-406: hasta aplicar el primer menú tras «Tus primeros días», los hábitos
 // salen de los días completos del periodo (modo intake) y los cambios aceptados
@@ -14616,7 +14658,7 @@ function intakeFirstMenuHabits(){
   // REQ-411: desde el historial, la ventana son siempre los últimos 28 días.
   const days=s.source==="history"?intakeCompleteDaysBetween(addDays(today,-INTAKE_HISTORY_DAYS),today):intakeCompleteDaysBetween(s.startedAt,end);
   if(!days.length)return null;
-  const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake"});
+  const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake",paused:pausedMealsForGeneration()});
   return {...nd.applyIntakeChanges(learned,s.accepted),loggedDays:learned.loggedDays,qualifiedDays:learned.qualifiedDays,intake:true};
 }
 function intakeAdjustments(){const h=intakeFirstMenuHabits();return h?h.adjust:[];}
@@ -14625,18 +14667,20 @@ function withIntakeAdjustments(comidas){
   return adjust.length&&nd&&nd.applyIntakeAdjustments?nd.applyIntakeAdjustments(comidas,adjust):comidas;
 }
 function habitualMealsForGeneration(){
+  return intakeFirstMenuHabits()||learnedMealsFromLog()||{ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
+}
+function learnedMealsFromLog(){
   const nd=window.FITBUD_NUTRITION_DOMAIN;
-  const empty={ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
-  const intake=intakeFirstMenuHabits();
-  if(intake)return intake;
-  if(!nd||!nd.learnHabitualMeals||!S||!S.days)return empty;
+  if(!nd||!nd.learnHabitualMeals||!S||!S.days)return null;
   const windowDays=(nd.HABIT_RULES&&nd.HABIT_RULES.windowDays)||28;
   const today=todayStr();
   const sig=[];
   for(let i=1;i<=windowDays;i++){const st=S.days[addDays(today,-i)];if(st&&st.meals)sig.push(stableJson(st.meals));}
+  const upcoming=upcomingChosenMeals();sig.push(stableJson(upcoming));
   const key=[uid()||"",today,DB.loaded?(DB.dishes||[]).length:0,stableJson(effectiveDayTarget()),hashText(sig.join("|"))].join(":");
   if(_habitCache.key===key&&_habitCache.value)return _habitCache.value;
-  const value=nd.learnHabitualMeals(habitualMealsHistory(windowDays));
+  const history=habitualMealsHistory(windowDays),paused=nd.pausedSuggestions([...history,...upcoming]);
+  const value={...nd.learnHabitualMeals(history,{paused}),paused};
   _habitCache={key,value};
   return value;
 }
@@ -14719,8 +14763,9 @@ function finalizeDayWithGate(ds,day,target,prefs,proposalComidas,extra){
     workoutContext:opts.workoutContext,
     prevDayUsed:opts.prevDayUsed||recentDishSlugs(ds,1),
     recentUsed:opts.recentUsed||recentDishSlugs(ds,3),
-    // REQ-360: los días futuros repiten lo que el usuario come en cada franja cuando cumple su meta.
+    // REQ-360/412: los días futuros repiten lo que el usuario come en cada franja y evitan lo que no cumple.
     habitualBySlot:withHabits?habitualBySlotForPrefs(prefs):null,
+    pausedBySlot:ds>=todayStr()&&!opts.keepPaused?pausedMealsForGeneration():null,
   };
   return nd.finalizeNutritionDay(ctx);
 }
@@ -15657,13 +15702,15 @@ async function generateOneDay(ds,coachRequest){
   const slotArchetypesLine=slotArchetypePromptLines(slotTargets);
   // REQ-131: referencia filtrada por slot, no lista mezclada de cualquier momento.
   const dishList=slotDishReferenceLines(slotTargets,prefs,ds);
-  // REQ-360: lo que el usuario come en cada franja los días que llega a su meta se
+  // REQ-360/412: lo que el usuario come de verdad en cada franja se
   // pide como base del menú, y deja de figurar entre las comidas a no repetir.
   const habits=habitualBySlotForPrefs(prefs);
   const habitNames=new Set(habits?Object.values(habits).map(h=>coachKey(h.nombre)):[]);
   const recent=[...recentMealNames(ds,5),...((coachRequest&&coachRequest.draftDays)||[]).flatMap(d=>(d.comidas||[]).map(c=>c.nombre))].filter(n=>!habitNames.has(coachKey(n)));
   const habitList=habits?Object.entries(habits).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,h])=>`${slot}: ${h.nombre}`):[];
-  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?(nutritionIntakeState().source==="history"?"en sus últimos días registrados":"en sus primeros días registrados"):"en los días que cumplió su meta"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?(nutritionIntakeState().source==="history"?"en sus últimos días registrados":"en sus primeros días registrados"):"en las últimas semanas"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const pausedList=Object.entries(pausedMealNames()).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,names])=>`${slot}: ${names.join(", ")}`);
+  const pausedLine=pausedList.length?`\nNo sugieras estos platos en su franja, el usuario los salta o los cambia: ${pausedList.join(" | ")}.`:"";
   const lp=(profile&&profile.prefs&&profile.prefs.learnedPatterns)||null;
   const learnedLine=lp&&lp.topIngredients&&lp.topIngredients.length?`\nEl usuario suele disfrutar ingredientes como: ${lp.topIngredients.join(", ")}. Incorpóralos cuando encajen con las metas.`:"";
   const likesLine=coachLikesLine(prefs);
@@ -15696,7 +15743,7 @@ ${slotArchetypesLine}
 ${cookCtx}${hardResLine}${vegLine}${animalLine}${fruitLine}${highProtLine}${likesLine}${blockedLine}
 Referencia de platos compatibles por slot (elige ideas del slot correspondiente; no uses platos listados en otro slot):
 ${dishList}.
-Comidas de días recientes a NO repetir: ${recent.join(" | ")||"(ninguna)"}${learnedLine}.${habitLine}
+Comidas de días recientes a NO repetir: ${recent.join(" | ")||"(ninguna)"}${learnedLine}.${habitLine}${pausedLine}
 Ajusta los gramos para que cada comida quede cerca del presupuesto de su slot (arriba) y la suma del día quede a ±50 kcal de ${target.kcal} kcal. El sistema recalcula los macros con su base de alimentos y hace el ajuste fino de porciones, pero parte de tus gramos: no entregues un día muy por debajo o por encima de la meta.
 Cada comida lleva ingredientes reales con gramos razonables para esa composición.
 PROHIBIDO inventar nombres genéricos o ficticios como "Desayuno práctica", "Alimento compatible", "Bowl práctico" o similares. Cada comida debe tener un nombre descriptivo real (ej. "Avena proteica con frutos rojos") y cada ingrediente debe ser un alimento real (ej. "Avena", "Proteína en polvo", "Tofu firme").
@@ -15827,7 +15874,7 @@ function generateDeterministicWeek(w,days){
   const target=effectiveDayTarget();
   const prefs=migrateProfilePrefs((profile&&profile.prefs)||{});
   const history=weekDraftVariety(days[0],window._genWeek&&window._genWeek.daysData);
-  const result=nd.planNutritionWeek({prefs,dayTarget:target,catalog:DB,numDays:days.length,startDate:days[0],varietySeed:uid()||"",habitualBySlot:habitualBySlotForPrefs(prefs),recentUsed:history.recentUsed});
+  const result=nd.planNutritionWeek({prefs,dayTarget:target,catalog:DB,numDays:days.length,startDate:days[0],varietySeed:uid()||"",habitualBySlot:habitualBySlotForPrefs(prefs),pausedBySlot:pausedMealsForGeneration(),recentUsed:history.recentUsed});
   if(!result||!result.days||!result.days.length)return null;
   // Mapear días del plan a fechas reales de la semana y cerrar cada día por
   // finalizeNutritionDay() (REQ-138) para aplicar el cierre global de macros.

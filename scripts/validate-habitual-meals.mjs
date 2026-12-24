@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// REQ-360: tras una semana con registros, el menú nuevo repite lo que el usuario
-// come en cada franja los días que llega a su meta ("si siempre desayunas lo
-// mismo, se sugiere lo mismo"), sin saltarse restricciones ni comidas registradas.
+// REQ-360/412: el menú nuevo repite lo que el usuario come en cada franja ("si
+// siempre desayunas lo mismo, se sugiere lo mismo") y evita lo que no cumple, sin saltarse restricciones ni comidas registradas.
 import assert from "node:assert/strict";
 import "../js/nutrition-pure.js";
 import "../js/nutrition-domain.js";
@@ -33,29 +32,25 @@ const avena = { nombre: "Avena, maní y coco", slug: "avena-mani-y-coco" };
 const huevos = { nombre: "Huevos revueltos", slug: "huevos-revueltos" };
 const lunches = ["Pollo con arroz", "Lomo saltado", "Ensalada de atún", "Pasta con pavo", "Quinoa con pollo", "Tacos", "Ceviche"];
 
-// ── 2. Antes de una semana no se aprende nada ────────────────────────────────
-const sixDays = Array.from({ length: 6 }, (_, i) => day(`2026-10-0${i + 1}`, hit, avena, lunches[i]));
-assert.equal(d.learnHabitualMeals(sixDays).ready, false, "con 6 días registrados aún no hay hábitos");
+// ── 2. REQ-412: basta con repetirlo 2 veces, aunque el día no quede en meta ───
+assert.equal(d.learnHabitualMeals([day("2026-10-01", miss, avena, lunches[0])]).ready, false, "una sola vez no es hábito");
+const twoDays = [day("2026-10-01", miss, avena, lunches[0]), day("2026-10-02", miss, avena, lunches[1])];
+assert.equal(d.learnHabitualMeals(twoDays).bySlot.desayuno.dishSlug, "avena-mani-y-coco", "2 de 2 desayunos fuera de meta es hábito");
 
-// ── 3. Una semana: desayuno repetido en días en meta → hábito; almuerzo variado → no ──
+// ── 3. Una semana: desayuno repetido → hábito; almuerzo variado → no ─────────
 const week = [
-  ...Array.from({ length: 5 }, (_, i) => day(`2026-10-0${i + 1}`, hit, avena, lunches[i])),
+  ...Array.from({ length: 5 }, (_, i) => day(`2026-10-0${i + 1}`, i % 2 ? hit : miss, avena, lunches[i])),
   day("2026-10-06", hit, huevos, lunches[5]),
   day("2026-10-07", miss, huevos, lunches[6]),
 ];
 const learned = d.learnHabitualMeals(week);
-assert.equal(learned.ready, true, "7 días con registros y ≥3 en meta habilitan el aprendizaje");
+assert.equal(learned.ready, true);
 assert.equal(learned.loggedDays, 7);
-assert.equal(learned.qualifiedDays, 6, "el día fuera de meta no cuenta");
 assert.equal(learned.bySlot.desayuno && learned.bySlot.desayuno.dishSlug, "avena-mani-y-coco", "el desayuno de siempre es el hábito");
 assert.equal(learned.bySlot.desayuno.count, 5);
 assert.ok(!learned.bySlot.almuerzo, "un almuerzo distinto cada día no es un hábito");
 
-// Solo cuentan los días en meta: si los días con avena no llegaron a la meta, no hay hábito.
-const avenaMisses = week.map((row, i) => i < 5 ? { ...row, totals: miss } : row);
-assert.ok(!d.learnHabitualMeals(avenaMisses).bySlot.desayuno, "lo comido en días fuera de meta no se aprende");
-
-// Menos de la mitad de los días en meta → no hay hábito.
+// Menos de la mitad de los días de la franja → no hay hábito.
 const mixed = Array.from({ length: 8 }, (_, i) => day(`2026-10-${String(i + 1).padStart(2, "0")}`, hit,
   i < 3 ? avena : { nombre: `Desayuno ${i}`, slug: null }, lunches[i % 7]));
 assert.ok(!d.learnHabitualMeals(mixed).bySlot.desayuno, "3 de 8 días no alcanza la mitad");
@@ -144,7 +139,7 @@ assert.equal(same.comidas.find(c => c.slot_id === "desayuno").habit, true, "si l
 const noHabit = d.finalizeNutritionDay({ prefs, dayTarget: target, catalog, slots, proposal, date: "2026-11-09" });
 assert.equal(noHabit.comidas.find(c => c.slot_id === "desayuno").dishSlug, "arepa-con-queso-fresco", "sin hábitos no cambia nada");
 
-console.log("REQ-360 comidas habituales de días en meta — OK");
+console.log("REQ-360 comidas habituales — OK");
 
 // ── REQ-406: primer menú tras «Tus primeros días» (modo intake) ──────────────
 {
@@ -154,7 +149,6 @@ console.log("REQ-360 comidas habituales de días en meta — OK");
     day("2026-11-18", miss, avena, "Lomo saltado"),
     day("2026-11-19", miss, huevos, "Pollo con arroz"),
   ];
-  assert.equal(d.learnHabitualMeals(intake).ready, false, "el modo normal no aprende de 3 días");
   const first = d.learnHabitualMeals(intake, { mode: "intake" });
   assert.equal(first.ready, true, "en modo intake bastan los días completos del periodo");
   assert.equal(first.bySlot.desayuno && first.bySlot.desayuno.dishSlug, "avena-mani-y-coco", "2 de 3 desayunos iguales es un hábito");
@@ -213,4 +207,45 @@ console.log("REQ-360 comidas habituales de días en meta — OK");
   assert.equal(scaled.kcal, Math.round(130 * 3 + 165 * 2.25));
   assert.equal(d.customHabitMeal({ nombre: "x" }, "almuerzo", { kcal: 500 }), null, "sin valores no hay comida");
   console.log("REQ-407 comidas propias en el menú — OK");
+}
+
+// ── REQ-412: el menú aprende de lo que se cumple ─────────────────────────────
+{
+  const b = (meal, extra) => ({ slot_id: "desayuno", nombre: meal.nombre, dishSlug: meal.slug, ...extra });
+  const at = (n, row) => ({ date: `2026-12-0${n}`, totals: miss, target, meals: [], missed: [], chosen: [], ...row });
+  // Avena sugerida 4 veces: cumplida 1, saltada 1 y reemplazada 2 por huevos.
+  const history = [
+    at(1, { meals: [b(avena)] }),
+    at(2, { missed: [b(avena)] }),
+    at(3, { missed: [b(avena)], chosen: [b(huevos)], meals: [b(huevos, { replaced: true })] }),
+    at(4, { missed: [b(avena)], chosen: [b(huevos)], meals: [b(huevos, { replaced: true })] }),
+  ];
+  const paused = d.pausedSuggestions(history);
+  assert.deepEqual(paused, { desayuno: ["avena-mani-y-coco"] }, "3 de 4 incumplidos: en pausa en su franja");
+  assert.equal(d.learnHabitualMeals(history).bySlot.desayuno.dishSlug, "huevos-revueltos", "el reemplazo repetido toma la franja");
+  // El reemplazo repetido gana aunque no llegue a la mitad de los días.
+  const spread = [...history, ...[5, 6, 7].map(n => at(n, { meals: [b({ nombre: `Desayuno ${n}`, slug: `d-${n}` })] }))];
+  assert.equal(d.learnHabitualMeals(spread).bySlot.desayuno.dishSlug, "huevos-revueltos");
+  // Umbrales: una vez, o cumplido al menos la mitad, no pausa.
+  assert.deepEqual(d.pausedSuggestions(history.slice(0, 2)), {}, "una sola vez no pausa");
+  assert.deepEqual(d.pausedSuggestions([...history.slice(0, 3), at(5, { meals: [b(avena)] })]), {}, "2 de 4 cumplidos no pausa");
+  // Elegirla a mano la devuelve, y otro tropiezo aislado no la vuelve a pausar.
+  assert.deepEqual(d.pausedSuggestions([...history, at(5, { chosen: [b(avena)] })]), {}, "elegirlo a mano levanta la pausa");
+  assert.deepEqual(d.pausedSuggestions([...history, at(5, { chosen: [b(avena)] }), at(6, { missed: [b(avena)] })]), {});
+
+  const plan = extra => d.planNutritionWeek({ prefs, dayTarget: target, catalog, startDate: "2026-12-07", varietySeed: "user-a", ...extra });
+  const breakfasts = w => w.days.map(x => x.comidas.find(c => c.slot_id === "desayuno").dishSlug);
+  // Todo lo que saldría sin pausa se pausa: ninguno vuelve y la semana sigue completa.
+  const usual = [...new Set(breakfasts(plan({})))];
+  const pausedWeek = plan({ pausedBySlot: { desayuno: usual } });
+  assert.ok(breakfasts(pausedWeek).every(slug => !usual.includes(slug)), "lo pausado no vuelve a sugerirse en su franja");
+  // Una propuesta en pausa se cambia; si no hay otra opción, se conserva.
+  const fin = d.finalizeNutritionDay({ prefs, dayTarget: target, catalog, slots, date: "2026-12-07",
+    proposal: [{ slot_id: "desayuno", nombre: avena.nombre, dishSlug: avena.slug }], pausedBySlot: paused });
+  assert.notEqual(fin.comidas.find(c => c.slot_id === "desayuno").dishSlug, avena.slug);
+  assert.ok(fin.diagnostics.some(x => x.reason === "suggestion_paused"));
+  const every = catalog.dishes.map(x => x.slug);
+  const none = d.planDeterministicNutritionDay({ prefs, dayTarget: target, catalog, date: "2026-12-07", pausedBySlot: { desayuno: every } });
+  assert.ok(none.comidas.some(c => c.slot_id === "desayuno"), "si todo está en pausa, la franja no queda vacía");
+  console.log("REQ-412 el menú aprende de lo que se cumple — OK");
 }

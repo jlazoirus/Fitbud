@@ -231,3 +231,7 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Pedido directo de Jonathan: implementar la serie REQ-411..414, un commit por REQ, en `main` con lock. Antes: PR #150 fusionado y `main` local alineado (el commit local paralelo de REQ-410 quedó en `respaldo/req-410-local`).
 - «Ya sabemos cómo comes» en Nutrición; `nutritionIntake.source:"history"` no activa el periodo. SW v283.
 - Aprendizaje: `render` crea días vacíos en `S.days`; para probar que el menú no cambió hay que comparar solo comidas con `ovr` o `done`.
+
+### 2026-12-24T15:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-412
+- El menú repite lo que se cumple y pausa por franja lo que se salta o reemplaza. SW v284, `COACH_PROMPT_VERSION=17`.
+- Aprendizaje: reemplazar una comida del menú aplicado borraba qué se había sugerido; ahora queda en `ovr.suggested`. Cualquier ruta nueva que escriba `userSet:true` debe pasar por `keepSuggestedMeal()`.

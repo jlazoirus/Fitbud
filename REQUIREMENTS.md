@@ -2339,26 +2339,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-412 - Nutrición: el menú aprende de lo que cumples
 
-**Estado: pendiente.** Depende de REQ-411. Reglas: `docs/plan-from-history.md`.
-
-### Origen
-Jonathan, 2026-11-16: generar en base al histórico de lo que come y puede cumplir.
-### Problema
-Un plato que el usuario salta o reemplaza siempre vuelve a sugerirse; lo que come en su lugar no se aprende si el día no quedó en meta.
-### Causa raíz
-`learnHabitualMeals()` solo usa días en meta (`js/nutrition-domain.js:783`) y `habitualMealsHistory()` (`app/index.html:13444`) ignora `ms.skipped` y `ms.ovr.userSet`.
-### Objetivo
-Cada menú nuevo repite lo cumplido y deja de sugerir lo que no se cumple.
-### Alcance
-Ventana de 28 días. Plato hecho 2 veces y en la mitad de los días de su franja: habitual aunque el día no esté en meta, con porción ajustada. Plato saltado o reemplazado 2 veces y cumplido menos de la mitad: en pausa 28 días en esa franja. El reemplazo repetido toma la franja.
-### Fuera de alcance
-Vetos explícitos, metas de macros, guardar la pausa en el perfil.
-### Riesgos
-Menús monótonos; pausar un plato por una mala semana. Elegirlo a mano levanta la pausa.
-### Criterios de aceptación
-Avena saltada 3 de 4 desayunos no vuelve la semana siguiente; el pan con huevo que la reemplazó sí. Elegir la avena a mano la devuelve. Ningún plato vetado reaparece.
-### Verificación sugerida
-`scripts/validate-habitual-meals.mjs`, `comidas-habituales.spec.js`.
+**Estado: implementado.** Un plato comido 2 veces en su franja y en la mitad de sus días es habitual aunque el día no quede en meta. Uno sugerido que se salta o reemplaza 2 veces y se cumple menos de la mitad queda en pausa en esa franja (ventana de 28 días), y el reemplazo repetido la toma. Elegirlo a mano levanta la pausa; mandan las restricciones. Se calcula en el dispositivo; `ovr.suggested` guarda lo sugerido al reemplazar. PWA v284. ✓ `validate-habitual-meals.mjs`, `comidas-habituales.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-413 - Nutrición: sugerencias de mejora en el check-in semanal
 

@@ -15205,3 +15205,32 @@ Cuenta existente con 3 días completos: ve la tarjeta una vez; al aceptar, el me
 `app/index.html`: `intakeHistoryDays()` devuelve los días completos de los últimos 28 solo si la cuenta no tiene periodo o lo saltó; `intakeHistoryCardHtml()` pinta la tarjeta sobre la semana de Nutrición, solo en el día de hoy. `openNutritionIntakeReview()` usa esos días sin pasar por el estado `review`, así que mirar el resumen no apaga el menú ni la preparación automática. «Preparar mi menú» guarda `nutritionIntake:{status:"done",source:"history"}` y abre la revisión de la semana; hasta aplicarla, los hábitos salen de la ventana móvil de 28 días con los cambios aceptados encima, y después vuelve a mandar REQ-360. Un ciclo nuevo de estas cuentas no abre el periodo de primeros días. PWA v283.
 ### Verificación
 `tests/e2e/comidas-habituales.spec.js`: tarjeta y menú a 320/390/1280 px, periodo saltado, «Ahora no» (27 y 28 días), historial corto o viejo y cuentas con periodo. Regresiones: `primeros-dias`, `primer-menu-habitos`, `nutricion-continuidad`.
+
+## REQ-412 - Nutrición: el menú aprende de lo que cumples
+
+**Estado: implementado (2026-12-24).** Depende de REQ-411. Reglas: `docs/plan-from-history.md`.
+
+### Origen
+Jonathan, 2026-11-16: generar en base al histórico de lo que come y puede cumplir.
+### Problema
+Un plato que el usuario salta o reemplaza siempre vuelve a sugerirse; lo que come en su lugar no se aprende si el día no quedó en meta.
+### Causa raíz
+`learnHabitualMeals()` solo usa días en meta (`js/nutrition-domain.js:783`) y `habitualMealsHistory()` (`app/index.html:13444`) ignora `ms.skipped` y `ms.ovr.userSet`.
+### Objetivo
+Cada menú nuevo repite lo cumplido y deja de sugerir lo que no se cumple.
+### Alcance
+Ventana de 28 días. Plato hecho 2 veces y en la mitad de los días de su franja: habitual aunque el día no esté en meta, con porción ajustada. Plato saltado o reemplazado 2 veces y cumplido menos de la mitad: en pausa 28 días en esa franja. El reemplazo repetido toma la franja.
+### Fuera de alcance
+Vetos explícitos, metas de macros, guardar la pausa en el perfil.
+### Riesgos
+Menús monótonos; pausar un plato por una mala semana. Elegirlo a mano levanta la pausa.
+### Criterios de aceptación
+Avena saltada 3 de 4 desayunos no vuelve la semana siguiente; el pan con huevo que la reemplazó sí. Elegir la avena a mano la devuelve. Ningún plato vetado reaparece.
+### Verificación sugerida
+`scripts/validate-habitual-meals.mjs`, `comidas-habituales.spec.js`.
+### Implementación
+`js/nutrition-domain.js`: `HABIT_RULES` ya no exige días en meta ni una semana de registros; `pausedSuggestions(history)` devuelve `{franja:[clave]}` desde `day.missed`, `day.meals` y `day.chosen`, y solo cuenta lo ocurrido desde la última vez que se eligió el plato a mano. `learnHabitualMeals()` descarta lo pausado y deja que un reemplazo repetido tome la franja. `planDeterministicNutritionDay()` y `finalizeNutritionDay()` aceptan `pausedBySlot`: lo pausado sale de los candidatos y de las propuestas (`suggestion_paused`), salvo que no quede otra opción para la franja. `app/index.html`: `keepSuggestedMeal()` conserva en `ovr.suggested` el plato del menú que el usuario reemplaza (antes se perdía); `habitualMealsHistory()` añade lo saltado, reemplazado y elegido; `pausedMealsForGeneration()` lo entrega a todas las rutas, salvo el reajuste de porciones tras cambiar una comida. El pedido al coach lista lo pausado (`COACH_PROMPT_VERSION=17`). Sin datos nuevos en el perfil. PWA v284.
+### Límites
+Los reemplazos anteriores a esta versión sobre un menú aplicado no guardaron qué se había sugerido: no cuentan para la pausa, pero sí para los hábitos.
+### Verificación
+`scripts/validate-habitual-meals.mjs` (umbrales, reemplazo, pausa levantada, franja sin otra opción) y `tests/e2e/comidas-habituales.spec.js` a 320/390/1280 px con motor local y coach simulado, `ovr.suggested`, elegir a mano y plato vetado.
