@@ -232,6 +232,14 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Verificación: `comida-tarjeta.spec.js` (2 casos nuevos), `nutricion`, `hoy-semana`, `sustitucion`, `textos`; detector impeccable y `validate-css-tokens` limpios.
 - Aprendizaje: `registro-extra-visible.spec.js` escribe en `/Users/jonathan/.fitbros/qa-archive/req-330` y falla fuera del Mac (ENOENT), no por la app.
 
+### 2026-12-24T14:00Z · nativo · Claude Code (Mac) · NAT-23
+- Pedido de Jonathan: continuar la migración. Reclamo `220c483` en `main` (`claude-mac-nat23`); trabajo en `native/NAT-23-auth-sesion`.
+- `native/src/data/session`: `SessionController` (sin React, dependencias inyectadas), almacén SQLCipher con clave en SecureStore, enlaces de correo y registro `userData`. Rutas `/iniciar-sesion`, `/olvide-contrasena`, `/crear-contrasena` y `/sin-cuenta`.
+- Decisiones: la base de sesión es una por teléfono (antes de entrar no hay `user_id`) y se destruye al salir; las de datos por usuario son de NAT-24, que debe llamar a `userData.register({ flush, purge })` al cargar el módulo. `evolv://` solo acepta códigos PKCE, nunca tokens. Un enlace no reemplaza una sesión abierta.
+- Para NAT-25: subir `UIProvider` y `SessionProvider` a `app/_layout.tsx`, reemplazar «Ya iniciaste sesión» de `AuthGate` por la redirección y enlazar la bienvenida con `/iniciar-sesion`; hoy nada lleva al acceso.
+- Pendiente manual (NAT-H11): autorizar `evolv://**` en Supabase Auth. Sin eso el correo de recuperación pedido desde la app abre la web con un código que ahí no sirve. Falta la prueba con cuenta QA real.
+- Aprendizaje: `auth.getClaims()` no funciona en la app (`crypto.subtle` solo resume SHA-256); usar `getUser()`. Al desmontar y montar la pila de `(auth)`, expo-router elige otra ruta si falta `unstable_settings.initialRouteName`.
+
 ### 2026-12-24T14:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-411
 - Pedido directo de Jonathan: implementar la serie REQ-411..414, un commit por REQ, en `main` con lock. Antes: PR #150 fusionado y `main` local alineado (el commit local paralelo de REQ-410 quedó en `respaldo/req-410-local`).
 - «Ya sabemos cómo comes» en Nutrición; `nutritionIntake.source:"history"` no activa el periodo. SW v283.

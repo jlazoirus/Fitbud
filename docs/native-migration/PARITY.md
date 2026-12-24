@@ -4,10 +4,10 @@ Checklist para declarar la beta (criterio 2 de `PLAN.md` §10). Cada tarea `feat
 
 | Journey | Capacidad web (referencia) | Tarea | iOS | Android | Notas |
 |---|---|---|---|---|---|
-| Acceso | Login email/contraseña | NAT-23 | ⬜ | ⬜ | |
-| Acceso | Pantalla para quien no tiene cuenta | NAT-23 | ⬜ | ⬜ | D-1 a: texto neutral sin enlaces. Registro solo web (flujo A); NAT-H9 abierta. |
-| Acceso | Recuperar contraseña / crear contraseña desde correo de compra o invitación (REQ-167) | NAT-23, NAT-12 | ⬜ | ⬜ | |
-| Acceso | Cerrar sesión con purga de datos locales (REQ-156) | NAT-23 | ⬜ | ⬜ | |
+| Acceso | Login email/contraseña | NAT-23 | 🟡 | 🟡 | Implementado; falta probar con cuenta QA en un teléfono (NAT-H11). |
+| Acceso | Pantalla para quien no tiene cuenta | NAT-23 | 🟡 | 🟡 | D-1 (NAT-H9): iOS neutral; Android además «Crea tu cuenta en evolvapp.club», sin enlace. Registro solo web (flujo A). |
+| Acceso | Recuperar contraseña / crear contraseña desde correo de compra o invitación (REQ-167) | NAT-23, NAT-12 | 🟡 | 🟡 | Recuperación por `evolv://` (requiere la URL de NAT-H11). Los correos de compra e invitación siguen abriendo la web hasta NAT-12; el código ya los acepta. |
+| Acceso | Cerrar sesión con purga de datos locales (REQ-156) | NAT-23 | 🟡 | 🟡 | Sesión, claves y registro de purga; NAT-24 registra ahí la caché y la cola. |
 | Onboarding | 4 pasos, macros calculados, selector de cardio, lugar de fuerza | NAT-30 | ⬜ | ⬜ | |
 | Onboarding | Consentimiento esencial + fotos opcional, versionados | NAT-30 | ⬜ | ⬜ | Texto sujeto a NAT-H4 |
 | Onboarding | Evaluación de seguridad y pausa de rutinas por red flags | NAT-30 | ⬜ | ⬜ | |

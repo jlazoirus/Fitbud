@@ -656,10 +656,10 @@
         "native/src/data/supabase.ts",
         "native/src/data/session/**"
       ],
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-mac-nat23",
       "claimedAt": "2026-12-24T13:38:18.924Z",
-      "doneAt": null,
+      "doneAt": "2026-12-24",
       "note": ""
     },
     {
