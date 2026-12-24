@@ -2,7 +2,13 @@
 // entorno en Vercel. NO incluye la API key de Claude (esa solo se usa
 // server-side en /api/claude). La publishable key de Supabase es pública
 // por diseño; lo que protege la escritura es el RLS.
-import { usdHabilitado, monedaPorPais } from "../tienda/planes.js";
+import { usdHabilitado, monedaPorPais, suscripcionHabilitada } from "../tienda/planes.js";
+import { whatsappEnv } from "./_whatsapp/core.js";
+
+export function whatsappPublic(source = process.env) {
+  const wa = whatsappEnv(source);
+  return wa.ready ? { enabled: true, number: wa.publicNumber } : { enabled: false };
+}
 
 function header(req, name) {
   const value = req && req.headers ? req.headers[name] : "";
@@ -12,12 +18,15 @@ function header(req, name) {
 // REQ-381: con TIENDA_USD_ENABLED, la tienda ofrece dólares y sugiere la moneda
 // por el país del visitante (x-vercel-ip-country: Perú o desconocido → soles).
 // Apagada, todos ven soles y /api/culqi-charge rechaza dólares.
+// REQ-354: TIENDA_SUSCRIPCION_ENABLED muestra la suscripción con 7 días gratis en
+// /planes y sus condiciones en /terminos y /devoluciones. No depende del país.
 export function tiendaConfig(req, source = process.env) {
   const usd = usdHabilitado(source.TIENDA_USD_ENABLED);
   return {
     usd,
     monedas: usd ? ["PEN", "USD"] : ["PEN"],
     monedaSugerida: usd ? monedaPorPais(header(req, "x-vercel-ip-country")) : "PEN",
+    suscripcion: suscripcionHabilitada(source.TIENDA_SUSCRIPCION_ENABLED),
   };
 }
 
@@ -54,6 +63,9 @@ export default function handler(req, res) {
       enabled: !!process.env.CULQI_PUBLIC_KEY && !!process.env.CULQI_SECRET_KEY,
     },
     tienda,
+    // REQ-255: el número de WhatsApp de Evolv es público (wa.me). Sin la
+    // configuración completa, la app no ofrece el canal.
+    whatsapp: whatsappPublic(),
     // REQ-376: el ID del píxel de Meta es público. Sin él, la web pública no carga
     // el píxel (web/medicion.js). El token de la API de conversiones nunca sale de aquí.
     metaPixelId: /^\d{5,20}$/.test(String(process.env.META_PIXEL_ID || "").trim()) ? String(process.env.META_PIXEL_ID).trim() : "",

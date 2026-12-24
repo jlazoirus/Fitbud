@@ -12,13 +12,15 @@ test.describe("Accesibilidad", () => {
     const errors = collectConsoleErrors(page);
     await gotoApp(page);
 
-    for (const tab of ["Hoy", "Nutrición", "Entreno", "Progreso", "Perfil"]) {
-      await page.locator("#tabs").getByText(tab).click();
+    for (const tab of ["Hoy", "Nutrición", "Entreno", "Progreso", "Coach", "Perfil"]) {
+      // REQ-423: Perfil se abre desde la barra superior.
+      await (tab === "Perfil" ? page.locator("#profileBtn") : page.locator("#tabs").getByText(tab)).click();
       await expect(page.locator("main")).toHaveCount(1);
       await expect(page.locator("#app h1"), `h1 en ${tab}`).toHaveCount(1);
     }
     // El campo del coach se anuncia con nombre, no solo con placeholder
-    await page.locator("#tabs").getByText("Hoy").click();
+    // REQ-424: vive en la pestaña Coach.
+    await page.locator("#tabs").getByText("Coach").click();
     await expect(page.getByRole("textbox", { name: "Pregunta a tu coach" })).toBeVisible();
     expect(errors).toEqual([]);
   });
@@ -29,11 +31,11 @@ test.describe("Accesibilidad", () => {
     await gotoApp(page);
 
     await expect(page.getByLabel("Sexo para la fórmula")).toHaveAttribute("id", "ob_sex");
-    await expect(page.getByLabel("Nivel de actividad habitual")).toHaveAttribute("id", "ob_activity");
+    await expect(page.getByLabel("Objetivo principal")).toHaveAttribute("id", "ob_goal");
     await expect(page.getByLabel("Edad")).toHaveAttribute("id", "ob_age");
     const progress = page.getByRole("progressbar");
     await expect(progress).toHaveAttribute("aria-valuenow", "1");
-    await expect(progress).toHaveAttribute("aria-valuemax", "4");
+    await expect(progress).toHaveAttribute("aria-valuemax", "3");
   });
 
   test("la FAQ de la portada usa <details> nativo (estado anunciado por el navegador)", async ({ page, context }) => {

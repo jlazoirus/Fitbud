@@ -6,6 +6,7 @@ import '../../../exercise-catalog.js';
 import '../../../workout-player.js';
 import '../../../training-plan.js';
 import '../../../sync-conflicts.js';
+import '../../../js/sync-queue.js';
 
 import type {
   Contracts,
@@ -16,6 +17,7 @@ import type {
   TrainingPlanDomain,
   WorkoutPlayer,
 } from './types/domain';
+import type { SyncQueueDomain } from './types/sync-queue';
 
 const shared = globalThis as typeof globalThis & Record<string, unknown>;
 
@@ -72,3 +74,12 @@ if (!Array.isArray(shared.FITBUD_EXERCISES)) throw new Error('Catálogo comparti
 export const exercises: readonly Exercise[] = shared.FITBUD_EXERCISES;
 
 export type * from './types/domain';
+
+// NAT-06: cola offline y sync de day_log/weight_log con storage y remoto inyectados.
+export const syncQueue = namespace<SyncQueueDomain>('FITBUD_SYNC_QUEUE', [
+  'createSyncQueue',
+  'countStatuses',
+  'hasOpen',
+  'weightKey',
+]);
+export type * from './types/sync-queue';

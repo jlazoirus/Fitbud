@@ -60,7 +60,7 @@ if (modifiedLines.length) {
 
 // ── Sintaxis de módulos JS ────────────────────────────────────────────────────
 console.log("\n[ Sintaxis de módulos JS ]");
-for (const file of ["js/nutrition-pure.js", "js/nutrition-domain.js", "js/meal-log.js", "js/streak-friends.js", "js/training-routine.js", "domain-contracts.js", "exercise-catalog.js", "workout-player.js", "training-plan.js", "sync-conflicts.js"]) {
+for (const file of ["js/nutrition-pure.js", "js/nutrition-domain.js", "js/meal-log.js", "js/streak-friends.js", "js/training-routine.js", "domain-contracts.js", "exercise-catalog.js", "workout-player.js", "training-plan.js", "sync-conflicts.js", "js/sync-queue.js"]) {
   if (existsSync(join(ROOT, file))) {
     run(`node --check ${file}`, `node --check "${join(ROOT, file)}"`);
   }
@@ -72,6 +72,7 @@ run("validate-shared-modules.mjs", "node scripts/validate-shared-modules.mjs");
 run("validate-native-copy.mjs", "node scripts/validate-native-copy.mjs");
 run("validate-api-client.mjs", "node scripts/validate-api-client.mjs");
 run("validate-day-model.mjs", "node scripts/validate-day-model.mjs");
+run("validate-sync-queue.mjs", "node scripts/validate-sync-queue.mjs");
 run("test-nutrition-pure.mjs", "node scripts/test-nutrition-pure.mjs");
 run("test-meal-log.mjs", "node scripts/test-meal-log.mjs");
 run("validate-contracts.mjs", "node scripts/validate-contracts.mjs");
@@ -98,6 +99,7 @@ run("validate-admin-create-user.mjs", "node scripts/validate-admin-create-user.m
 run("validate-supabase-keepalive.mjs", "node scripts/validate-supabase-keepalive.mjs");
 run("validate-notify-schedule.mjs", "node scripts/validate-notify-schedule.mjs");
 run("test-notify-latency.mjs", "node scripts/test-notify-latency.mjs");
+run("test-whatsapp-reminders.mjs (REQ-255)", "node scripts/test-whatsapp-reminders.mjs");
 run("validate-reminder-journey.mjs", "node scripts/validate-reminder-journey.mjs");
 run("validate-vapid-key.mjs", "node scripts/validate-vapid-key.mjs");
 run("validate-notify-push-ready.mjs", "node scripts/validate-notify-push-ready.mjs");
@@ -112,6 +114,7 @@ run("validate-cooking-level.mjs", "node scripts/validate-cooking-level.mjs");
 run("validate-cuisine-preferences.mjs", "node scripts/validate-cuisine-preferences.mjs");
 run("validate-meal-variety.mjs", "node scripts/validate-meal-variety.mjs");
 run("validate-habitual-meals.mjs", "node scripts/validate-habitual-meals.mjs");
+run("validate-intake-analysis.mjs", "node scripts/validate-intake-analysis.mjs");
 run("validate-grow-catalog.mjs", "node scripts/validate-grow-catalog.mjs");
 run("validate-nutrition-solver.mjs", "node scripts/validate-nutrition-solver.mjs");
 run("validate-diet-fruit.mjs", "node scripts/validate-diet-fruit.mjs");
@@ -145,12 +148,16 @@ run("test-coach-quota.mjs", "node scripts/test-coach-quota.mjs");
 run("validate-privacy.mjs", "node scripts/validate-privacy.mjs");
 run("validate-password-toggle.mjs", "node scripts/validate-password-toggle.mjs");
 run("validate-onboarding-copy.mjs", "node scripts/validate-onboarding-copy.mjs");
+run("test-profile-questions.mjs", "node scripts/test-profile-questions.mjs");
+run("test-onboarding-analytics.mjs", "node scripts/test-onboarding-analytics.mjs");
 run("validate-onboarding-first-week.mjs", "node scripts/validate-onboarding-first-week.mjs");
 run("validate-onboarding-macro-reconcile.mjs", "node scripts/validate-onboarding-macro-reconcile.mjs");
 run("validate-training-onboarding-decisions.mjs", "node scripts/validate-training-onboarding-decisions.mjs");
 run("validate-training-safety-mode.mjs", "node scripts/validate-training-safety-mode.mjs");
 run("validate-splits.mjs", "node scripts/validate-splits.mjs");
 run("validate-strength-only-schedule.mjs", "node scripts/validate-strength-only-schedule.mjs");
+run("validate-training-day-kinds.mjs", "node scripts/validate-training-day-kinds.mjs");
+run("validate-indoor-cycling.mjs", "node scripts/validate-indoor-cycling.mjs");
 run("validate-e2e-training-fixture.mjs", "node scripts/validate-e2e-training-fixture.mjs");
 run("test-sync-conflicts.mjs", "node scripts/test-sync-conflicts.mjs");
 run("validate-sync-safe-merge.mjs", "node scripts/validate-sync-safe-merge.mjs");
@@ -174,6 +181,8 @@ run("validate-migrations.mjs", "node scripts/validate-migrations.mjs");
 run("test-referrals.mjs (PostgreSQL y campaña)", "node scripts/test-referrals.mjs");
 run("test-streak-friends.mjs (PostgreSQL/RLS)", "node scripts/test-streak-friends.mjs");
 run("test-tienda-culqi.mjs (tienda, Culqi y Libro de Reclamaciones)", "node scripts/test-tienda-culqi.mjs");
+run("test-suscripcion-culqi.mjs (suscripción mensual, REQ-355)", "node scripts/test-suscripcion-culqi.mjs");
+run("test-suscripcion-gestion.mjs (estado, cancelación y correos de la suscripción, REQ-357)", "node scripts/test-suscripcion-gestion.mjs");
 run("test-origen-campana.mjs (REQ-370: origen de campaña hasta la compra)", "node scripts/test-origen-campana.mjs");
 run("test-plan-expiry.mjs (avisos de vencimiento de planes pagados)", "node scripts/test-plan-expiry.mjs");
 

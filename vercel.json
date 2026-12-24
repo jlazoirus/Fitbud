@@ -5,6 +5,10 @@
   "outputDirectory": ".",
   "rewrites": [
     {
+      "source": "/api/whatsapp",
+      "destination": "/api/push-subscribe?channel=whatsapp"
+    },
+    {
       "source": "/app",
       "destination": "/app/index.html"
     },
@@ -29,6 +33,10 @@
       "destination": "/pago/index.html"
     },
     {
+      "source": "/registro",
+      "destination": "/registro/index.html"
+    },
+    {
       "source": "/terminos",
       "destination": "/terminos/index.html"
     },
@@ -49,6 +57,10 @@
       "destination": "/libro-de-reclamaciones/index.html"
     },
     {
+      "source": "/cuenta",
+      "destination": "/cuenta/index.html"
+    },
+    {
       "source": "/unete",
       "destination": "/unete/index.html"
     },
@@ -63,10 +75,28 @@
     {
       "source": "/api/reclamaciones",
       "destination": "/api/checkout?op=reclamaciones"
+    },
+    {
+      "source": "/api/suscripcion/estado",
+      "destination": "/api/checkout?op=suscripcion-estado"
+    },
+    {
+      "source": "/api/suscripcion/cancelar",
+      "destination": "/api/checkout?op=suscripcion-cancelar"
+    },
+    {
+      "source": "/api/suscripcion",
+      "destination": "/api/checkout?op=suscripcion"
+    },
+    {
+      "source": "/api/culqi-webhook",
+      "destination": "/api/checkout?op=culqi-webhook"
     }
   ],
   "functions": {
-    "api/notify.js": { "maxDuration": 30 }
+    "api/notify.js": {
+      "maxDuration": 30
+    }
   },
   "crons": [
     {

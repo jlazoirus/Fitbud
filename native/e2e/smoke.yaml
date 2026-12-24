@@ -1,0 +1,13 @@
+# NAT-72 — prueba de arranque: la app abre con el JavaScript empaquetado y muestra la bienvenida.
+# La bienvenida solo aparece si src/core/index.ts cargó los namespaces compartidos;
+# si falta uno, el layout raíz lanza un error y la app no llega a esta pantalla.
+appId: club.evolvapp.app # NAT-H2 (2026-12-03)
+name: Arranque y bienvenida
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Nutrición y entrenamiento para tu día a día.'
+    timeout: 90000
+- assertVisible: 'Estamos preparando tu experiencia en el teléfono.'
+- takeScreenshot: bienvenida

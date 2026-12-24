@@ -29,9 +29,9 @@ Convenciones para todas las tareas:
 
 - **Decide:** cómo se compra el acceso desde iOS/Android. Opciones: (a) compra integrada de cada tienda con intermediario (RevenueCat u otro), (b) compra integrada directa (StoreKit 2 / Play Billing + verificación en servidor), (c) app sin compra integrada: se paga en la web y la app lee el acceso del servidor.
 - **Decisión de Jonathan (2026-11-05): (c), cobro solo en la web con Culqi.** Plan completo, reglas de tienda verificadas y contingencia en `docs/native-migration/COBRO-WEB.md`.
-- **Riesgo:** en Perú, App Store (3.1.1, 3.1.3(b)) y Google Play (Pagos) no permiten de forma explícita una app de suscripción que solo honra compras de la web. Si una tienda la rechaza en la validación de beta, se activa (a) o (b) solo para esa plataforma (Fase 3 de `COBRO-WEB.md`).
+- **Riesgo:** App Store (3.1.1, 3.1.3(b)) mantiene el riesgo en Perú; Google Play permite explícitamente apps de solo consumo (revisión H-12). Si una tienda la rechaza en la validación de beta, se activa (a) o (b) solo para esa plataforma (Fase 3 de `COBRO-WEB.md`).
 - **Cupones:** se canjean solo en la web; dentro de la app iOS un código propio cuenta como "mecanismo propio de desbloqueo" (3.1.1).
-- **Entrega:** decisión registrada en `docs/native-migration/decisions.md`. Una persona la cierra (`--done NAT-H3 --human`) después de la validación con las tiendas, con el resultado y, si aplica, los ids de productos por plataforma.
+- **Entrega:** la decisión ya está tomada y registrada en `docs/native-migration/decisions.md`; solo una persona decide el cierre formal (D-10). El resultado con las tiendas y la eventual activación de la contingencia se registran en NAT-H12, sin condicionar NAT-45 al cierre de NAT-H3.
 
 ## NAT-H4 — Revisión legal de privacidad para tiendas y excepción acotada a REQ-31
 
@@ -46,16 +46,16 @@ Convenciones para todas las tareas:
 
 ## NAT-H6 — Aplicar en producción las migraciones SQL de la migración nativa
 
-- **Hace:** revisar y ejecutar en Supabase producción `supabase/native_push_tokens.sql` (NAT-11) y, cuando exista, `supabase/native_entitlements.sql` (NAT-13); agregar las URLs de redirección nativas (NAT-12) a la allowlist de Auth.
+- **Hace:** revisar y ejecutar en Supabase producción `supabase/native_push_tokens.sql` (NAT-11), `supabase/sync_revision.sql` (NAT-75) y, cuando exista, `supabase/native_entitlements.sql` (NAT-13). Las URLs de redirección nativas de Auth pasan a NAT-H11.
 - **Verifica:** `supabase/validate.sql` y una lectura del propio usuario con RLS.
 
 ## NAT-H7 — Aprobar fichas de tienda, capturas, clasificación y formularios de privacidad
 
 - **Hace:** revisar `docs/native-migration/store-listing.md` (NAT-62), completar etiquetas de privacidad de App Store, Data safety y declaración de apps de salud de Google Play, clasificación de edad.
 
-## NAT-H8 — Go/no-go: envío a beta y a público; convivencia con la PWA
+## NAT-H8 — Go/no-go: envío a beta y a público
 
-- **Hace:** ejecutar `eas build`/`eas submit` con la checklist de NAT-63, invitar testers, decidir paso a público y la política de convivencia de la PWA (recomendado: mantenerla). Decidir también qué cliente recibe los cambios de producto (`PUBLICACION.md` §7).
+- **Hace:** ejecutar `eas build`/`eas submit` con la checklist de NAT-63, invitar testers, decidir paso a público. La decisión de cliente principal y alcance de beta pasa a NAT-H10 (`PUBLICACION.md` §7); no se decide aquí la convivencia de clientes.
 
 ---
 
@@ -102,6 +102,7 @@ Convenciones para todas las tareas:
 
 - **Objetivo:** cola `fitbud_syncq_v1`, metadatos y `pushDay`/`pullDay`/`pushWeight`/`pullWeights` como lógica pura sobre dos puertos: `storage` (get/set/remove asíncronos) y `remote` (upsert/select). Usa `sync-conflicts.js`.
 - **Alcance:** `js/sync-queue.js`, adaptadores web (`localStorage`, supabase-js) dentro de `app/index.html`, `service-worker.js`, `scripts/validate-sync-queue.mjs` (pending/failed/conflict, reintentos, purga al cambiar de usuario — REQ-156, aislamiento por `user_id`).
+- **También:** `scripts/validate-sync-safe-merge.mjs` (REQ-280) extrae de `app/index.html` las funciones que pasan al módulo; se reescribe sobre `js/sync-queue.js` con las mismas aserciones (ampliación del 2026-12-04).
 - **Aceptación:** `test-sync-conflicts.mjs` y `sync-isolation.spec.js` siguen verdes; el módulo no conoce `localStorage` ni `supa`.
 - **Verificación:** verde web.
 
@@ -147,11 +148,11 @@ Convenciones para todas las tareas:
 ## NAT-12 — Deep links y Universal/App Links para correos de auth
 
 - **Objetivo:** que confirmar correo, recuperar contraseña e invitación abran la app si está instalada y la web si no.
-- **Alcance:** `.well-known/apple-app-site-association` (sin extensión, `application/json`) con `appIDs` del Team ID de NAT-H2 y componentes para `/?auth=*`; `.well-known/assetlinks.json` con la huella de NAT-H2; `vercel.json` (headers de content-type); `.vercelignore` reincluye `/.well-known`; `scripts/validate-deploy-allowlist.mjs` los reconoce; `scripts/validate-native-links.mjs` valida JSON y que no haya comodines peligrosos. Documentar URLs a agregar en Supabase Auth (acción manual NAT-H6).
+- **Alcance:** `.well-known/apple-app-site-association` (sin extensión, `application/json`) con `appIDs` del Team ID de NAT-H2 y componentes para `/?auth=*`; `.well-known/assetlinks.json` con la huella de NAT-H2; `vercel.json` (headers de content-type); `.vercelignore` reincluye `/.well-known`; `scripts/validate-deploy-allowlist.mjs` los reconoce; `scripts/validate-native-links.mjs` valida JSON y que no haya comodines peligrosos. Documentar URLs a agregar en Supabase Auth (acción manual NAT-H11).
 - **Aceptación:** la web sigue manejando `?auth=` igual cuando la app no está.
 - **Verificación:** verde web; validador del AASA.
 
-## NAT-13 — Contingencia: entitlements de compras de tienda (solo si NAT-H3 activa la compra integrada)
+## NAT-13 — Contingencia: entitlements de compras de tienda (solo si NAT-H12 activa la compra integrada)
 
 - **Estado del plan:** con el cobro solo en la web (NAT-H3, 2026-11-05) esta tarea **no se hace**. `GET /api/entitlement` ya devuelve plan, estado, vencimiento y origen, y basta para NAT-45. Se ejecuta solo si App Store o Google Play exigen su compra integrada (Fase 3 de `COBRO-WEB.md`).
 - **Objetivo (contingencia):** que una compra en App Store/Google Play active el mismo `user_entitlements` que una compra con Culqi.
@@ -190,28 +191,28 @@ Convenciones para todas las tareas:
 
 - **Objetivo:** importar el dominio compartido desde nativo sin copiarlo.
 - **Alcance:** `native/metro.config.js` con `watchFolders` a la raíz del repo; `native/src/core/index.ts` importa por efecto lateral `../../../js/nutrition-pure.js` (y los demás, en el orden que exige cada módulo) y exporta fachadas tipadas desde `globalThis.FITBUD_*`; `native/src/core/types/*.d.ts` para las funciones usadas; tests Jest colocados en `native/src/core/` con casos reales (macros de un plato, validación de plan de entreno, creación/restauración del reproductor, merge de sync). Cargar el puente desde `native/app/_layout.tsx` y documentar su uso y verificación en `native/README.md`. El reproductor actual expone funciones de ejecución y normalización; no existe un reducer exportado.
-- **Fuera de alcance:** módulos aún no extraídos (se agregan en la tarea feature que los necesite, una línea).
+- **Fuera de alcance:** módulos aún no extraídos. Cada extracción los agrega al puente; un consumidor puede añadir import, fachada tipada y prueba mínima según `NATIVE_AGENT.md` §2.
 - **Aceptación:** tests verdes en jest y la app arranca en Hermes con los módulos cargados.
-- **Verificación:** verde nativo.
+- **Verificación:** verde nativo y procedimiento de `docs/native-migration/device-smoke.md` (NAT-72), sin esperar a NAT-H2/H5: evidencia Android e iOS de arranque con Hermes, bienvenida y ausencia de errores rojos. NAT-72 no cierra NAT-21; el dueño o una persona revisa ambas evidencias antes del cierre.
 
 ## NAT-22 — Design system Evolv nativo: tokens, tipografías y componentes base
 
 - **Objetivo:** misma identidad que la web (REQ-180): acento lima `--accent`, `--on-accent`, fondo `#101010`, Unbounded (títulos) y Manrope (texto), marca `brandMark()`.
-- **Alcance:** `native/src/ui/tokens.ts` derivado de las variables CSS de `app/index.html`; fuentes con `expo-font`; componentes `Screen`, `Text`, `Button`, `Card`, `Sheet` (bottom sheet), `ListRow`, `Field`, `PasswordField` (equivalente a `passwordField()`/REQ-113), `MacroRing`, `ProgressBar`, `Toast`, `Chip`, `EmptyState`; página de catálogo de componentes en una ruta de desarrollo.
+- **Alcance:** `native/src/ui/tokens.ts` derivado de las variables CSS de `app/index.html`; fuentes con `expo-font`; componentes `Screen`, `Text`, `Button`, `Card`, `Sheet` (bottom sheet), `ListRow`, `Field`, `PasswordField` (equivalente a `passwordField()`/REQ-113), `MacroRing`, `ProgressBar`, `Toast`, `Chip`, `EmptyState`; página de catálogo de componentes en `native/app/dev/**`.
 - **Aceptación:** contraste AA, objetivos táctiles ≥44 pt, respeta safe areas; snapshots de componentes.
 - **Verificación:** verde nativo + capturas iOS/Android adjuntas al PR.
 
-## NAT-23 — Auth y sesión: login, registro, recuperación, invitación y cierre de sesión
+## NAT-23 — Auth y sesión: login, recuperación, compra/invitación y cierre de sesión
 
-- **Objetivo:** paridad con el acceso web.
-- **Alcance:** cliente Supabase con `react-native-url-polyfill`, almacenamiento de sesión cifrado (llave en `expo-secure-store`), `autoRefreshToken` ligado a `AppState`; pantallas login/registro/olvidé contraseña/crear contraseña desde invitación (REQ-167: sin errores crudos como "Auth session missing!"); manejo de enlaces `evolv://` y, cuando exista NAT-12, Universal Links; cierre de sesión que purga caché y cola del usuario (REQ-156) incluso sin red; cuenta desactivada → mensaje claro.
+- **Objetivo:** acceso nativo por el flujo A: solo iniciar sesión con una cuenta creada en la web o invitada; sin registro en la app.
+- **Alcance:** cliente Supabase con `react-native-url-polyfill`, almacenamiento de sesión cifrado (llave en `expo-secure-store`), `autoRefreshToken` ligado a `AppState`; pantallas iniciar sesión/olvidé mi contraseña/crear contraseña desde el correo de compra o invitación (entrada del flujo A; REQ-167: sin errores crudos como "Auth session missing!"); pantalla para quien no tiene cuenta: "Inicia sesión con tu cuenta de Evolv", sin enlaces ni registro (D-1 a, conservador hasta NAT-H9); configuración de API y Supabase leída mediante `native/src/config` (NAT-78); manejo de enlaces `evolv://` y, cuando exista NAT-12, Universal Links; cierre de sesión que purga caché y cola del usuario (REQ-156) incluso sin red; cuenta desactivada → mensaje claro.
 - **Aceptación:** sesión persiste entre reinicios; cerrar sesión deja el almacenamiento sin datos del usuario anterior.
 - **Verificación:** verde nativo; prueba manual con cuenta QA documentada en el PR.
 
 ## NAT-24 — Capa de datos offline: repositorios, cola de sync y aislamiento por usuario
 
 - **Objetivo:** que las pantallas lean/escriban días, peso, perfil y versiones de plan con soporte offline usando `js/sync-queue.js`.
-- **Alcance:** adaptador de almacenamiento (MMKV o SQLite; registrar la elección en ADR-001) con espacio por `user_id`; repositorios `profile`, `dayLog`, `weightLog`, `planVersions`, `catalog` (caché de `ingredients`/`dishes`/`exercises` con versión); reconexión con NetInfo y al volver a primer plano; hooks de lectura (`useDay(ds)`, `useProfile()`…).
+- **Alcance:** adaptador del almacenamiento elegido y registrado en ADR-001 por NAT-73 con espacio por `user_id`; repositorios `profile`, `dayLog`, `weightLog`, `planVersions`, `catalog` (caché de `ingredients`/`dishes`/`exercises` con versión); reconexión con NetInfo y al volver a primer plano; hooks de lectura (`useDay(ds)`, `useProfile()`…).
 - **Aceptación:** offline → registrar comida → reconectar → `day_log` actualizado sin pisar cambios remotos (casos de `sync-conflicts.js`); dos usuarios en el mismo dispositivo no ven datos del otro.
 - **Verificación:** verde nativo con tests de repositorio sobre almacenamiento y remoto simulados.
 
@@ -248,9 +249,18 @@ Convenciones para todas las tareas:
 
 ---
 
+## NAT-29 — Vincular el proyecto Expo/EAS real de Evolv
+
+- **Objetivo:** que la configuración del repositorio corresponda a `@jlazo/evolv`, creado por instrucción de Jonathan y confirmado en el panel de Expo.
+- **Alcance:** `native/app.config.ts` fija el owner y el projectId públicos como valores predeterminados, conserva overrides explícitos para entornos aislados y rechaza IDs inválidos; `native/.env.example`, `native/README.md`, pruebas de configuración y `docs/native-migration/decisions.md` registran la vinculación real.
+- **Aceptación:** `expo config` publica el owner, `extra.eas.projectId` y `updates.url` del mismo proyecto; tests positivos/negativos, typecheck, lint, formato y export iOS/Android/web verdes. Comprobar la identidad en el panel autenticado de Expo y conservar evidencia.
+- **Fuera de alcance:** cerrar NAT-H2/H5, crear credenciales de firma/push, contratar un plan, publicar un build o una actualización OTA. La autenticación de EAS CLI se comprueba por separado; una sesión web no implica sesión de terminal.
+
+---
+
 ## Fase 4 — Paridad por journey
 
-Cada tarea de esta fase entrega pantallas completas con estados de carga, vacío, error y offline, y adjunta capturas iOS y Android al PR. Marca su fila en `PARITY.md`.
+Cada tarea de esta fase entrega pantallas completas con estados de carga, vacío, error y offline, suma su flujo de Maestro al arnés de NAT-79 y adjunta al PR las capturas iOS y Android del artefacto de CI de NAT-72 (iOS manual, D-11). Marca su fila en `PARITY.md` solo con verificación completa; si falta evidencia, queda bloqueada con el motivo.
 
 ## NAT-30 — Onboarding, consentimientos y evaluación de seguridad
 
@@ -351,17 +361,17 @@ Cada tarea de esta fase entrega pantallas completas con estados de carga, vacío
 
 - **Objetivo:** implementar el modelo de NAT-H3 (cobro solo en la web): la app muestra el acceso que el servidor tiene registrado y nunca vende ni empuja a pagar fuera.
 - **Alcance:**
-  - "Mi plan": plan, estado y fecha de vencimiento (o días de prueba) desde `GET /api/entitlement`.
+  - "Mi plan" en ruta propia `native/app/mi-plan/**`; Perfil (NAT-42) solo enlaza. Estados: prueba, activa, cobro fallido, cancelada, vencida, cortesía y beta. REQ-208: quien tiene acceso beta no ve nada de cobro. Próximo cobro solo con fecha, sin importe. Los detalles de suscripción dependen de que REQ-357 los exponga; mientras siga pendiente, mostrar solo lo que devuelve `GET /api/entitlement`, sin inferir estados ni fechas ausentes.
   - Sin acceso activo: pantalla neutral, sin precios ni enlaces, con **Actualizar**, **Cerrar sesión** y **Ayuda** (soporte, no compra). Funciones que piden permiso en el servidor (coach, generar planes): mismo mensaje neutral.
   - Refresco del acceso al abrir la app, al volver a primer plano (`AppState`) y al tocar Actualizar. Último estado en caché con su fecha para usar la app sin conexión.
   - Sin canje de cupones. Textos que respetan REQ-31 y `COBRO-WEB.md` §4 (los revisa NAT-28).
-  - Si NAT-H3 activa la contingencia, esta tarea agrega la compra integrada y "Restaurar compras" sobre NAT-13.
+  - Cancelación según D-2: sin cancelación dentro de la app hasta que NAT-H9 la apruebe; entonces usar `POST /api/suscripcion/cancelar` y conservar acceso hasta fin del período. Ayuda por correo (D-3); mismos textos en iOS/Android (D-4). Si NAT-H12 activa la contingencia, se planifica la compra integrada y "Restaurar compras" sobre NAT-13 para esa plataforma.
 - **Verificación:** verde nativo; prueba con una cuenta con plan, una vencida y una que paga en la web mientras la app está abierta (al volver a primer plano el acceso aparece sin reiniciar).
 
 ## NAT-46 — Coach conversacional
 
 - **Objetivo:** paridad con la conversación del coach (`coach_conversation`, historial local `fitbud_chat_v1_*`).
-- **Alcance:** pantalla de conversación vía `js/api-client.js`, historial privado por usuario en el almacenamiento nativo, paywall/cuota con copy comercial, nada de esto a analytics.
+- **Alcance:** pantalla de conversación vía `js/api-client.js`, historial privado por usuario en el almacenamiento nativo, sin acceso o con el límite de la prueba, el texto neutral de NAT-76, nada de esto a analytics.
 - **Verificación:** verde nativo.
 
 ## NAT-47 — Tour inicial y estados vacíos
@@ -406,23 +416,23 @@ Cada tarea de esta fase entrega pantallas completas con estados de carga, vacío
 
 ## Fase 6 — QA, beta y lanzamiento
 
-## NAT-60 — E2E nativo con Maestro y API simulada
+## NAT-60 — Completar y estabilizar los flujos E2E sobre el arnés de NAT-79
 
 - **Objetivo:** flujos críticos automatizados como en `tests/e2e`.
-- **Alcance:** `native/scripts/mock-api.mjs` que sirve las respuestas de `tests/e2e/fixtures` (0 llamadas externas, 0 producción); flujos Maestro en `native/e2e/`: login, onboarding completo, marcar comida, cambiar comida, sesión de entreno con descanso, registrar peso, cerrar sesión; job opcional en `native-ci.yml`.
+- **Alcance:** completar y estabilizar sobre el arnés de NAT-79 los flujos Maestro de `native/e2e/`: login, onboarding completo, marcar comida, cambiar comida, sesión de entreno con descanso, registrar peso, cerrar sesión. Reutilizar su API simulada y CI, sin llamadas externas ni producción; no crear otro arnés.
 - **Verificación:** flujos verdes en simulador iOS y emulador Android (evidencia en el PR).
 
 ## NAT-61 — Convivencia web ↔ nativo con la misma cuenta
 
 - **Objetivo:** demostrar que alternar clientes no pierde ni duplica datos.
-- **Alcance:** `scripts/validate-cross-client-sync.mjs` que simula ediciones concurrentes web/nativo sobre `js/sync-queue.js` con el mismo remoto simulado (comida marcada offline en ambos, peso, plan activado); informe `docs/native-migration/cross-client-report.md` con prueba manual en una cuenta QA.
+- **Alcance:** informe `docs/native-migration/cross-client-report.md` y prueba manual en una cuenta QA alternando web y nativo (comidas online/offline, peso, plan activado). La simulación automatizada es NAT-74 y la corrección es NAT-75; incluir sus resultados como evidencia, sin repetir su implementación.
 - **Verificación:** verde web.
 
 ## NAT-62 — Borrador de fichas de tienda y formularios de privacidad/salud
 
 - **Objetivo:** dejar listo para aprobación humana (NAT-H7) todo lo que piden las tiendas.
-- **Alcance:** `docs/native-migration/store-listing.md`: nombre, subtítulo, descripción corta y larga (es), palabras clave, categoría, URL de soporte y de política de privacidad, lista de capturas a producir por pantalla, borrador de etiquetas de privacidad (App Store), Data safety y declaración de apps de salud (Google Play), clasificación de edad, notas para el revisor (cuenta demo QA, cómo probar). Copy respetando REQ-31 salvo lo que NAT-H4 exija divulgar.
-- **Cobro (NAT-H3):** la ficha no menciona precios, planes ni que se compra en la web. Las notas para el revisor explican que la app es el acceso al servicio de Evolv, que no vende nada dentro de la app, e incluyen una cuenta demo con plan de cortesía.
+- **Alcance:** `docs/native-migration/store-listing.md`: nombre, subtítulo, descripción corta y larga (es), palabras clave, categoría, URL de soporte, de política de privacidad y URL web para solicitar el borrado de cuenta (confirmar el formulario vigente de Google Play), lista de capturas a producir por pantalla, borrador de etiquetas de privacidad (App Store), Data safety y declaración de apps de salud (Google Play), clasificación de edad, notas para el revisor (cuenta demo QA, cómo probar). Copy respetando REQ-31 salvo lo que NAT-H4 exija divulgar.
+- **Cobro (NAT-H3):** la ficha no menciona precios, planes ni que se compra en la web. Las notas para el revisor explican que la app es solo acceso al servicio de Evolv, que no vende nada dentro de la app, e incluyen una cuenta demo con plan de cortesía. Google Play permite explícitamente apps de solo consumo, incluso de un servicio pagado: [guía de pagos](https://support.google.com/googleplay/android-developer/answer/10281818), revisión H-12; no añadir enlaces a comprar.
 - **Verificación:** revisión humana.
 
 ## NAT-63 — Preparar release beta: perfiles EAS, versionado, canal OTA y checklist
@@ -436,6 +446,126 @@ Cada tarea de esta fase entrega pantallas completas con estados de carga, vacío
 
 - **Objetivo:** que publicar por aire sea rápido y que nada llegue a todos los usuarios sin pasar los controles de `PUBLICACION.md` §3 y §4.
 - **Alcance:** `scripts/native-ota-check.mjs` (release gate, checks de `native/`, `validate-native-copy` y `validate-client-compat`; falla si la huella de runtime cambió respecto del binario vigente o si hay un despliegue activo, salvo `--urgente`), con `--self-test` en el release gate. `.github/workflows/native-ota.yml`, de ejecución manual y programada, publica en `preview` y luego en `production` al 10 %, nunca directo al 100 %. `release-checklist.md` agrega trenes, umbrales, ampliación, reversión y quién aprueba. `AUTONOMOUS_AGENT.md` agrega la regla: el loop puede iniciar un tren, no ampliarlo al 100 %.
-- **Fuera de alcance:** publicar con credenciales reales y decidir el cliente principal (ambas en NAT-H8).
+- **Fuera de alcance:** publicar con credenciales reales y decidir el cliente principal (NAT-H10; la publicación con credenciales sigue en NAT-H8).
 - **Aceptación:** el check falla con un fixture que cambia la huella, con otro que agrega "comprar" en un `<Text>` y con otro que quita un campo de la API; una corrida en seco del workflow muestra `preview` → 10 % sin llegar al 100 %.
 - **Verificación:** verde web y nativo.
+
+---
+
+## Revisión 2026-11-16 — correcciones al plan
+
+Origen, evidencia y detalle de implementación de todas las tareas de esta sección: `docs/native-migration/REVISION-2026-11-16.md` (el hallazgo en §4, la especificación en §5 bajo el mismo id). Las líneas citadas allí son de `4b9341e`: buscar por nombre de función y confirmar contra `HEAD`.
+
+Varias tareas anteriores esperan a estas (lista y motivo en la revisión, §6.1). Orden recomendado: revisión §7.
+
+## NAT-H9 — Decisiones de producto para la app sin venta
+
+- **Decide:** qué ve en la app quien no tiene cuenta; si la suscripción se puede cancelar desde la app; a dónde lleva "Ayuda"; si Android lleva textos más informativos que iOS (decisiones D-1 a D-4 de la revisión, §3, con opciones y recomendación).
+- **Mientras no se decida:** los agentes usan el valor conservador: solo iniciar sesión con un texto neutral sin enlaces, sin cancelación dentro de la app, ayuda por correo y las mismas reglas de texto en ambas plataformas.
+- **Entrega:** decisión anotada en `docs/native-migration/decisions.md`.
+
+## NAT-H10 — Cliente principal y alcance de la beta
+
+- **Decide:** qué cliente recibe los cambios de producto (`PUBLICACION.md` §7) y qué capacidades de la web entran en la beta, cuáles van después y cuáles se quedan solo en la web (D-5 y D-6). Adelanta esa parte de NAT-H8.
+- **Material:** la matriz rebasada y la propuesta de clasificación que deja NAT-71.
+- **Entrega:** decisión en `decisions.md`. Al decidir, `AUTONOMOUS_AGENT.md` y `AUDIT_AGENT.md` pasan a declarar a qué cliente aplica cada REQ.
+
+## NAT-H11 — Entorno de pruebas y URLs de redirección de Auth para la app
+
+- **Hace:** crear un entorno de pruebas (recomendado: un segundo proyecto de Supabase), aplicar ahí todas las migraciones de `supabase/`, apuntar a él las variables de Preview de Vercel y agregar `evolv://**` a las URLs de redirección de Auth, primero ahí y luego en producción cuando corresponda (D-7).
+- **Entrega para agentes:** la URL de la API de pruebas en `decisions.md` (dato público; nunca llaves de servicio).
+
+## NAT-H12 — Validación temprana con las tiendas
+
+- **Hace:** enviar el build mínimo de NAT-80 a TestFlight externo y a la prueba cerrada de Google Play (que inicia los 14 días exigidos a las cuentas personales), con la lista de `docs/native-migration/store-validation.md` (D-8).
+- **Entrega:** fecha, resultado por tienda y motivo literal de cualquier rechazo en `decisions.md`. Si una tienda rechaza por el cobro, se activa NAT-13 solo para esa plataforma.
+
+## NAT-70 — Aplicar la revisión 2026-11-16 al plan: grafo, alcances y documentos de cobro
+
+- **Objetivo:** que el backlog y los documentos del plan digan lo que ya está decidido y dejen de contradecirse (hallazgos H-03, H-04, H-09, H-12, H-14, H-15).
+- **Alcance:** tarea documental, sin código. Aplicar la tabla de la revisión §6.2 a `native-migration.json`; agregar las cuatro reglas de alcance a `NATIVE_AGENT.md` §2; reescribir en este archivo NAT-21, NAT-22, NAT-23 (sin registro en la app), NAT-45 (estados de la suscripción), NAT-46 (sin "copy comercial"), NAT-60, NAT-61, NAT-62, NAT-H3, NAT-H6 y la cabecera de la Fase 4; alinear `COBRO-WEB.md`, `PLAN.md`, `PUBLICACION.md` §7 y las filas de Acceso, Coach y Facturación de `PARITY.md`. Lista exacta en la revisión §5, NAT-70, apartados A a G.
+- **Fuera de alcance:** cambiar el estado de cualquier tarea, cerrar decisiones humanas, rebasar el resto de `PARITY.md` (NAT-71).
+- **Aceptación:** ningún documento de `docs/native-migration/` presenta el pago único como único modelo ni pide registro en la app; ninguna tarea disponible contradice a otra.
+- **Verificación:** `node scripts/native-next-task.mjs --validate` y `git diff --check`.
+
+## NAT-71 — Rebasar la matriz de paridad contra la web actual
+
+- **Objetivo:** que `PARITY.md` describa la web de `HEAD` y que cada capacidad tenga destino: beta, después de la beta o solo web (H-08).
+- **Alcance:** anotar el commit base; recorrer los REQ implementados desde REQ-189 (lista de partida por journey en la revisión §5, NAT-71) y la app real; proponer la clasificación; reescribir el alcance de NAT-30, NAT-32, NAT-33, NAT-37 y NAT-40 en este archivo; registrar una tarea por cada capacidad de beta que ninguna tarea cubra; anotar las que pidan una dependencia fuera del allowlist; regla de mantenimiento en la cabecera de `PARITY.md`; actualizar `PLAN.md` §6.
+- **Fuera de alcance:** decidir el cliente principal (NAT-H10); construir pantallas.
+- **Aceptación:** cada REQ visible para el usuario normal implementado desde REQ-189 está en una fila o en una lista de exclusiones con motivo.
+- **Verificación:** `--validate`.
+
+## NAT-72 — Verificación en dispositivo sin cuentas de tienda: perfiles EAS y prueba de arranque en CI
+
+- **Objetivo:** poder ejecutar la app en Android e iOS sin esperar a NAT-H2/H5 y desbloquear NAT-21 (H-01, H-11).
+- **Alcance:** `native/eas.json` con un perfil de simulador de iOS y APK de Android; `docs/native-migration/device-smoke.md` con los tres caminos (APK en teléfono o emulador, simulador en un Mac, CI) y la lista de comprobación de NAT-21; `native/e2e/smoke.yaml` (Maestro: abrir y ver la bienvenida); `.github/workflows/native-smoke.yml` con un job de Android en emulador y uno de iOS solo manual, sin credenciales, con la captura como artefacto; actualizar `native/README.md`. Detalle y disparadores en la revisión §5, NAT-72.
+- **Fuera de alcance:** cerrar NAT-21 (la cierra su dueño o una persona con la evidencia); builds firmados.
+- **Aceptación:** corrida verde del job de Android enlazada en el PR; el job falla si se rompe el import de un módulo compartido.
+- **Verificación:** verde nativo.
+
+## NAT-73 — Instalar de una vez los módulos nativos del allowlist y elegir el almacenamiento
+
+- **Objetivo:** que las tareas siguientes no necesiten `native/package.json` y que el cliente de desarrollo no se recompile en cada una (H-09).
+- **Alcance:** instalar con `npx expo install` los paquetes del allowlist de ADR-001 listados en la revisión §5, NAT-73; elegir `expo-sqlite` o `react-native-mmkv` con los criterios indicados y registrarlo en ADR-001; comprobar si hace falta `expo-crypto`; no declarar permisos todavía y bloquear con `android.blockedPermissions` los que una librería agregue sola; actualizar el allowlist y "Versiones fijadas".
+- **Fuera de alcance:** voz (NAT-36), salud (NAT-50), compra integrada, lector de códigos de barras.
+- **Aceptación:** `npm ci` limpio, `npx expo install --check` y `npx expo-doctor` sin pendientes, exportación iOS y Android verde.
+- **Verificación:** verde nativo y verde web. Avisar en el PR que cambia la huella de runtime.
+
+## NAT-74 — Simulación de dos clientes sobre el motor de sync
+
+- **Objetivo:** reproducir de forma determinista qué se pierde hoy cuando la web y la app escriben el mismo día (H-05), antes de construir la capa de datos nativa.
+- **Alcance:** `scripts/validate-cross-client-sync.mjs` con dos instancias de `js/sync-queue.js`, un remoto en memoria y relojes inyectados; escenarios S1 a S7 de la revisión §5, NAT-74. Prueba de caracterización: afirma el comportamiento actual, lista las pérdidas conocidas en `KNOWN_LOSS` y falla si cambia. Se agrega al release gate.
+- **Fuera de alcance:** corregir el motor (NAT-75).
+- **Aceptación:** el escenario S1 (escritura en línea con estado viejo) queda demostrado con una aserción.
+- **Verificación:** verde web.
+
+## NAT-75 — Sync sin pérdida entre clientes: escritura condicional por revisión y relectura al volver
+
+- **Objetivo:** que ninguna escritura reemplace cambios remotos que el cliente no ha visto, sin depender del reloj del dispositivo (H-05).
+- **Alcance:** `supabase/sync_revision.sql` idempotente (columna `rev` y disparador en `day_log` y `weight_log`, RLS sin cambios) con espejo en `schema.sql`; en `js/sync-queue.js`, escritura condicionada a `rev`, merge y reintento al chocar, y respaldo al `upsert` actual si la columna no existe; relectura del día al volver a primer plano en la web; los escenarios de NAT-74 pasan a exigir que nada se pierda. Diseño completo en la revisión §5, NAT-75.
+- **Excepción a la convención `core`:** esta tarea sí cambia el comportamiento del sync en producción; exige release gate y E2E completos.
+- **Fuera de alcance:** aplicar la migración en producción (NAT-H6).
+- **Aceptación:** con la columna presente, S1 y S4 conservan los cambios de ambos clientes; sin ella, el comportamiento es el actual; un cliente viejo y uno nuevo pueden alternar.
+- **Verificación:** verde web; verde nativo si se tocó `native/src/data/**`; `validate-migrations.mjs` acepta la migración.
+
+## NAT-76 — Acceso sin venta de punta a punta: servidor, cliente compartido, validador y páginas legales
+
+- **Objetivo:** que ningún texto ni enlace que llegue a la app empuje a comprar, venga del código nativo, del servidor o de una página enlazada (H-06, H-13).
+- **Alcance:** `api/claude.js` agrega `code` a sus respuestas 402 y devuelve un texto neutral cuando `X-Evolv-Client` es `ios` o `android`; `js/api-client.js` gana la opción `paywallCopy` (`"server"` por omisión, `"local"` para nativo) sin cambiar el comportamiento de la web; `scripts/validate-native-copy.mjs` cubre "activa tu plan" y exporta sus reglas; `scripts/test-native-access-copy.mjs` pasa las respuestas del servidor para clientes nativos por esas reglas; `tienda/layout.js` no dibuja navegación ni pie de tienda con `?app=1`. Textos y detalle en la revisión §5, NAT-76.
+- **Fuera de alcance:** cambiar los textos de la web; la pantalla "Mi plan" (NAT-45); excepciones del validador que dependan de NAT-H9.
+- **Aceptación:** la prueba falla si un cliente nativo vuelve a recibir "Activa tu plan"; `/terminos?app=1` no tiene enlaces a `/planes`, `/pago` ni `/registro`, y sin el parámetro la página no cambia.
+- **Verificación:** verde web.
+
+## NAT-77 — Clasificar los módulos de js/ y hacer que el dominio nuevo nazca compartido
+
+- **Objetivo:** que cada archivo de `js/` declare si es compartido o solo web, y que las reglas de negocio nuevas se escriban fuera de `app/index.html` (H-07).
+- **Alcance:** marca `// shared-module` en `js/meal-log.js` y `js/training-routine.js`; marca nueva `// web-only` con motivo en `js/streak-friends.js` y `js/streak-share.js`; `scripts/validate-shared-modules.mjs` falla si un archivo de `js/` no lleva ninguna; regla para el loop desarrollador en `AUTONOMOUS_AGENT.md`; informe no bloqueante del tamaño de `app/index.html` en el release gate; subir `CACHE_NAME`.
+- **Fuera de alcance:** extraer lógica; agregar módulos al puente nativo.
+- **Aceptación:** el gate falla con un archivo nuevo sin marca en `js/` y pasa con el repo actual.
+- **Verificación:** verde web.
+
+## NAT-78 — Configuración por entorno en la app: URL de la API por perfil y configuración remota
+
+- **Objetivo:** que cada perfil de build apunte a su servidor y que ningún build de desarrollo use producción por descuido (H-10).
+- **Alcance:** `extra.apiBaseUrl` validado en `native/app.config.ts` (el perfil `production` exige `https://evolvapp.club`; sin valor, falla); `env` por perfil en `native/eas.json`; `native/src/config/env.ts` como única fuente de la URL, el cliente, la versión y el id de actualización; `native/src/config/remote-config.ts`, que lee `/api/config` y conserva la última respuesta válida con dependencias inyectadas; pruebas Jest. Detalle en la revisión §5, NAT-78.
+- **Fuera de alcance:** crear el entorno de pruebas (NAT-H11); el cliente de Supabase (NAT-23).
+- **También:** como la configuración falla sin la URL, el `expo prebuild` de `.github/workflows/native-smoke.yml` y los comandos locales de `docs/native-migration/device-smoke.md` la declaran (ampliación del 2026-12-04).
+- **Aceptación:** `npx expo config` falla sin la variable y publica la URL de producción con el perfil `production`.
+- **Verificación:** verde nativo.
+
+## NAT-79 — Arnés E2E temprano: API simulada y flujo de inicio de sesión con Maestro
+
+- **Objetivo:** que desde la primera pantalla real haya una prueba automática de extremo a extremo y que cada tarea de la Fase 4 solo agregue su flujo (H-02, H-11).
+- **Alcance:** `native/scripts/mock-api.mjs` con las respuestas de `tests/e2e/fixtures` para configuración, acceso e inicio de sesión, sin llamadas externas; `native/e2e/login.yaml` y un `README.md` con la convención de un archivo por journey; el job de Android de `native-smoke.yml` levanta la API simulada y corre los flujos.
+- **Fuera de alcance:** los flujos de cada journey (los agrega su tarea; NAT-60 los completa y estabiliza).
+- **Aceptación:** `login.yaml` verde en CI con captura.
+- **Verificación:** verde nativo.
+
+## NAT-80 — Build mínimo para validar con las tiendas: contenido, configuración y lista de envío
+
+- **Objetivo:** dejar listo, sin credenciales, lo que NAT-H12 necesita para enviar un primer build a TestFlight externo y a la prueba cerrada de Play (H-02, H-14).
+- **Alcance:** `docs/native-migration/store-validation.md` (contenido del build, advertencia sobre funcionalidad mínima, lista de envío con cuenta demo y notas para el revisor, qué registrar); `supportsTablet: false` y numeración de versión en `native/app.config.ts`; configuración de `submit` sin secretos en `native/eas.json`; confirmar `expo-updates` y `runtimeVersion` por huella. Detalle en la revisión §5, NAT-80.
+- **Fuera de alcance:** ejecutar builds o envíos (NAT-H12); la ficha completa (NAT-62).
+- **Aceptación:** `npx expo config --type public` sin errores; la lista se puede seguir sin conocer el repo.
+- **Verificación:** verde nativo.

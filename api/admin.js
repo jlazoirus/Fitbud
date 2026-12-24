@@ -893,6 +893,13 @@ function safeRedirect(req, candidate) {
   }
 }
 
+// La invitación abre la app en modo "crear contraseña", igual que la
+// recuperación (REQ-384): /admin es la consola y safeRedirect quita ?auth=invite.
+function inviteRedirect(req, candidate) {
+  const base = safeRedirect(req, candidate);
+  return base ? new URL("/app/?auth=invite", base).toString() : "";
+}
+
 // ── Postulantes de la beta (REQ-218) ─────────────────────────────────────────
 // Aceptar = crear un código de 90 días (plan quarterly) y dejar listo el
 // mensaje de WhatsApp con el enlace /?codigo=…; la persona crea su cuenta con
@@ -1042,7 +1049,7 @@ async function acceptBetaApplicant(e, caller, body, req) {
       const existing = await authUserByEmail(email, e);
       let userId = existing && existing.id;
       if (!userId) {
-        const invited = await inviteAuthUser(email, safeRedirect(req, body.redirectTo), caller, e);
+        const invited = await inviteAuthUser(email, inviteRedirect(req, body.redirectTo), caller, e);
         userId = invited && invited.id;
         if (userId) await upsertProfileStatus({ id: userId, email }, true, e);
       }
@@ -1300,7 +1307,7 @@ export default async function handler(req, res) {
         res.status(409).json({ error: "Ese correo ya tiene una cuenta. Usa el reset de contraseña si necesita recuperar acceso." });
         return;
       }
-      const redirectTo = safeRedirect(req, body.redirectTo);
+      const redirectTo = inviteRedirect(req, body.redirectTo);
       const invited = await inviteAuthUser(email, redirectTo, caller, e);
       if (invited && invited.id) await upsertProfileStatus({ id: invited.id, email }, true, e);
       const beta = await betaAccessFor(body, invited && invited.id, caller, e);

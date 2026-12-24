@@ -91,6 +91,8 @@ function parseRequirements(markdown) {
       blocked: /\bbloqueado\b/i.test(status),
       pending: /\bpendiente\b/i.test(status),
       nonAutomatable,
+      // NAT-H10 (2026-12-03): "Cliente: nativo" es trabajo del track nativo, no del loop web.
+      nativeOnly: /\bcliente:\s*nativo\b/i.test(status),
     });
   });
 
@@ -131,11 +133,25 @@ function selfTest() {
     throw new Error(`Manual requirement parse failed: ${JSON.stringify(manualReq)}`);
   }
 
-  return { action: "self_test_passed", parser: true, queue: true };
+  const clientSample = [
+    "## REQ-500 - Pantalla nueva",
+    "",
+    "**Estado: pendiente. Cliente: nativo.**",
+    "",
+    "## REQ-501 - Dominio",
+    "",
+    "**Estado: pendiente. Cliente: compartido.**",
+  ].join("\n");
+  const clientReqs = parseRequirements(clientSample);
+  if (canAutoImplement(clientReqs.get("REQ-500")) || !canAutoImplement(clientReqs.get("REQ-501"))) {
+    throw new Error("Client tag parse failed: nativo must be skipped, compartido must be taken");
+  }
+
+  return { action: "self_test_passed", parser: true, queue: true, clientTag: true };
 }
 
 function canAutoImplement(requirement) {
-  return requirement.pending && !requirement.nonAutomatable;
+  return requirement.pending && !requirement.nonAutomatable && !requirement.nativeOnly;
 }
 
 function selectNext() {
@@ -177,6 +193,7 @@ function selectNext() {
       if (requirement.nonAutomatable) {
         return { action: "stop", reason: "requirement_requires_manual_action", requirement };
       }
+      if (requirement.nativeOnly) continue;
       return {
         action: "implement",
         requirement,

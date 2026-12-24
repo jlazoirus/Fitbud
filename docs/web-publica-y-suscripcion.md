@@ -57,12 +57,27 @@ Relación con otros planes: `docs/native-migration/COBRO-WEB.md` sigue vigente (
   - Culqi cobra cada día las suscripciones que vencen ese día y avisa por webhook;
   - cancelar una suscripción es inmediato e irreversible.
 - **Captura de tarjeta:** el Checkout de Culqi puede usarse solo para capturar la tarjeta.
-- **Sin documentar** (se le pregunta a Culqi, ver §5):
-  - si `initial_cycles` sirve para 7 días gratis y cómo se traduce `interval_unit_time`;
-  - si guardar la tarjeta hace un cargo de validación;
-  - si los cobros recurrentes piden 3DS;
-  - los nombres exactos de los eventos del webhook;
-  - si las suscripciones necesitan activación comercial.
+- **Confirmado en la referencia de la API** (`https://apidocs.culqi.com/apiculqi.yaml`, revisada el 2026-11-14). Todas las llamadas usan `Authorization: Bearer <llave secreta>` sobre `https://api.culqi.com`.
+  - **Endpoints:** `POST /v2/customers`; `POST /v2/cards` (`customer_id`, `token_id`); `POST /v2/recurrent/plans/create`; `POST /v2/recurrent/subscriptions/create` (`card_id`, `plan_id`, `tyc: true`, `metadata`); `GET`, `PATCH` y `DELETE /v2/recurrent/subscriptions/{id}`; `GET /v2/events/{id}`.
+  - **Plan:**
+    - `amount` va en céntimos, entre 300 y 5.000.000;
+    - `currency` es `PEN` o `USD`;
+    - `interval_unit_time`: 1 = diario, 2 = semanal, 3 = mensual, 4 = anual, 5 = trimestral, 6 = semestral;
+    - `interval_count`: con 0 se cobra de forma indefinida;
+    - `initial_cycles` (`count`, `has_initial_charge`, `amount`, `interval_unit_time`) son los ciclos iniciales del plan.
+  - **Semana gratis:** la prueba es nativa. Existen el estado de suscripción 2 («Periodo de prueba»), `trial_start` y `trial_end`, y el evento `subscription.trial.end`. El plan mensual queda con `interval_unit_time: 3`, `interval_count: 0` e `initial_cycles: {count: 7, interval_unit_time: 1, has_initial_charge: false, amount: 0}`. Lo primero que hace REQ-355 en integración es confirmar que eso da `trial_end` a 7 días y ningún cobro antes. Si no lo da, se usa la alternativa del diseño.
+  - **Tarjeta:** `POST /v2/cards` acepta `validate`, que por defecto es `true`. Con `true`, Culqi hace un cargo mínimo de S/ 3 y lo devuelve al instante. Se mantiene en `true`, porque detecta antes las tarjetas inválidas, y REQ-354 lo menciona. La misma llamada acepta `authentication_3DS`: si Culqi pide 3DS, se completa como en `culqi-charge.js`. La referencia no dice que los cobros recurrentes pidan 3DS.
+  - **Estados de la suscripción:** 1 creada, 2 prueba, 3 activa, 4 cancelada, 5 en cola, 6 finalizada.
+  - **Eventos del webhook:**
+    - `subscription.creation.succeeded` / `.failed`;
+    - `subscription.charge.succeeded` / `.failed`;
+    - `subscription.cancel.succeeded` / `.failed`;
+    - `subscription.trial.end`;
+    - y, para cargos, `charge.creation.succeeded` / `.failed`.
+
+    No hay firma documentada: cada evento se verifica con `GET /v2/events/{id}`.
+  - **Cobro fallido:** Culqi reintenta un número no documentado de veces y después cancela la suscripción sola.
+  - **Pendiente con Culqi** (no bloquea probar en integración): que la cuenta live tenga la recurrencia activa y con qué comisión.
 
 ### Diseño (sirve con o sin prueba gratuita nativa de Culqi)
 
@@ -76,7 +91,7 @@ Relación con otros planes: `docs/native-migration/COBRO-WEB.md` sigue vigente (
   3. Busca la cuenta o la invita (mismo criterio que `culqi-charge.js`).
   4. Crea la suscripción y un `user_entitlements` de prueba (`origin: 'trial'`, 7 días).
 - **Una sola prueba por persona.** Quien ya tuvo una prueba o un plan pagado se suscribe sin días gratis (cobro inmediato). Se controla por cuenta y por correo, y se puede sumar marca y últimos 4 dígitos de la tarjeta como señal débil.
-- **Cobros.** La opción preferida es la suscripción de Culqi con prueba vía `initial_cycles`, si Culqi confirma que funciona. La alternativa es crear la suscripción de Culqi al terminar la prueba, desde el cron (el primer cobro sale ese día y los siguientes los hace Culqi). En ambos casos los cobros los hace Culqi, no un cron propio con la tarjeta guardada.
+- **Cobros.** La opción elegida es la suscripción de Culqi con prueba nativa vía `initial_cycles` (ver arriba), confirmada primero en integración. La alternativa es crear la suscripción de Culqi al terminar la prueba, desde el cron (el primer cobro sale ese día y los siguientes los hace Culqi). En ambos casos los cobros los hace Culqi, no un cron propio con la tarjeta guardada.
 - **Webhook.** `POST /api/checkout?op=culqi-webhook`. No se confía en el cuerpo: se consulta el cargo o la suscripción en la API de Culqi con la llave secreta antes de actuar.
   - **Cobro exitoso:** `user_entitlements` +30 días (`origin: 'subscription'`, `payment_ref` = id del cargo, idempotente), registro en `billing_events` y recibo por correo.
   - **Cobro fallido:** `past_due` y aviso por correo. Culqi reintenta.
@@ -92,13 +107,67 @@ Relación con otros planes: `docs/native-migration/COBRO-WEB.md` sigue vigente (
   Se reutiliza `notification_log` para no repetir envíos (REQ-351).
 - **Avisos de vencimiento (REQ-351):** no se envían a quien tiene una suscripción activa, porque no tiene nada que renovar a mano.
 
-### Legales (REQ-354, antes de abrir la inscripción)
+### Motor (REQ-355, implementado el 2026-11-16)
 
-- **Términos:** prueba gratuita de 7 días, renovación automática mensual, monto, fecha de cobro, cómo cancelar (inmediato y sin costo), qué pasa al cancelar y con un cobro fallido, y que la aceptación se pide de forma expresa al inscribirse.
-- **Cambios y devoluciones:** para la suscripción, cancelar evita los cobros siguientes. Se devuelve un cobro hecho por error, o hecho después de una cancelación registrada.
-  - **Propuesta, para confirmar por una persona:** devolver también el primer cobro tras la prueba si se pide dentro de las 48 h y casi no se usó.
-  - Los pagos únicos siguen con 7 días de reembolso.
+- **Código:** `api/_tienda/suscripcion.js`, enrutado por `/api/checkout` (no suma funciones):
+  - `POST /api/suscripcion`: inscripción pública. Solo funciona con `TIENDA_SUSCRIPCION_ENABLED`.
+  - `POST /api/culqi-webhook`: eventos de Culqi.
+  - `POST /api/suscripcion/cancelar`: cancelación, con sesión.
+- **Inscripción:**
+  - Pide `email`, `firstName`, `lastName`, `phone`, `address`, `city`, `tokenId`, `acceptTerms` y `acceptRenewal`. Culqi exige dirección, ciudad y teléfono para crear el cliente, así que REQ-356 debe pedirlos.
+  - Si Culqi pide 3DS al guardar la tarjeta, responde `needs3ds`. El reintento con `authentication3DS` reutiliza el cliente ya creado.
+  - Va con prueba (`CULQI_PLAN_PRUEBA_ID`) solo si ese correo y esa cuenta nunca tuvieron suscripción ni plan pagado, y si la misma tarjeta (bin y últimos 4) no tuvo prueba. Si no, va por `CULQI_PLAN_MENSUAL_ID`, y el acceso llega con el primer cobro.
+  - Con prueba, el acceso de los días gratis queda en `user_entitlements`, con `payment_ref = sxn_…:prueba`.
+- **Webhook:**
+  - Lee el evento con `GET /v2/events/{id}` y la suscripción con `GET /v2/recurrent/subscriptions/{id}`.
+  - `subscription.charge.succeeded` suma 30 días una sola vez, gracias a la clave de `subscription_charges`.
+  - `subscription.charge.failed` → `past_due`; `subscription.cancel.succeeded` → `canceled`.
+  - Un evento repetido o de otra suscripción no cambia nada.
+- **Cancelar:** `DELETE` en Culqi. El acceso ya dado sigue hasta su vencimiento. Borrar la cuenta (`api/privacy.js`) cancela antes la suscripción y, si Culqi no responde, no borra la cuenta.
+- **Datos:** `supabase/suscripciones.sql` (tablas `subscriptions` y `subscription_charges`). Cada persona lee su fila y solo escribe el servidor. La exportación de datos incluye la suscripción, con marca y últimos 4 de la tarjeta.
+- **Prueba:** `node scripts/test-suscripcion-culqi.mjs` (Culqi y Supabase simulados, más PGlite).
+
+- **Sin días gratis (REQ-356):** si el correo, la cuenta o la tarjeta ya tuvieron prueba o plan pagado, `/api/suscripcion` responde `409 { sinPrueba }` sin crear la suscripción. `/registro` muestra el motivo y pide aceptar aparte el cobro de hoy (`aceptaCobroInmediato`). Si el aviso vino por correo, reenvía el mismo token; si vino por la tarjeta (`nuevaTarjeta`), la pide otra vez.
+
+### Gestión y correos (REQ-357, implementado el 2026-11-17)
+
+- **Estado:** `GET /api/suscripcion/estado` (con sesión; en la app, `/api/checkout?op=suscripcion-estado`, la ruta que admite `js/api-client.js`). Devuelve estado, prueba, próximo cobro, monto, marca y últimos 4 de la tarjeta, fecha de cancelación y hasta cuándo dura el acceso. Sin ids de Culqi ni bin. Muestra la suscripción viva o, si no hay, la última cancelada mientras dure el acceso pagado.
+- **Perfil → Mi suscripción** (app web): con una suscripción manda su bloque (sin "Renovar plan", porque se renueva sola) y "Cancelar suscripción" con confirmación de una línea.
+- **`/cuenta`** (web pública, para la app nativa): usa la sesión de la app si está vigente (sin refrescarla, para no cerrar la de la app) o pide correo y contraseña de Evolv. Misma información y la misma cancelación. Enlazada desde el pie de la tienda y desde cada correo.
+- **Correos** (`api/_tienda/suscripcion-correos.js`), una sola vez cada uno por su clave en `notification_log` (tipo `subscription`):
+
+  | Correo | Cuándo | Clave |
+  |---|---|---|
+  | Inicio de la prueba | Al inscribirse con semana gratis | `sub:<sxn>:prueba` |
+  | Aviso del primer cobro | Cron de `/api/notify`, 2 días antes (9 a 20 h de Lima) | `sub:<sxn>:aviso_cobro` |
+  | Recibo | Cada `subscription.charge.succeeded` | `sub:<sxn>:recibo:<chr>` |
+  | Cobro fallido | `subscription.charge.failed`; un aviso por cobro aunque Culqi reintente | `sub:<sxn>:fallido:<fecha>` |
+  | Cancelación | Desde la cuenta o por Culqi (`subscription.cancel.succeeded`) | `sub:<sxn>:cancelada` |
+
+  La clave se reclama antes de enviar; Resend recibe la misma como `Idempotency-Key`. Un envío fallido queda en `error` y se reintenta en el siguiente disparo; sin el SQL no se envía nada. Un correo que falla nunca rompe la inscripción, el webhook ni la cancelación.
+- **REQ-351:** el aviso de vencimiento no sale a quien tiene una suscripción viva (`pending`, `trialing`, `active` o `past_due`).
+- **SQL:** `supabase/notifications_subscription.sql` agrega el tipo `subscription` al CHECK de `notification_log` (después de `whatsapp.sql`).
+- **Prueba:** `node scripts/test-suscripcion-gestion.mjs` y `tests/e2e/suscripcion-gestion.spec.js`.
+
+#### Activación (Jonathan)
+
+1. Aplicar `supabase/suscripciones.sql` en Supabase.
+2. Con la llave de integración: `CULQI_SECRET_KEY=sk_test_… node scripts/culqi-crear-planes.mjs`, que muestra `CULQI_PLAN_PRUEBA_ID` y `CULQI_PLAN_MENSUAL_ID`.
+3. En un entorno **Preview** de Vercel, cargar esas dos variables, las llaves de prueba y `TIENDA_SUSCRIPCION_ENABLED=1`.
+4. En CulqiPanel (integración), Eventos → Webhooks: `https://<preview>/api/culqi-webhook` con los eventos de Suscripciones.
+5. Inscribirse con una tarjeta de prueba y confirmar 4 cosas: `trial_end` a 7 días, ningún cobro antes, el estado 2 en Culqi y el acceso de 7 días en la app. Si Culqi no respeta `initial_cycles` como prueba, se pasa a la alternativa del diseño, que es crear la suscripción al terminar la prueba.
+6. Aplicar `supabase/notifications_subscription.sql` (correos de REQ-357) y confirmar en Preview que llegan el correo de inicio, el recibo y el de cancelación.
+7. Solo después, y con REQ-356 y REQ-357 listos: confirmar con Culqi la recurrencia en la cuenta live, crear los planes con `--live`, configurar Production y el webhook live, y encender la bandera.
+
+### Legales (REQ-354, textos aprobados por Jonathan el 2026-11-14)
+
+- **Detrás de una bandera.** Los textos de la suscripción solo se ven con `TIENDA_SUSCRIPCION_ENABLED` (`1` o `true` en Vercel → `tienda.suscripcion` en `/api/config`). Apagada, que es como queda hoy, `/terminos`, `/devoluciones` y `/planes` no cambian y siguen diciendo «pago único, sin renovación automática», que es lo cierto mientras no se pueda suscribir. Montos y plazos salen de `SUSCRIPCION` en `tienda/planes.js`, y el código está en `tienda/suscripcion.js`.
+- **Términos, punto 4.1:** 7 días gratis; S/ 29.90 desde el día 8 y luego cada mes; aviso 2 días antes del primer cobro; una prueba por persona; validación de la tarjeta (S/ 3.00 anulados al instante); aceptación expresa; cancelación inmediata y sin costo, en Perfil, en la cuenta web o por correo; acceso hasta el fin del período; cobro fallido (reintentos de Culqi y luego cancelación automática); comprobante de cada cobro; aviso de 30 días ante un cambio de precio. Los puntos 4, 5, 6, 7 y 8 distinguen los pagos únicos de la suscripción.
+- **Devoluciones, punto 2.1:** cancelar evita los cobros siguientes, sin reembolso del mes en curso; nada que devolver durante la prueba; primer cobro devuelto al 100 % si se pide dentro de las 48 h; se devuelve cualquier cobro posterior a una cancelación o hecho por error; la validación de S/ 3 no es un cobro. Los pagos únicos siguen con 7 días de reembolso.
+- **`/planes`:** una nota con las condiciones de la suscripción, junto a los pagos únicos. El botón de inscripción lo agrega REQ-356.
+- **Vigencia:** con la bandera encendida, las páginas muestran `vigenciaLegalSuscripcion` (`tienda/comercio.js`) en lugar de `vigenciaLegal`. Al encender la bandera se pone ahí la fecha de ese despliegue.
 - **Libro de Reclamaciones:** sin cambios.
+- **Encender la bandera** solo cuando REQ-355, REQ-356 y REQ-357 estén en producción: los textos prometen inscripción, cancelación en Perfil y correos que esos REQ construyen.
 
 ## 4. Fases y REQ
 
@@ -106,25 +175,20 @@ Relación con otros planes: `docs/native-migration/COBRO-WEB.md` sigue vigente (
 |---|---|---|
 | 1 | REQ-352: web pública en `/` y app en `/app` | — |
 | 2 | REQ-353: portada sin beta; la beta solo en `/beta` | REQ-352 |
-| 3 | REQ-354: términos y devoluciones de la suscripción | Revisión de una persona |
-| 4 | REQ-355: motor de suscripción con Culqi (SQL, inscripción en el servidor, webhook, cancelación por API) | Respuestas de Culqi y llaves de prueba |
-| 5 | REQ-356: `/registro` con tarjeta y semana gratis, y la llamada a la acción en la portada y la app | REQ-353, REQ-354, REQ-355 |
-| 6 | REQ-357: gestionar la suscripción (estado, cancelar) y sus correos | REQ-355 |
+| 3 | REQ-354: términos y devoluciones de la suscripción (hecho, tras `TIENDA_SUSCRIPCION_ENABLED`) | — |
+| 4 | REQ-355: motor de suscripción con Culqi (hecho; activación en §3, "Motor") | — |
+| 5 | REQ-356: `/registro` con tarjeta y semana gratis, y la llamada a la acción en la portada y la app (hecho, tras la bandera) | — |
+| 6 | REQ-357: gestionar la suscripción (estado, cancelar) y sus correos (hecho; Perfil, `/cuenta` y `notifications_subscription.sql`) | REQ-355 |
 
 La inscripción se abre al público (la portada cambia "Ver planes" por "Empieza tu semana gratis") recién cuando las fases 3 a 6 están en producción.
 
 ## 5. Lo que hace una persona
 
-1. **Preguntar a Culqi** (soporte o ejecutivo):
-   - si la cuenta tiene habilitadas las suscripciones y los cargos recurrentes, y con qué comisión;
-   - cómo configurar 7 días gratis (`initial_cycles`) y qué significa `interval_unit_time`;
-   - si guardar una tarjeta hace un cargo de validación;
-   - si los cobros recurrentes piden 3DS;
-   - los nombres de los eventos del webhook para cobro exitoso, cobro fallido y suscripción cancelada.
-2. **Llaves de prueba de Culqi** (integración), para probar en el entorno de pruebas sin tocar producción. Se cargan como credencial de la sesión, nunca en el chat.
+1. ~~Preguntar a Culqi cómo funciona la API~~: resuelto con la referencia de la API (§3, 2026-11-14). Solo queda confirmar con Culqi que la cuenta live tenga la recurrencia activa y su comisión, antes de abrir la inscripción.
+2. ~~Llaves de prueba de Culqi~~: ya existen; la tienda las usa. Nunca se pegan en el chat.
 3. **Configurar el webhook** en CulqiPanel (Eventos → Webhook) con la URL que deje REQ-355.
-4. **Revisar y aprobar** los textos de REQ-354.
-5. **Aplicar** el SQL de REQ-355 en Supabase.
+4. ~~Revisar y aprobar los textos de REQ-354~~: aprobados por Jonathan (2026-11-14). Cuando REQ-355..357 estén en producción, encender `TIENDA_SUSCRIPCION_ENABLED` y actualizar `vigenciaLegalSuscripcion`.
+5. **Activar REQ-355**: aplicar el SQL, crear los planes y probar en Preview (§3, "Motor" → "Activación").
 
 ## 6. Riesgos
 

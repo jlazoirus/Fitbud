@@ -3,7 +3,7 @@
 
   const VERSION=1;
   const STRENGTH_KINDS=new Set(["Gimnasio","Peso corporal"]);
-  const CARDIO_KINDS=new Set(["Caminata","Correr","Running","Bicicleta","Cycling","Natación"]);
+  const CARDIO_KINDS=new Set(["Caminata","Correr","Running","Bicicleta","Cycling","Indoor cycling","Natación"]);
 
   function number(value,fallback){
     const parsed=Number(value);
@@ -52,8 +52,8 @@
       targetRir:phase.rir,
       unit,
       suggestedLoad:exercise&&exercise.discipline==="bodyweight"
-        ? `Peso corporal o asistencia que deje ${phase.rir} repeticiones en reserva`
-        : `Carga controlable que deje ${phase.rir} repeticiones en reserva`,
+        ? `Peso corporal o asistencia que deje ${phase.rir} repeticiones de sobra`
+        : `Carga controlable que deje ${phase.rir} repeticiones de sobra`,
     };
   }
   // REQ-212: calentamiento y vuelta a la calma con movimientos concretos y
@@ -137,7 +137,30 @@
     if(sport==="walking")return {warmup:"Caminata suave",cooldown:"Caminata tranquila",easy:"Caminata aeróbica"};
     return {warmup:"Calentamiento",cooldown:"Enfriamiento",easy:"Carrera aeróbica"};
   }
+  // REQ-387: bounded indoor blocks, with resistance chosen by perceived effort.
+  function indoorCyclingSpecs(sessionId,phaseIndex,sessionMinutes){
+    const available=clamp(sessionMinutes,30,60);
+    const minutes=sessionId==="facil"?Math.min(45,available):sessionId==="tecnica"?Math.min(45,available):available;
+    const steps=[timedStep("warmup","warmup","Pedaleo de calentamiento","5 min a 60-75 rpm","RPE 2-3",300)];
+    const mainSeconds=minutes*60-600;
+    if(sessionId==="calidad"){
+      const rpe=phaseIndex===2?4:phaseIndex===4?6:7;
+      for(let i=1;i<=5;i++){
+        steps.push(timedStep(`work-${i}`,"main",`Intervalo ${i} de 5`,"2 min a 80-95 rpm",`RPE ${rpe}`,120));
+        steps.push(timedStep(`recovery-${i}`,"recovery",`Recuperación ${i}`,"2 min a 60-75 rpm","RPE 2-3",120));
+      }
+      if(mainSeconds>1200)steps.push(timedStep("steady","main","Pedaleo estable","70-90 rpm, ajusta la resistencia","RPE 3-5",mainSeconds-1200));
+    }else if(sessionId==="tecnica"){
+      const block=Math.round(mainSeconds/3);
+      ["Postura estable a 70-80 rpm","Pedaleo fluido a 80-90 rpm","Control sin balancear el tronco"].forEach((target,i)=>steps.push(timedStep(`technique-${i}`,"main",`Técnica ${i+1}`,target,"RPE 3-5",i===2?mainSeconds-block*2:block)));
+    }else{
+      steps.push(timedStep("endurance","main",minutes===45?"Clase de 45 min":"Pedaleo fácil","70-90 rpm, resistencia cómoda","RPE 3-5",mainSeconds));
+    }
+    steps.push(timedStep("cooldown","cooldown","Pedaleo suave","5 min a 60-70 rpm","RPE 1-2",300));
+    return steps;
+  }
   function cardioSpecs(sport,sessionId,phaseIndex,sessionMinutes){
+    if(sport==="indoor_cycling")return indoorCyclingSpecs(sessionId,phaseIndex,sessionMinutes);
     const phase=clamp(phaseIndex,0,4);
     const minutes=clamp(sessionMinutes,30,120);
     const labels=cardioLabels(sport);
@@ -145,7 +168,7 @@
     const cooldownSeconds=sport==="swimming"?300:600;
     const warmupTarget=sport==="swimming"?"200-300 m suaves":`${Math.round(warmupSeconds/60)} min suaves`;
     const cooldownTarget=sport==="swimming"?"200 m suaves":`${Math.round(cooldownSeconds/60)} min suaves`;
-    const easyVerb=sport==="swimming"?"Nado suave":sport==="cycling"?"Pedaleo suave":sport==="walking"?"Caminata suave":"Trote suave";
+    const easyVerb=sport==="swimming"?"Nado suave":["cycling","indoor_cycling"].includes(sport)?"Pedaleo suave":sport==="walking"?"Caminata suave":"Trote suave";
     const steps=[timedStep("warmup","warmup",labels.warmup,warmupTarget,"RPE 2-3",warmupSeconds,{movements:cardioMovements("warmup",sport,easyVerb,warmupTarget)})];
 
     if(sessionId==="calidad"){
@@ -251,8 +274,8 @@
         targetRir:clamp(dose.targetRir,0,5),
         unit:/\bseg|segundo|s\b/i.test(String(dose.reps||""))?"seg":"reps",
         suggestedLoad:exercise.discipline==="bodyweight"
-          ?`Peso corporal o asistencia que deje ${clamp(dose.targetRir,0,5)} repeticiones en reserva`
-          :`Carga controlable para RPE ${clamp(dose.targetRpe,3,9)}`,
+          ?`Peso corporal o asistencia que deje ${clamp(dose.targetRir,0,5)} repeticiones de sobra`
+          :`Carga controlable para un esfuerzo de ${clamp(dose.targetRpe,3,9)}/10`,
       });
     });
     steps.push(timedStep(
@@ -266,7 +289,7 @@
     const blocks=workout.generatedPrescription&&Array.isArray(workout.generatedPrescription.blocks)
       ?workout.generatedPrescription.blocks:[];
     const sport=String(workout.sport||workout.kind||"").toLowerCase();
-    const easyVerb=sport==="swimming"?"Nado suave":sport==="cycling"?"Pedaleo suave":sport==="walking"?"Caminata suave":"Trote suave";
+    const easyVerb=sport==="swimming"?"Nado suave":["cycling","indoor_cycling"].includes(sport)?"Pedaleo suave":sport==="walking"?"Caminata suave":"Trote suave";
     return blocks.map((block,index)=>timedStep(
       `generated-${index+1}`,
       block.phase,
@@ -566,6 +589,153 @@
     }
     return null;
   }
+  // REQ-409: lo registrado en las últimas sesiones de un ejercicio (la más
+  // reciente primero), para sugerir la carga y las repeticiones de hoy.
+  function recentPerformances(days,exerciseSlug,beforeDs,limit){
+    const out=[];
+    if(!days||!exerciseSlug)return out;
+    const dates=Object.keys(days).filter(ds=>!beforeDs||ds<beforeDs).sort().reverse();
+    for(const ds of dates){
+      if(out.length>=(limit||2))break;
+      const execution=days[ds]&&days[ds].workoutExecution;
+      const steps=execution&&Array.isArray(execution.steps)?execution.steps:[];
+      const step=steps.find(item=>item&&item.type==="strength"&&item.exerciseSlug===exerciseSlug&&
+        Array.isArray(item.sets)&&item.sets.some(set=>set&&set.done));
+      if(!step)continue;
+      out.push({date:ds,variation:step.variation||"",unit:step.unit||"reps",sets:step.sets.filter(set=>set&&set.done).map(set=>({
+        reps:set.reps==null?null:number(set.reps,null),
+        load:String(set.load==null?"":set.load).trim(),
+        rpe:set.rpe==null?null:number(set.rpe,null),
+      }))});
+    }
+    return out;
+  }
+  // Rango de repeticiones de la dosis: "8-12", "8-12 por lado", "30-45 s", "12".
+  function repRange(reps){
+    const m=String(reps||"").match(/(\d+)\s*(?:[-–]\s*(\d+))?/);
+    if(!m)return null;
+    const min=Number(m[1]),max=Number(m[2]||m[1]);
+    return min>0&&max>=min?{min,max}:null;
+  }
+  function numericLoad(load){
+    const m=String(load||"").trim().match(/^(\d+(?:[.,]\d+)?)\s*(?:kg)?$/i);
+    return m?Number(m[1].replace(",",".")):null;
+  }
+  function formatLoad(kg){
+    const r=Math.round(kg*2)/2;
+    return String(Number.isInteger(r)?r:r.toFixed(1)).replace(".",",");
+  }
+  const HEAVY_LOWER=/squat|sentadilla|deadlift|peso-muerto|leg-press|prensa|hip-thrust/;
+  // Cuánto subir: 5 kg en sentadilla, peso muerto, prensa y hip thrust; 2 kg en
+  // mancuernas; 2,5 kg el resto. Nunca más del 10 % ni, en modo suave, más de 2,5.
+  function loadIncrement(kg,exercise,gentle){
+    const slug=String(exercise&&exercise.slug||"");
+    const equipment=(Array.isArray(exercise&&exercise.equipment)?exercise.equipment:[]).join(" ").toLowerCase();
+    let inc=HEAVY_LOWER.test(slug)?5:/mancuern|dumbbell/.test(equipment+" "+slug)?2:2.5;
+    if(gentle)inc=Math.min(inc,2.5);
+    return Math.max(0.5,Math.min(inc,Math.floor(kg*0.1*2)/2||0.5));
+  }
+  // REQ-409: primero repeticiones, luego carga. Devuelve null sin historial o
+  // cuando la última vez fue otro ejercicio o variante: no se inventa una carga.
+  // ctx: {exercise, deload, gentle, daysSince, targetRpe}.
+  function progressionSuggestion(history,step,ctx){
+    const c=ctx||{};
+    const last=Array.isArray(history)?history[0]:null;
+    if(!last||!last.sets||!last.sets.length||!step)return null;
+    // Otra variante (más fácil o progresión) no sirve de referencia; sin variante = estándar.
+    const kindOf=v=>!v||v==="standard"||v==="substitution"?"standard":v;
+    if(kindOf(last.variation)!==kindOf(step.variation))return null;
+    if((last.unit||"reps")!==(step.unit||"reps"))return null;
+    const range=repRange(step.reps);
+    if(!range)return null;
+    const count=Array.isArray(step.sets)&&step.sets.length?step.sets.length:Math.max(1,number(step.prescribedSets,last.sets.length));
+    const lastSet=i=>last.sets[i]||last.sets[last.sets.length-1];
+    const reps=last.sets.map(set=>set.reps).filter(v=>v!=null);
+    const loads=last.sets.map(set=>numericLoad(set.load));
+    const numeric=loads.length&&loads.every(v=>v!=null&&v>0);
+    const bodyweight=c.exercise&&c.exercise.discipline==="bodyweight";
+    const rpes=last.sets.map(set=>set.rpe).filter(v=>v!=null);
+    const maxRpe=rpes.length?Math.max(...rpes):null;
+    const target=number(c.targetRpe!=null?c.targetRpe:step.targetRpe,null);
+    const below=set=>set.reps!=null&&set.reps<range.min;
+    const atTop=reps.length===last.sets.length&&reps.every(v=>v>=range.max);
+    const anyBelow=last.sets.some(below)||maxRpe!=null&&maxRpe>=10;
+    const sets=(fn)=>Array.from({length:count},(_,i)=>fn(lastSet(i),i));
+    const keepLoad=set=>String(set.load||"");
+    const days=number(c.daysSince,0);
+    if(days>42&&numeric){
+      return {kind:"comeback",message:"Volviste tras una pausa: baja un poco y vuelve a completar el rango",
+        sets:sets(set=>({reps:range.min,load:formatLoad(numericLoad(set.load)*0.9)}))};
+    }
+    if(days>21){
+      return {kind:"repeat",message:"Repite la carga de la última vez y completa el rango",
+        sets:sets(set=>({reps:Math.max(range.min,set.reps==null?range.min:Math.min(set.reps,range.max)),load:keepLoad(set)}))};
+    }
+    if(c.deload){
+      return {kind:"deload",message:"Semana de descarga: misma carga, sin subir",
+        sets:sets(set=>({reps:set.reps==null?range.min:Math.min(Math.max(set.reps,range.min),range.max),load:keepLoad(set)}))};
+    }
+    if(atTop&&!(target!=null&&maxRpe!=null&&maxRpe>target+1)){
+      if(c.gentle&&target!=null&&maxRpe!=null&&maxRpe>target){
+        return {kind:"repeat",message:"Repite la carga de la última vez y completa el rango",sets:sets(set=>({reps:range.max,load:keepLoad(set)}))};
+      }
+      if(!numeric||bodyweight){
+        return {kind:"reps",message:bodyweight?"Completaste el rango: prueba la progresión del ejercicio":"Completaste el rango: sube un poco la dificultad",
+          sets:sets(set=>({reps:range.max,load:keepLoad(set)})),offerProgression:!!bodyweight};
+      }
+      const base=Math.max(...loads);
+      const next=formatLoad(base+loadIncrement(base,c.exercise,c.gentle));
+      return {kind:"load",message:`Completaste todas las series: sube a ${next} kg`,sets:sets(()=>({reps:range.min,load:next}))};
+    }
+    if(anyBelow){
+      const previous=Array.isArray(history)?history[1]:null;
+      const twice=previous&&previous.sets&&previous.sets.some(below);
+      if(twice&&numeric){
+        return {kind:"down",message:"Baja un poco y vuelve a completar el rango",
+          sets:sets(set=>({reps:range.min,load:formatLoad(numericLoad(set.load)*0.95)}))};
+      }
+      return {kind:"repeat",message:"Repite la carga de la última vez y completa el rango",
+        sets:sets(set=>({reps:range.min,load:keepLoad(set)}))};
+    }
+    return {kind:"reps",message:"Misma carga, busca una repetición más",
+      sets:sets(set=>({reps:Math.min(range.max,(set.reps==null?range.min:set.reps)+1),load:keepLoad(set)}))};
+  }
+  // REQ-417: el reproductor muestra una serie a la vez: la primera sin hacer.
+  function focusSetIndex(step){
+    if(!step||step.type!=="strength"||!Array.isArray(step.sets))return -1;
+    return step.sets.findIndex(set=>!(set&&set.done));
+  }
+  // Con qué valores llega la serie: lo que ya tiene (escrito o precargado de la
+  // última vez); si no, lo de la serie anterior hecha hoy; si no, las
+  // repeticiones objetivo. Así registrar una serie correcta es un toque.
+  function setEntryDefaults(step,setIndex){
+    const sets=step&&Array.isArray(step.sets)?step.sets:[];
+    const set=sets[setIndex]||{};
+    let prev=null;
+    for(let index=Math.min(setIndex,sets.length)-1;index>=0;index--){
+      if(sets[index]&&sets[index].done){prev=sets[index];break;}
+    }
+    // Una serie hecha con otro ejercicio (antes de sustituirlo) no se arrastra.
+    if(prev&&prev.prefillFor&&step.exerciseSlug&&prev.prefillFor!==step.exerciseSlug)prev=null;
+    const own=set.reps==null||set.reps===""?null:number(set.reps,null);
+    const prevReps=prev&&prev.reps!=null&&prev.reps!==""?number(prev.reps,null):null;
+    const reps=own!=null?own:prevReps!=null?prevReps:number(step&&step.defaultReps,null);
+    const load=String(set.load==null?"":set.load).trim()||(prev?String(prev.load==null?"":prev.load).trim():"");
+    return {reps,load};
+  }
+  // La serie registrada más reciente de la sesión, para «Editar la serie anterior».
+  function lastLoggedSet(execution){
+    let best=null;
+    (execution&&Array.isArray(execution.steps)?execution.steps:[]).forEach((step,stepIndex)=>{
+      if(!step||step.type!=="strength"||!Array.isArray(step.sets))return;
+      step.sets.forEach((set,setIndex)=>{
+        if(!set||!set.done)return;
+        const at=Date.parse(set.completedAt||"")||0;
+        if(!best||at>=best.at)best={stepIndex,setIndex,at};
+      });
+    });
+    return best?{stepIndex:best.stepIndex,setIndex:best.setIndex}:null;
+  }
   function outcome(execution){
     if(!execution)return "pending";
     if(execution.status==="completed")return "completed";
@@ -589,6 +759,11 @@
     progress,
     strengthTotals,
     lastPerformance,
+    recentPerformances,
+    progressionSuggestion,
+    focusSetIndex,
+    setEntryDefaults,
+    lastLoggedSet,
     outcome,
   };
 })(typeof window!=="undefined"?window:globalThis);

@@ -21,8 +21,9 @@ native/android/
 # Archivos de auditoría y capturas locales
 assets/ux-audit-*/
 
-# Artefactos de la suite E2E (REQ-96)
+# Artefactos de la suite E2E (REQ-96); work/ recibe capturas que algunos specs reescriben en cada corrida
 test-results/
+work/
 playwright-report/
 
 # Análisis y materiales locales (no versionar)

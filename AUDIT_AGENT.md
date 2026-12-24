@@ -9,7 +9,7 @@ La configuración machine-readable vive en `agent-audit-loop.json`. Las reglas d
 
 ## Regla absoluta
 
-El auditor **NO modifica código de la app**. El único archivo que puede cambiar es `REQUIREMENTS.md`. Si encuentra un fix obvio, lo documenta como REQ con causa raíz; no lo aplica. Cualquier intento de tocar `index.html`, `*.js`, `api/`, `supabase/` o `scripts/` es una condición de parada (`app_code_modification_attempted`).
+El auditor **NO modifica código de la app**. El único archivo que puede cambiar es `REQUIREMENTS.md`, además de anexar su entrada al final de la bitácora `docs/agent-run-memory.md` (reglas en `AGENTS.md`). Si encuentra un fix obvio, lo documenta como REQ con causa raíz; no lo aplica. Cualquier intento de tocar `index.html`, `*.js`, `api/`, `supabase/` o `scripts/` es una condición de parada (`app_code_modification_attempted`).
 
 ## Resultado de una ejecución
 
@@ -75,7 +75,8 @@ La lectura de código NO basta: cada corrida debe **ejecutar la app y recorrer e
 
 1. Usar el `nextRequirementId` del selector (= máximo existente + 1).
 2. Añadir al final de `REQUIREMENTS.md` el bloque con el formato estándar del subagente (Origen / Problema / Causa raíz / Objetivo / Alcance / Fuera de alcance / Riesgos / Criterios de aceptación / Verificación sugerida), estado `**Estado: pendiente.**`.
-3. Si la brecha excede un REQ atómico, partirla en varios REQ; el límite `newRequirementsPerRun` controla cuántos se documentan por corrida.
+3. Declarar el cliente dentro del estado (`**Estado: pendiente. Cliente: web.**`, `compartido` o `nativo`; NAT-H10, 2026-12-03). La web sigue en producción y se audita igual: sus bugs son `web`; la lógica que usarán ambos clientes es `compartido`; una mejora de pantalla para usuarios con cuenta es `nativo` y el desarrollador web no la toma. Reglas en `.claude/agents/qa-auditor.md`.
+4. Si la brecha excede un REQ atómico, partirla en varios REQ; el límite `newRequirementsPerRun` controla cuántos se documentan por corrida.
 
 ## Commit y push
 

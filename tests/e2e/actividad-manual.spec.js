@@ -1,7 +1,7 @@
 // REQ-206: registrar a mano lo que entrenaste (también en un día de descanso),
 // con estimación de calorías determinista (MET × kg × horas; 0 llamadas pagadas).
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, todayYmd, USER_ID, trainingDaysIncludingToday, startGuidedSession } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, todayYmd, USER_ID, trainingDaysIncludingToday, startGuidedSession, workoutMore } from "./helpers.js";
 
 // Día de hoy ya preparado (comidas pendientes) para que Hoy muestre la agenda.
 const meal = (name) => ({ done: false, ovr: { name, kcal: 600, p: 40, c: 60, f: 20 } });
@@ -58,19 +58,18 @@ test.describe("Actividad registrada a mano", () => {
     await gotoApp(page);
     expect(await page.evaluate(() => trainingDayResult(todayStr()))).toBe("rest");
     // En Hoy, el descanso ofrece registrar que entrenó igual.
-    const agenda = page.locator(".home-agenda");
-    await agenda.locator("summary").click();
+    const agenda = page.locator(".home-primary");
     await expect(agenda.locator(".kind-rest")).toBeVisible();
     await expect(agenda.locator(".kind-rest")).toContainText("Descanso planificado");
     await agenda.getByRole("button", { name: "Entrené igual", exact: true }).click();
     const registerFromHome = page.getByRole("dialog", { name: "Registrar actividad" });
     await expect(registerFromHome).toBeVisible();
     await registerFromHome.getByRole("button", { name: "Cerrar", exact: true }).click();
-    await expect(agenda.locator(".home-agenda-count")).toHaveText("2 pendientes"); // dos comidas, el descanso no cuenta
+    await expect(agenda.locator(".day-plan-count")).toHaveText("0/3"); // REQ-415: tres comidas; el descanso no cuenta
 
     await page.locator("#tabs").getByText("Entreno").click();
     const app = page.locator("#app");
-    await expect(app).toContainText("Descanso planificado: no cuenta como sesión incompleta.");
+    await expect(app).toContainText("Descanso planificado: no cuenta como entreno incompleto.");
     await page.getByRole("button", { name: "Hoy entrené igual: registrar actividad" }).click();
 
     const overlay = page.locator("#overlay");
@@ -104,7 +103,6 @@ test.describe("Actividad registrada a mano", () => {
 
     // Hoy (Home) refleja que entrenó igual.
     await page.locator("#tabs").getByText("Hoy").click();
-    await agenda.locator("summary").click();
     await expect(agenda.locator(".kind-rest")).toContainText(/entrenaste igual/i);
 
     // Quitarla devuelve el día a descanso planificado.
@@ -125,7 +123,7 @@ test.describe("Actividad registrada a mano", () => {
     expect(await page.evaluate(() => trainingDayResult(todayStr()))).toBe("missed");
 
     await page.locator("#tabs").getByText("Entreno").click();
-    await page.getByRole("button", { name: "＋ Registrar otra actividad" }).click();
+    await workoutMore(page, "Registrar otra actividad");
     const overlay = page.locator("#overlay");
     await overlay.locator("#ma_sport").selectOption("running");
     await overlay.locator("#ma_minutes").fill("30");
@@ -166,8 +164,8 @@ test.describe("Actividad registrada a mano", () => {
     const app = page.locator("#app");
     await expect(app).toContainText("Día de tu deporte");
     await expect(app).not.toContainText("Descanso total");
-    await expect(page.getByRole("button", { name: "Iniciar sesión guiada" })).toHaveCount(0);
-    await expect(app).toContainText("Si hoy no la haces, no cuenta como sesión perdida.");
+    await expect(page.getByRole("button", { name: "Iniciar entreno" })).toHaveCount(0);
+    await expect(app).toContainText("Si hoy no la haces, no cuenta como entreno perdido.");
     await page.getByRole("button", { name: "Registrar mi actividad" }).click();
     const overlay = page.locator("#overlay");
     await expect(overlay.locator("#ma_sport")).toHaveValue("other");
@@ -197,22 +195,22 @@ test.describe("Actividad registrada a mano", () => {
     await gotoApp(page);
     page.on("dialog", (dialog) => dialog.accept());
 
-    await page.locator("#tabs").getByText("Perfil").click();
+    await page.locator("#profileBtn").click();
     await page.locator("#pfSecEntreno > summary").click();
-    await expect(page.locator('label[for="pf_sport"]')).toHaveText("¿Haces otro deporte además de la fuerza?");
+    await expect(page.locator('label[for="pf_sport"]')).toHaveText("¿Qué actividad quieres practicar?");
     await expect(page.locator("#pf_sport option:checked")).toHaveText("Otro deporte");
-    await expect(page.locator("#pf_sport_help")).toContainText("quedan para tu deporte");
+    await expect(page.locator("#pf_sport_help")).toContainText("días para practicar tu deporte");
     await page.selectOption("#pf_sport", "running");
-    await expect(page.locator("#pf_sport_help")).toHaveText("Tu semana suma sesiones guiadas de correr entre las de fuerza.");
+    await expect(page.locator("#pf_sport_help")).toHaveText("Tendrás sesiones guiadas de correr. Puedes combinarlas con fuerza.");
     await expect(page.locator("#pfSecEntreno")).toContainText("puedes cambiar una sesión o registrar otro deporte desde Entreno");
 
     // Hoy toca fuerza: juega pádel en su lugar.
     await page.locator("#tabs").getByText("Entreno").click();
     const sesion = await page.evaluate(() => effectiveWorkout(todayStr()).workout.name);
     expect(sesion).toMatch(/^Gimnasio/);
-    await page.getByRole("button", { name: "Hice otro deporte" }).click();
+    await workoutMore(page, "Registrar otra actividad");
     const overlay = page.locator("#overlay");
-    await expect(overlay).toContainText(`Cuenta como día entrenado en lugar de ${sesion}. Tu plan sigue igual desde la próxima sesión.`);
+    await expect(overlay).toContainText(`Cuenta como día entrenado en lugar de ${sesion}. Tu plan sigue igual desde el próximo entreno.`);
     await expect(overlay.locator("#ma_sport")).toHaveValue("other");
     await overlay.locator("#ma_sport").selectOption("padel");
     await overlay.getByRole("button", { name: "Guardar actividad" }).click();

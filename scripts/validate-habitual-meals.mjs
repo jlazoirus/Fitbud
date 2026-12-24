@@ -145,3 +145,72 @@ const noHabit = d.finalizeNutritionDay({ prefs, dayTarget: target, catalog, slot
 assert.equal(noHabit.comidas.find(c => c.slot_id === "desayuno").dishSlug, "arepa-con-queso-fresco", "sin hábitos no cambia nada");
 
 console.log("REQ-360 comidas habituales de días en meta — OK");
+
+// ── REQ-406: primer menú tras «Tus primeros días» (modo intake) ──────────────
+{
+  // Desayuno repetido 2 de 3 días completos, sin llegar a la meta: es hábito.
+  const intake = [
+    day("2026-11-17", miss, avena, "Pollo con arroz"),
+    day("2026-11-18", miss, avena, "Lomo saltado"),
+    day("2026-11-19", miss, huevos, "Pollo con arroz"),
+  ];
+  assert.equal(d.learnHabitualMeals(intake).ready, false, "el modo normal no aprende de 3 días");
+  const first = d.learnHabitualMeals(intake, { mode: "intake" });
+  assert.equal(first.ready, true, "en modo intake bastan los días completos del periodo");
+  assert.equal(first.bySlot.desayuno && first.bySlot.desayuno.dishSlug, "avena-mani-y-coco", "2 de 3 desayunos iguales es un hábito");
+  assert.equal(first.bySlot.desayuno.count, 2);
+  assert.ok(!first.bySlot.almuerzo, "una comida propia sin valores registrados no se puede servir (REQ-407)");
+  // 1 de 3: no alcanza las 2 repeticiones.
+  const once = d.learnHabitualMeals([intake[0], day("2026-11-18", miss, huevos, "x"), day("2026-11-19", miss, { nombre: "Pan", slug: "pan" }, "y")], { mode: "intake" });
+  assert.ok(!once.bySlot.desayuno, "una sola vez no es hábito");
+  // 2 de 5 días: menos de la mitad de los días.
+  const five = [...intake, day("2026-11-20", miss, huevos, "z"), day("2026-11-21", miss, { nombre: "Pan", slug: "pan" }, "w")];
+  assert.ok(!d.learnHabitualMeals(five, { mode: "intake" }).bySlot.desayuno, "2 de 5 días no es la mitad");
+
+  // Cambios aceptados encima: swap cambia el plato; add y portion ajustan ingredientes.
+  const withChanges = d.applyIntakeChanges(first, [
+    { type: "swap", slot: "desayuno", dish: avena.nombre, replacement: "Huevos revueltos", replacementSlug: "huevos-revueltos" },
+    { type: "add", slot: "almuerzo", dish: "Pollo con arroz", ingredient: "Huevo entero", grams: 50 },
+    { type: "portion", slot: "almuerzo", dish: "Pollo con arroz", ingredient: "Arroz blanco cocido", grams: -40 },
+    { type: "fill", slot: "cena", dish: "Tortilla de verduras", dishSlug: "tortilla-de-verduras" },
+  ]);
+  assert.equal(withChanges.bySlot.desayuno.dishSlug, "huevos-revueltos", "el cambio aceptado reemplaza el plato de la franja");
+  assert.equal(withChanges.bySlot.cena.dishSlug, "tortilla-de-verduras", "fill lleva el plato a la franja que se saltaba");
+  assert.equal(withChanges.adjust.length, 2);
+  const adjusted = d.applyIntakeAdjustments([
+    { slot_id: "almuerzo", nombre: "Pollo con arroz", ingredientes: [{ nombre: "Pechuga de pollo", gramos: 150 }, { nombre: "Arroz blanco cocido", gramos: 200 }] },
+    { slot_id: "cena", nombre: "Otra cosa", ingredientes: [{ nombre: "Arroz blanco cocido", gramos: 100 }] },
+  ], withChanges.adjust);
+  assert.deepEqual(adjusted[0].ingredientes.map((l) => [l.nombre, l.gramos]), [["Pechuga de pollo", 150], ["Arroz blanco cocido", 160], ["Huevo entero", 50]], "add suma la línea y portion ajusta la porción");
+  assert.equal(adjusted[0].intakeChange, true);
+  assert.deepEqual(adjusted[1].ingredientes, [{ nombre: "Arroz blanco cocido", gramos: 100 }], "otra comida no se toca");
+  // Un plato distinto en la franja no recibe el ajuste.
+  assert.equal(d.applyIntakeAdjustments([{ slot_id: "almuerzo", nombre: "Lomo saltado", ingredientes: [] }], withChanges.adjust)[0].ingredientes.length, 0);
+  console.log("REQ-406 primer menú desde lo registrado (modo intake) — OK");
+}
+
+// ── REQ-407: comidas propias (sin plato del catálogo) entran al menú ─────────
+{
+  const own = (date, kcal, lines) => ({ date, totals: miss, target, meals: [
+    { slot_id: "almuerzo", nombre: "Arroz con pollo", dishSlug: null, kcal, p: 35, c: 80, f: 15, ingredientes: lines || [] },
+  ] });
+  const learned = d.learnHabitualMeals([own("2026-11-17", 600), own("2026-11-18", 700), { date: "2026-11-19", totals: miss, target, meals: [{ slot_id: "almuerzo", nombre: "Lomo saltado", kcal: 650 }] }], { mode: "intake" });
+  const lunch = learned.bySlot.almuerzo;
+  assert.ok(lunch && lunch.dishSlug === null, "«Arroz con pollo» registrado a mano 2 de 3 almuerzos es hábito");
+  assert.equal(lunch.values.kcal, 650, "con el promedio de lo registrado");
+  // Solo con totales: multiplicador de 0,5 a 1,5 en pasos de 0,25.
+  const meal = d.customHabitMeal(lunch, "almuerzo", { kcal: 800 });
+  assert.equal(meal.portion, 1.25);
+  assert.equal(meal.kcal, Math.round(650 * 1.25));
+  assert.equal(meal.habit, true);
+  assert.equal(d.customHabitMeal(lunch, "almuerzo", { kcal: 100 }).portion, 0.5, "nunca menos de media porción");
+  assert.equal(d.customHabitMeal(lunch, "almuerzo", { kcal: 5000 }).portion, 1.5, "ni más de una y media");
+  // Con líneas por gramos: se escalan y los macros salen de cada línea.
+  const lines = [{ nombre: "Arroz blanco cocido", gramos: 200, base: { kcal: 130, p: 2.7, c: 28, f: 0.3 } }, { nombre: "Pechuga de pollo", gramos: 150, base: { kcal: 165, p: 31, c: 0, f: 3.6 } }];
+  const withLines = d.learnHabitualMeals([own("2026-11-17", 507.5, lines), own("2026-11-18", 507.5, lines)], { mode: "intake" }).bySlot.almuerzo;
+  const scaled = d.customHabitMeal(withLines, "almuerzo", { kcal: 760 });
+  assert.deepEqual(scaled.ingredientes.map((l) => l.gramos), [300, 225], "1,5 × cada línea, en pasos de 5 g");
+  assert.equal(scaled.kcal, Math.round(130 * 3 + 165 * 2.25));
+  assert.equal(d.customHabitMeal({ nombre: "x" }, "almuerzo", { kcal: 500 }), null, "sin valores no hay comida");
+  console.log("REQ-407 comidas propias en el menú — OK");
+}

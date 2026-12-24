@@ -18,7 +18,7 @@ export const SUPA_URL = `https://${SUPA_REF}.supabase.co`;
 export const STORAGE_KEY = `sb-${SUPA_REF}-auth-token`;
 export const USER_ID = "e2e00000-0000-4000-8000-000000000001";
 export const USER_EMAIL = "e2e@fitbros.test";
-const LOCAL_ORIGIN = "http://127.0.0.1:8923";
+export const LOCAL_ORIGIN = `http://127.0.0.1:${Number(process.env.E2E_PORT) || 8923}`;
 
 const iso = (offsetMs = 0) => new Date(Date.now() + offsetMs).toISOString();
 const ymd = (d) =>
@@ -276,6 +276,14 @@ export async function installMocks(context, opts = {}) {
     ...(opts.tables || {}),
   };
 
+  // REQ-255: la invitación semanal a activar recordatorios saldría al entrar en
+  // cada suite. Se da por mostrada hoy; sus pruebas pasan { reminderInvite: true }.
+  if (!opts.reminderInvite) {
+    await context.addInitScript((key) => {
+      try { localStorage.setItem(key, JSON.stringify({ last: new Date().toISOString() })); } catch {}
+    }, `evolv_reminder_invite_v1:${USER_ID}`);
+  }
+
   // 1) Catch-all: nada sale a internet. Registrado primero = se evalúa último.
   await context.route("**/*", (route) => {
     const url = route.request().url();
@@ -308,6 +316,7 @@ export async function installMocks(context, opts = {}) {
       body: JSON.stringify({
         supabase: { url: SUPA_URL, publishableKey: "e2e-publishable-key" },
         anthropic: { model: "", proxy: true },
+        ...(opts.config || {}),
       }),
     }),
   );
@@ -319,6 +328,10 @@ export async function installMocks(context, opts = {}) {
         route.request().url().includes("billing-history") ? { history: [] } : entitlementFixture(),
       ),
     }),
+  );
+  // REQ-357: Perfil pide el estado de la suscripción mensual; por defecto, ninguna.
+  await context.route((url) => /\/api\/(suscripcion\/estado|checkout\?op=suscripcion-estado)$/.test(url.pathname + url.search), (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ suscripcion: null }) }),
   );
   await context.route("**/api/analytics", (route) => {
     if (route.request().method() === "POST")
@@ -453,6 +466,11 @@ export async function autoDismissNudges(page) {
   await page.addLocatorHandler(cardio, async () => {
     await cardio.click();
   });
+  // REQ-404: al terminar el primer onboarding se avisa que primero se registra.
+  const intake = page.locator("#overlay [data-intake-start]");
+  await page.addLocatorHandler(intake, async () => {
+    await intake.click();
+  });
   // REQ-289: al terminar el onboarding se pide instalar la app y activar avisos.
   const notifySetup = page.getByRole("button", { name: "Ahora no, ir a mi plan" });
   await page.addLocatorHandler(notifySetup, async () => {
@@ -489,7 +507,7 @@ export async function gotoApp(page) {
 
 /** REQ-235: inicia la sesión guiada saltando la cuenta atrás de 3 s ("Empezar ya"). */
 export async function startGuidedSession(page) {
-  await page.getByRole("button", { name: "Iniciar sesión guiada" }).last().click();
+  await page.getByRole("button", { name: "Iniciar entreno" }).last().click();
   await page.locator("#workoutCountdown").getByRole("button", { name: "Empezar ya" }).click();
 }
 
@@ -501,4 +519,66 @@ export async function completeTimedBlock(page) {
   const yes = page.getByRole("button", { name: /^Sí, (calentar|hacerlo)$/ });
   if (await yes.isVisible().catch(() => false)) await yes.click();
   await page.getByRole("button", { name: /^(Ya calenté|Ya terminé|Marcar completado)$/ }).click();
+}
+
+/**
+ * REQ-417: el reproductor muestra una serie a la vez. Registra con un toque
+ * («Registrar serie», con lo que traen los campos) cada serie que falta del
+ * ejercicio en curso y salta los descansos, hasta que el ejercicio queda hecho.
+ * Con `keepLastRest` deja corriendo el descanso entre ejercicios del final.
+ * Devuelve cuántas series registró.
+ */
+export async function registerRemainingSets(page, { keepLastRest = false } = {}) {
+  const state = (i) => page.evaluate((index) => {
+    const ex = normalizedWorkoutExecution(current);
+    return {
+      index: ex.currentStep,
+      pending: index == null ? true : ex.steps[index].status === "pending",
+      rest: !!(ex.timer && ex.timer.kind === "rest"),
+    };
+  }, i);
+  const start = (await state(null)).index;
+  const skip = page.getByRole("button", { name: "Saltar descanso", exact: true });
+  let registered = 0;
+  for (let guard = 0; guard < 40; guard++) {
+    const now = await state(start);
+    if (!now.pending) {
+      if (now.rest && !keepLastRest) await skip.click();
+      break;
+    }
+    if (now.rest) { await skip.click(); continue; }
+    if (now.index !== start) break;
+    await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
+    registered++;
+  }
+  return registered;
+}
+
+/**
+ * REQ-418: lo secundario del entreno (volver al plan, cambiar, editar, adaptar,
+ * registrar otra actividad, personalizar) está en «···», a dos toques. Abre el
+ * menú y, si se indica, toca esa opción.
+ */
+export async function workoutMore(page, name) {
+  await page.locator("#app").getByRole("button", { name: "Más opciones del entreno" }).first().click();
+  if (name == null) return;
+  const by = typeof name === "string" ? { name, exact: true } : { name };
+  await page.locator("#overlay").getByRole("button", by).click();
+}
+
+/** Registra todos los ejercicios de fuerza que quedan, uno tras otro (REQ-417). */
+export async function registerAllStrength(page) {
+  const register = page.getByRole("button", { name: "Registrar serie", exact: true });
+  let exercises = 0;
+  while (await register.isVisible().catch(() => false)) {
+    await registerRemainingSets(page);
+    exercises++;
+  }
+  return exercises;
+}
+
+// REQ-329: el ingreso manual es un camino explícito dentro del editor existente.
+export async function openManualEntry(root) {
+  const panel = root.locator('#f_manual');
+  if (!(await panel.evaluate(el => el.open))) await panel.locator('summary').click();
 }

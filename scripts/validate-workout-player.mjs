@@ -235,3 +235,84 @@ console.log("Reproductor validado: fuerza, cardio, plan personalizado, temporiza
   assert.equal(forged.steps.length,strength.steps.length+1,"Solo se conservan ejercicios de fuerza añadidos");
   console.log("REQ-262: ejercicio añadido a la sesión en curso.");
 }
+
+{
+  // REQ-417: una serie a la vez. La serie en foco es la primera sin hacer; llega
+  // con lo que ya tiene, con lo de la serie anterior de hoy o con el objetivo.
+  const execution=player.createExecution(strength,Date.now());
+  const index=execution.steps.findIndex(step=>step.type==="strength");
+  const step=execution.steps[index];
+  assert.equal(player.focusSetIndex(step),0,"Empieza por la primera serie");
+  assert.equal(player.focusSetIndex(execution.steps[0]),-1,"Un bloque por tiempo no tiene series");
+  assert.deepEqual(player.setEntryDefaults(step,0),{reps:step.defaultReps,load:""},"Sin historial: repeticiones objetivo y sin carga");
+
+  Object.assign(step.sets[0],{done:true,reps:9,load:"42,5",completedAt:"2026-11-26T10:00:00.000Z"});
+  assert.equal(player.focusSetIndex(step),1,"Registrada la primera, sigue la segunda");
+  assert.deepEqual(player.setEntryDefaults(step,1),{reps:9,load:"42,5"},"La segunda llega con lo de la primera");
+
+  Object.assign(step.sets[2],{reps:6,load:"50"});
+  assert.deepEqual(player.setEntryDefaults(step,2),{reps:6,load:"50"},"Lo precargado o escrito en la serie manda");
+  Object.assign(step.sets[2],{reps:null,load:""});
+  // Tras sustituir el ejercicio, la serie hecha con el anterior no se arrastra.
+  step.sets[0].prefillFor="otro-ejercicio";
+  assert.deepEqual(player.setEntryDefaults(step,1),{reps:step.defaultReps,load:""},"No hereda carga de otro ejercicio");
+  step.sets[0].prefillFor=step.exerciseSlug;
+  assert.deepEqual(player.setEntryDefaults(step,1),{reps:9,load:"42,5"});
+
+  // Las series hechas fuera de orden no cambian el foco: es la primera pendiente.
+  Object.assign(step.sets[2],{done:true,reps:8,load:"45",completedAt:"2026-11-26T10:04:00.000Z"});
+  assert.equal(player.focusSetIndex(step),1);
+  assert.deepEqual(player.lastLoggedSet(execution),{stepIndex:index,setIndex:2},"La última registrada es la más reciente");
+  Object.assign(step.sets[1],{done:true,reps:8,load:"45",completedAt:"2026-11-26T10:06:00.000Z"});
+  assert.deepEqual(player.lastLoggedSet(execution),{stepIndex:index,setIndex:1});
+
+  // Retomar: normalizar una ejecución guardada conserva las series registradas y el foco.
+  const resumed=player.normalizeExecution(JSON.parse(JSON.stringify(execution)),strength,Date.now());
+  const again=resumed.steps[index];
+  assert.deepEqual(again.sets.slice(0,3).map(set=>[set.done,set.reps,set.load]),[[true,9,"42,5"],[true,8,"45"],[true,8,"45"]],"Retomar conserva las series");
+  assert.equal(player.focusSetIndex(again),3,"Y sigue en la primera sin hacer");
+  assert.equal(player.lastLoggedSet(player.createExecution(strength,Date.now())),null,"Sin series registradas no hay anterior");
+  console.log("REQ-417: serie en foco, valores precargados y última serie registrada.");
+}
+
+{
+  // REQ-409: carga y repeticiones sugeridas para hoy (primero repeticiones, luego carga).
+  const step = { type: "strength", exerciseSlug: "bench-press", reps: "8-12", unit: "reps", prescribedSets: 3, targetRpe: 7, variation: "standard" };
+  const bench = catalog.find((item) => item.slug === "bench-press");
+  const session = (reps, load = "40", extra = {}) => ({ date: "2026-11-20", variation: "standard", unit: "reps", sets: reps.map((r) => ({ reps: r, load, rpe: null, ...extra })) });
+  const ctx = { exercise: bench, daysSince: 4 };
+  const top = player.progressionSuggestion([session([12, 12, 12])], step, ctx);
+  assert.equal(top.kind, "load");
+  assert.deepEqual(top.sets.map((s) => [s.reps, s.load]), [[8, "42,5"], [8, "42,5"], [8, "42,5"]], "3×12 con 40 kg en 8-12 → 42,5 kg × 8");
+  assert.match(top.message, /Completaste todas las series: sube a 42,5 kg/);
+  const inRange = player.progressionSuggestion([session([12, 10, 9])], step, ctx);
+  assert.deepEqual(inRange.sets.map((s) => [s.reps, s.load]), [[12, "40"], [11, "40"], [10, "40"]], "dentro del rango: misma carga, una repetición más");
+  assert.equal(inRange.message, "Misma carga, busca una repetición más");
+  const low = player.progressionSuggestion([session([10, 8, 6])], step, ctx);
+  assert.equal(low.kind, "repeat", "una serie bajo el mínimo: repetir");
+  assert.deepEqual(low.sets.map((s) => s.load), ["40", "40", "40"]);
+  const twice = player.progressionSuggestion([session([10, 8, 6]), session([9, 7, 6])], step, ctx);
+  assert.equal(twice.kind, "down");
+  assert.deepEqual(twice.sets.map((s) => s.load), ["38", "38", "38"], "dos sesiones bajo el mínimo: −5 %, redondeado a 0,5");
+  const hard = player.progressionSuggestion([session([12, 12, 12], "40", { rpe: 9 })], step, ctx);
+  assert.notEqual(hard.kind, "load", "al tope pero con esfuerzo 2 puntos sobre el objetivo no sube");
+  // Cuánto subir.
+  const squat = catalog.find((item) => item.slug === "back-squat");
+  assert.equal(player.progressionSuggestion([session([12, 12, 12], "80")], { ...step, exerciseSlug: "back-squat" }, { exercise: squat }).sets[0].load, "85", "pierna pesada: +5 kg");
+  assert.equal(player.progressionSuggestion([session([12, 12, 12], "20")], step, ctx).sets[0].load, "22", "nunca más del 10 %");
+  assert.equal(player.progressionSuggestion([session([12, 12, 12], "80")], { ...step, exerciseSlug: "back-squat" }, { exercise: squat, gentle: true }).sets[0].load, "82,5", "modo suave: máximo 2,5 kg");
+  // Casos.
+  assert.equal(player.progressionSuggestion([], step, ctx), null, "sin historial no se inventa una carga");
+  const band = player.progressionSuggestion([session([12, 12, 12], "banda verde")], step, ctx);
+  assert.deepEqual(band.sets.map((s) => s.load), ["banda verde", "banda verde", "banda verde"], "carga no numérica: solo repeticiones");
+  assert.equal(player.progressionSuggestion([session([12, 12, 12])], step, { ...ctx, deload: true }).sets[0].load, "40", "descarga: misma carga");
+  assert.equal(player.progressionSuggestion([session([12, 12, 12])], step, { ...ctx, daysSince: 30 }).kind, "repeat", "más de 21 días: repetir");
+  assert.equal(player.progressionSuggestion([session([12, 12, 12])], step, { ...ctx, daysSince: 50 }).sets[0].load, "36", "más de 42 días: −10 %");
+  assert.equal(player.progressionSuggestion([{ ...session([12, 12, 12]), variation: "progression" }], step, ctx), null, "otra variante no cuenta");
+  const pushup = catalog.find((item) => item.discipline === "bodyweight");
+  const bw = player.progressionSuggestion([session([12, 12, 12], "")], { ...step, exerciseSlug: pushup.slug }, { exercise: pushup });
+  assert.equal(bw.offerProgression, true, "peso corporal al tope: ofrecer la progresión");
+  assert.ok(![top, inRange, low, twice, band, bw].some((s) => /RPE|RIR/.test(s.message)), "sin RPE ni RIR en los textos");
+  assert.equal(player.recentPerformances({ "2026-11-20": { workoutExecution: { steps: [{ type: "strength", exerciseSlug: "bench-press", sets: [{ done: true, reps: 10, load: "40" }] }] } } }, "bench-press", "2026-11-26").length, 1);
+  console.log("REQ-409: carga y repeticiones sugeridas para hoy.");
+}

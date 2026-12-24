@@ -21,6 +21,10 @@ async function setup(page, context, { scanner, codes } = {}) {
         return stream;
       };
     }, { mode: scanner, codes });
+  } else {
+    // Chromium reciente trae BarcodeDetector nativo (macOS, Android): se quita
+    // para probar el camino de un navegador sin escaneo.
+    await page.addInitScript(() => { delete window.BarcodeDetector; });
   }
   const mocks = await installMocks(context, { prefs: completePrefs({ customFoods: [YOGUR] }) });
   await seedLoggedInUser(page);
@@ -28,7 +32,7 @@ async function setup(page, context, { scanner, codes } = {}) {
   const errors = collectConsoleErrors(page);
   await gotoApp(page);
   await page.locator("#tabs").getByText("Nutrición").click();
-  await page.getByRole("button", { name: /Agregar comida \/ snack/i }).first().click();
+  await page.locator(".nut-register-more").click();
   const overlay = page.locator("#overlay");
   await overlay.locator('.qp-tab[data-tab="food"]').click();
   return { overlay, errors, calls: mocks.calls };

@@ -8,7 +8,7 @@ PWA de nutrición y entrenamiento personalizados: planes de 4/10 semanas, regist
 
 Promesa: comida y entrenamiento viables hoy, instrucciones e historial conservado.
 
-REQ-364..367: Hoy con consumo, acción, agenda, técnica, avisos plegables y navegación flotante. REQ-324: fechas (`docs/plan-weeks.md`). REQ-349: sustituciones y renovación opcional (`docs/nutrition-continuity.md`). REQ-360: hábitos (`docs/habitual-meals.md`).
+REQ-364..367/392..395/415/416/422..424: Hoy: «Plan de hoy», «Esta semana», un mensaje; Avisos/Perfil arriba (`appTopBarHtml`); coach en pestaña (`renderCoachView()`). REQ-324: fechas (`docs/plan-weeks.md`). REQ-349: sustituciones y renovación opcional (`docs/nutrition-continuity.md`). REQ-360: hábitos (`docs/habitual-meals.md`).
 
 ## Arquitectura vigente
 
@@ -17,6 +17,8 @@ REQ-364..367: Hoy con consumo, acción, agenda, técnica, avisos plegables y nav
 - Vercel: estático y `api/*.js`; `https://evolvapp.club/`. Avisos: `docs/notify-runtime.md`.
 - Supabase es fuente de verdad. `localStorage` espeja/cachea para offline; no debe ser la unica ubicacion de datos personales.
 - PWA: `manifest.webmanifest`, `service-worker.js`, iconos en `assets/`. la app (`/app`) sale del cache; `config.js` network-first; `/api/*` network-only.
+
+REQ-385..390: onboarding esencial, calendario/indoor, navegación y preguntas (`docs/onboarding/progressive-profile.md`).
 
 ## Datos y seguridad
 
@@ -30,7 +32,7 @@ REQ-364..367: Hoy con consumo, acción, agenda, técnica, avisos plegables y nav
 
 ## Coach, cuotas y lenguaje
 
-- `api/claude.js` es proxy serverless: la key nunca llega al navegador. Exige sesion, privacidad vigente, entitlement y reserva idempotente por accion.
+- `/api/claude`: sesión, privacidad, acceso y reserva idempotente; credenciales solo servidor. Cortesías vigentes completan permisos automáticamente, incluso tras reinicio (REQ-391).
 - Las respuestas externas se validan antes de aplicar. Estimaciones: contexto SHA-256 y pool privado verificado, sin plantillas; otras acciones mantienen fallback compatible.
 - REQ-117: usuarios sin plan pago tienen `coach_trials` server-side por 7 dias desde onboarding o primer uso premium; usa politicas `trial` en `coach_quota_policies`. Al agotar cambios incluidos, `/api/claude` corta con paywall comercial sin llamar al proveedor; usuarios pagos no quedan limitados por trial. Entrenamiento usa coach premium solo para semana 1 del trial y valida el resto sin llamada externa.
 - REQ-118: al terminar onboarding inicial o nuevo ciclo, `saveOnboarding()` dispara `prepareFirstCycleWeek()`: refresca entitlement/trial, prepara nutricion semanal y entrenamiento con progreso visible, completa faltantes por rutas deterministas, guarda un snapshot activo combinado `nutritionPlan + trainingPlan` en `plan_versions` y aplica comidas a `day_log` como compatibilidad local. Fallos parciales muestran reintento sin dejar Home vacio.
@@ -54,7 +56,8 @@ REQ-364..367: Hoy con consumo, acción, agenda, técnica, avisos plegables y nav
 - REQ-133 endurecio `/api/claude`: `diet_day`, `diet_week` y `meal_option` usan `output_config.format` con JSON Schema y fallback automatico sin structured outputs si la API rechaza el parametro; `maxTokens` capea en 4096. Modelos permitidos: Haiku 4.5, Sonnet 4.6 y Sonnet 5, con modelo por accion via env (`ANTHROPIC_MODEL_DIET`, etc.) y default Haiku. `supabase/analytics.sql` agrega `v_coach_model_gate`; cambiar dieta a Sonnet 5 solo si `diet_*` muestra >10% degradacion sostenida durante 1-2 semanas. Acción manual: re-ejecutar `supabase/analytics.sql` en Supabase para crear/actualizar la vista.
 - REQ-134 agrego pipeline offline `scripts/grow-catalog.mjs`: con `--fixture` valida sin red o con `--brief` usa `ANTHROPIC_API_KEY` local/CI para proponer recetas, recalcula candidatos contra `supabase/seed.sql`, exige slugs/fuentes/metadata semantica, prueba `solveDishPortion` por slot y emite SQL revisable + reporte de aceptados/rechazados sin tocar produccion. Test: `scripts/validate-grow-catalog.mjs`.
 - REQ-135 agrego lote 1 de catalogo en `supabase/seed.sql`: 60 ingredientes nuevos con fuentes resumidas en `docs/catalog-lote-1-sources.md` y 50 platos nuevos (desayunos, snacks/batidos, almuerzos y cenas ligeras). `slot_without_candidates` desaparece del canario. Cobertura por slot y baselines de cada lote: `docs/catalog-lote-*-sources.md`.
-- REQ-136 agrego `dishes.cuisine_tags` (`criolla/mediterranea/mexicana/asiatica`) en schema + semantica idempotente; `preferenceScoreAdjustment()` prioriza suavemente `prefs.preferredCuisines` via `cuisineTagsForDish()`/`preferredCuisineTags()`, el editor admin preserva tags y `COACH_PROMPT_VERSION=9` invalida pools por hash de catalogo con cocina. Tests: `scripts/validate-cuisine-preferences.mjs` y cobertura por cocina en `validate-nutrition-catalog.mjs`.
+- REQ-136: `dishes.cuisine_tags` prioriza `preferredCuisines` en `preferenceScoreAdjustment()`; editor admin conserva tags. `COACH_PROMPT_VERSION=9` invalida pools por catálogo/cocina. ✓ `scripts/validate-cuisine-preferences.mjs` y `validate-nutrition-catalog.mjs`.
+- REQ-329: `openEditor(...,{initialTab:"food"})`, total en vivo y entrada manual plegable (`docs/food-registration.md`). REQ-330: acceso principal sobre comidas.
 - REQ-140 agrego lote 2B en `supabase/seed.sql`: 41 ingredientes y 45 platos nuevos (fuentes en `docs/catalog-lote-2b-sources.md`), con cobertura de cocina en desayuno/snack/plato principal para las 4 cocinas (`criolla` 2/2/12, `mediterranea` 3/4/12, `mexicana` 2/2/9, `asiatica` 2/3/9) y mas opciones needs_kitchen=false/eat_out_ok/budget bajo/alta proteina sin proteina en polvo. `inferCuisineTags` (migracion + espejo de test) ahora tambien reconoce `criolla`/`criollo` en el nombre, no solo los platos de almuerzo del menu semanal. Canario `validate-diet-contract.mjs` sigue en calibracion hasta REQ-137.
 - REQ-141 agrego lote 2C en `supabase/seed.sql`: 38 ingredientes y 35 platos nuevos (200 ingredientes, 180 platos, 654 lineas de receta en total; fuentes en `docs/catalog-lote-2c-sources.md`). `validate-nutrition-catalog.mjs` exige 180/200 y cobertura de escenarios; las estimaciones sin lacteos/sin gluten son heuristicas, no certificacion de alergenos. Canario: 39/378 (10.3%) con `finalizeNutritionDay`.
 - REQ-137 agrego `globalClosePass()` a `finalizeNutritionDay()`: hill-climbing sobre los macros del dia completo (no por comida) con todas las lineas escalables de comidas no bloqueadas, respetando `lineLimits()`/`clampStep()`; si el dia sigue fuera de contrato, `attemptContractComplement()` suma un snack/batido compatible. Subio el canario de 39/378 a 122/378; su lectura de "el resto es `catalog_gap`" resulto incorrecta (ver REQ-166).
@@ -75,8 +78,8 @@ REQ-364..367: Hoy con consumo, acción, agenda, técnica, avisos plegables y nav
 
 ## Entrenamiento
 
-- REQ-313: 125 fichas, incluida extensión de tríceps con cuerda y secuencia local exacta. REQ-312: 124 fichas, incluido curl Scott con barra EZ y secuencia local exacta. REQ-303: 123 fichas originales; ver `docs/exercise-gym-expansion.md`. REQ-264: niveles/demos revisados prevalecen sobre Supabase; planes pendientes respetan experiencia sin reescribir historial. Inventario: `docs/exercise-levels.md`; SQL opcional: `supabase/exercise-levels.sql`.
-- `training-plan.js`: planes 4/10 semanas; `workout-player.js`: ejecución recuperable. REQ-358: `effectiveWorkout()` unifica nombre/ejercicios en Hoy/Entreno/demos, conservando snapshots ejecutados.
+- REQ-312/313: 125 fichas; curl Scott con barra EZ y extensión de tríceps con cuerda con secuencia local exacta. REQ-303: 123 fichas originales; ver `docs/exercise-gym-expansion.md`. REQ-264: niveles/demos revisados prevalecen sobre Supabase; planes pendientes respetan experiencia sin reescribir historial. Inventario: `docs/exercise-levels.md`; SQL opcional: `supabase/exercise-levels.sql`.
+- `training-plan.js`: planes 4/10; `workout-player.js`: ejecución recuperable. REQ-328: siguiente por `nextWorkoutStepIndex()`. REQ-417/418: serie a serie; bloques y «···» (`openWorkoutMore()`). REQ-358: `effectiveWorkout()` unifica nombre/ejercicios en Hoy/Entreno/demos, conservando snapshots ejecutados.
 - Onboarding/Perfil de entrenamiento (REQ-115): la UI pregunta deporte (`walking/running/cycling/swimming/other/strength_only`) y lugar de fuerza (`strengthPlace: gym/home/outdoor/none`). `strengthMode:"none"` soporta semanas solo de actividad; caminata usa roles `walking`; casa/aire libre muestran recursos (`bodyweight`, bandas, mancuernas, barra/discos, dominadas).
 - Modo seguro de entrenamiento (REQ-116): `trainingSafetyMode` (`auto/gentle/full`) recomienda modo suave por edad 18-21, 50+, 55+ o limitaciones. En suave, el deporte efectivo puede pasar de running/otra actividad a `walking`, la dosis baja a RPE/series conservadoras y `allowedExercisesForSession()` filtra pike push-ups, dominadas, movimientos invertidos/unilaterales complejos antes de validar/generar semanas. Red flags del safety screening mantienen `trainingSafetyHold()`.
 - REQ-291: `day_log.state.trainingPlace` = lugar del día (`trainingPrefsForDate`).
@@ -96,7 +99,8 @@ REQ-364..367: Hoy con consumo, acción, agenda, técnica, avisos plegables y nav
 - REQ-317: referidos; `supabase/referrals.sql`. Audiencia/campaña/operación: `docs/referrals.md`.
 
 
-- Landing publica, catalogo de planes, paywall, Stripe Checkout, webhooks, entitlements, cupones y billing history estan implementados. Cobro real depende de variables y configuracion externa.
+- Paywall, entitlements, cupones y billing history implementados; el cobro real depende de configuracion externa.
+- REQ-355..357: suscripción mensual; Perfil y `/cuenta` (`docs/web-publica-y-suscripcion.md` §3).
 - REQ-350: con Culqi, `showPaywall` vende `tienda/planes.js` → `/pago`; sin cobro, "Disponible pronto" (REQ-104).
 - **Cobro siempre en la web** (Culqi en `/planes` → `/pago`, REQ-331..334), tambien con app nativa: nada de compras dentro de la app. REQ-208: `noPricesMode()` (acceso beta/cupon/cortesia vigente o invitacion sin canjear) reemplaza el paywall por `showAccessNotice()` y Perfil no muestra precios; Admin "Crear cuenta"/"Invitar" con casilla beta da 90 dias de cortesia `quarterly`. REQ-381: USD tras `TIENDA_USD_ENABLED` (`docs/tienda-usd.md`).
 - `api/notify.js`: correo y push cada hora (`notify-hourly.yml`, REQ-266); `planReminder()` elige etapa por ausencia (REQ-285, `docs/reminders-journey.md`).

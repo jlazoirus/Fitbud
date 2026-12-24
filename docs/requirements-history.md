@@ -7313,6 +7313,8 @@ Se conservó `rebalanceFutureMeals()` (y `rankReplacementCandidates()`/`solveRep
 - JS embebido: se extrajo el último bloque `<script>` de `index.html` y se validó con `new Function(...)` (parsea sin errores de sintaxis).
 - No hay migraciones SQL ni cambios de shell PWA (no aplica subir `CACHE_NAME`).
 
+<a id="req-145"></a>
+
 ## REQ-145 - Fix E2E: el fixture de entreno deja "hoy" sin sesión de fuerza los domingos y pone el release-gate en rojo
 
 **Estado: implementado (2026-07-30).**
@@ -12517,6 +12519,8 @@ Tras REQ-310 seguían 5 ejercicios con dibujo SVG (`bulgarian-split-squat`, `sin
 
 `tests/e2e/sin-dibujos.spec.js`; specs de entreno, sustitución y expansión de ejercicios; `validate-exercises`, `validate-deploy-allowlist`.
 
+<a id="req-310"></a>
+
 ## REQ-310 - Fotos reales en todo el catálogo de ejercicios (adiós al monigote)
 
 **Estado: implementado.**
@@ -13486,6 +13490,31 @@ E2E de la portada (sin "beta"), de `/beta` y del canje con código.
 - **Sin cambios:** `/beta`, `?source=`, `/app?codigo=`, el canje en Perfil y REQ-208.
 - **Pruebas:** `portada.spec.js` (sin "beta" ni enlaces a `/beta`; "Ver planes" lleva a los planes), `tienda.spec.js` e `invitacion.spec.js`.
 
+## REQ-357 - Gestionar la suscripción y sus correos
+
+**Estado: implementado.** Perfil → Mi suscripción y `/cuenta` (web pública) muestran estado, próximo cobro y tarjeta, y cancelan con confirmación (`GET /api/suscripcion/estado`). Cinco correos del ciclo en `api/_tienda/suscripcion-correos.js`, una vez cada uno por su clave en `notification_log`; el aviso previo al primer cobro sale del cron de `/api/notify`, y REQ-351 omite a quien tiene una suscripción viva. Acción manual: aplicar `supabase/notifications_subscription.sql`. Plan §3, "Gestión y correos".
+
+### Origen
+Decisión de Jonathan (2026-11-06): cancelar en un toque y avisar antes de cada cobro.
+### Problema
+Sin cancelación fácil ni avisos llegan contracargos y reclamos.
+### Objetivo
+Ver el estado de la suscripción y cancelarla desde Perfil y desde la web pública, y recibir los correos del ciclo.
+### Alcance
+- Perfil → Mi suscripción: estado, próximo cobro, tarjeta (marca y últimos 4) y "Cancelar suscripción" con confirmación.
+- La misma acción en la web pública, para quien usa la app nativa.
+- Correos: inicio de la prueba, aviso 2 días antes del primer cobro, recibo de cada cobro, cobro fallido y cancelación. Se reutiliza `notification_log`.
+- REQ-351 no avisa a quien tiene una suscripción activa.
+### Fuera de alcance
+Cambiar de tarjeta (llega después), otros planes recurrentes.
+### Riesgos
+Correos duplicados; que el acceso se corte antes de tiempo al cancelar.
+### Criterios de aceptación
+- Al cancelar, no hay más cobros y el acceso dura hasta el fin del período.
+- Cada correo sale una sola vez.
+### Verificación sugerida
+Test Node con Culqi y Resend simulados, y E2E de Perfil.
+
 ## REQ-358 - Entreno: reemplazar una rutina actualiza el nombre, los visuales y Hoy
 
 **Estado: implementado.**
@@ -13879,7 +13908,7 @@ Origen: Jonathan, 11 nov 2026, tras usar Usuarios desde el móvil.
 - Problema: Activar/Desactivar, Reiniciar usuario y Cortesía no mostraban que estaban en curso; el aviso duraba 1,6 s, se partía en tres líneas y casi no se leía; tras activar se recargaba la lista entera. "Cambiar contraseña" dejaba al admin fijar la contraseña de otra persona. La cortesía (`/api/entitlement` `grant`) solo creaba el acceso: el coach seguía con las cuotas normales y había que cargar cada acción a mano en Consumo (en producción, una cortesía de 6 meses del 10 nov quedó con 7 de 8 acciones y sin vencimiento).
 - Implementación: `adminBusy` (spinner + verbo, botón bloqueado, `aria-busy`) en activar, restablecer contraseña, cortesía, regenerar plan y reiniciar; confirmación que queda en pantalla (`adminDoneModal`) y errores dentro del diálogo; la lista se repinta en su sitio y resalta la tarjeta. `toast(msg,{tone,ms})` dura según el largo del texto, ocupa el ancho disponible y marca éxito/error. Se quitó `setPassword` (UI y API); "Restablecer contraseña" envía el correo de recuperación. Nueva acción `grantCourtesy` en `api/admin.js`: crea el acceso y aplica `grantUnlimitedQuota` (misma regla que la beta, REQ-248: cada acción sin tope hasta que vence, sin acortar topes ilimitados más largos). El modal de cortesía toma los días del plan elegido.
 - ✓ `scripts/test-admin-api.mjs`, `scripts/test-admin-beta-api.mjs`, `tests/e2e/admin-usuarios.spec.js`.
-- Operación manual: las cortesías dadas antes de este cambio no se corrigen solas; volver a otorgarlas (o ajustar Consumo) para dejarlas sin tope con vencimiento.
+- Operación original: las cortesías anteriores requerían volver a otorgarse. REQ-391 elimina esa tarea manual: los permisos se completan al usar el coach durante el acceso vigente.
 
 ## Series cerradas de la secuencia activa (archivadas 2026-11-11)
 
@@ -13922,7 +13951,7 @@ Feedback Diego (beta, 2026-10-21, iPhone; capturas de Perfil → Entrenamiento/R
 
 ## REQ-255 - Recordatorios por WhatsApp
 
-**Estado: pendiente — requiere acción humana:** elegir canal, proveedor y presupuesto mensual.
+**Estado: implementado — requiere acción humana:** activación en Meta. Esta es la propuesta original; las decisiones de Jonathan (2026-11-14), la implementación y los pasos de activación están en [`docs/whatsapp-reminders.md`](whatsapp-reminders.md).
 
 ### Origen
 
@@ -13955,9 +13984,9 @@ El único recordatorio fuera de la app es por correo (REQ-24) y muchos usuarios 
 - El teléfono es dato personal: RLS, no va a analytics, se borra con la cuenta.
 - Lenguaje REQ-31 en la plantilla.
 
-### Decisión pendiente (Jonathan)
+### Decisión (Jonathan, 2026-11-14)
 
-- ¿WhatsApp (opción 1 o 2, con presupuesto mensual) o primero la opción 3?
+- Opción 1: WhatsApp Business Cloud API de Meta directa, solo el aviso diario de la noche, tope de US$20 al mes. Jonathan tiene número dedicado y RUC. Detalle en [`docs/whatsapp-reminders.md`](whatsapp-reminders.md).
 
 ## REQ-384 - Administración: el correo de recuperación abre la app
 
@@ -13970,3 +13999,1182 @@ Causa: `api/admin.js` enviaba `redirect_to` dentro del JSON de `/auth/v1/recover
 La API valida el origen con `safeRedirect`, fija `/app/?auth=recovery` y lo envía en la query; el cuerpo solo contiene el correo de la cuenta. Un destino ajeno o sin origen seguro devuelve 400 antes de enviar correo. Se conservan los errores del proveedor, incluida la espera por límite de correos. No permite fijar contraseñas desde administración.
 
 Verificación: casos de API con destino administrativo, destino omitido, origen ajeno y error 429; recorrido de nueva contraseña desde el enlace en la app. Sin envíos reales, dependencias ni migraciones. No altera la duración de las cortesías.
+
+## REQ-383 - Recordatorios: resolver el timeout recurrente del cron
+
+**Estado: implementado.**
+
+Origen: captura de Jonathan del 11/11/2026, 20:00 Lima. Problema: `/api/notify` supera los 30 s que espera cron-job.org. Causa: usuarios en serie, referidos ya enviados recalculados y red sin límite. Objetivo: completar con margen y cancelar dependencias colgadas. Alcance: cuatro usuarios concurrentes, claves enviadas por lotes, correos espaciados, presupuesto de 24 s y HTTP 503 explícito si se agota; prueba manual sin envíos. Fuera de alcance: horarios, mensajes, SQL y secretos. Riesgo: respuesta ambigua del proveedor; se conservan claves y se propagan a Resend. Aceptación y evidencia: `docs/notify-runtime.md`; fixture baja de 31,7 a 3,2 s. Verificación: `scripts/test-notify-latency.mjs`, validadores de notificaciones y release gate.
+
+## REQ-391 - Cortesías anteriores: coach completo sin volver a otorgar acceso
+
+**Estado: implementado.**
+
+### Origen
+Jonathan, 13 nov 2026: «implementa lo que falta», tras advertir que las cortesías anteriores a REQ-382 debían volver a otorgarse.
+
+### Problema y causa raíz
+El acceso de cortesía y los permisos por acción estaban separados. REQ-382 solo daba los ocho permisos al otorgar una nueva cortesía; las anteriores seguían limitadas o incompletas. Reiniciar una cuenta conserva su acceso, pero elimina `coach_quota_overrides`, reproduciendo el problema. `api/claude.js` comprobaba el acceso sin completar esos permisos antes de reservar.
+
+### Objetivo y alcance
+Una cortesía vigente incluye todas las funciones del coach hasta su vencimiento original, sin que el admin tenga que reotorgarla. El servidor consulta accesos ya iniciados y no vencidos, considerando la cortesía aunque coexista con una compra más larga. Antes de reservar una petición válida completa los permisos faltantes, cortos o desactivados, con el mismo límite de 10.000 por acción/día de REQ-248/382. Conserva permisos explícitos suficientes que vencen después o que no vencen.
+
+La reparación usa la cuenta autenticada y la credencial del servidor, es idempotente y cubre las ocho acciones. No crea accesos ni cambia fechas, planes, historial o uso consumido. Un fallo de lectura/escritura responde 503 con reintento, sin reservar, llamar al proveedor ni servir una alternativa limitada por el fallo.
+
+### Fuera de alcance y riesgos
+No cambia los límites de compras o trial, la UI, pagos ni datos históricos. Una cortesía futura, vencida o revocada no autoriza la reparación; tampoco lo hacen campos del cliente. Se mantienen autenticación, cuenta activa, privacidad y reserva idempotente. El beneficio se materializa en el siguiente uso del coach; no hace falta un proceso masivo sobre cuentas reales.
+
+### Criterios de aceptación y verificación
+- Cortesía antigua de 90 días sin permisos: primer uso completo, con ocho acciones y el vencimiento original.
+- Cortesía de 180 días con siete permisos de 3.000 sin vencimiento: se completan las ocho acciones, sin reotorgar acceso.
+- Reintentar la misma petición no repite generación ni escritura; una petición nueva después de reiniciar vuelve a completar permisos.
+- Permisos suficientes más largos se conservan; una compra más larga no oculta la cortesía.
+- Accesos vencidos, futuros o revocados y declaraciones del cliente no crean permisos. Compras normales conservan su comportamiento.
+- Fallos de lectura/escritura permiten reintentar sin consumo ni exposición de errores internos.
+
+Pruebas: `scripts/test-coach-quota.mjs`, regresiones de administración, trial y coach; release gate. Fixtures locales y proveedor simulado, sin llamadas pagadas ni cambios a cuentas reales. No requiere migración, volver a otorgar cortesías ni otra acción manual.
+
+## Compactación 2026-11-16: REQ-385..390 (onboarding esencial)
+
+Detalle movido desde `REQUIREMENTS.md` para dejar espacio a REQ-392..395 (Hoy).
+
+## REQ-406 - Nutrición: el primer menú repite lo que registraste
+
+**Estado: implementado (2026-12-03).** Depende de REQ-405. Reglas: `docs/nutrition-first-days.md`.
+
+### Origen
+Jonathan, 2026-11-16: las dietas se generan en base a lo que comes.
+### Problema
+El primer menú sale del catálogo y de preferencias declaradas, no de lo registrado.
+### Causa raíz
+`learnHabitualMeals()` exige 7 días registrados y 3 en meta (`HABIT_RULES`, `js/nutrition-domain.js:748`).
+### Objetivo
+El primer menú lleva en cada franja el plato que la persona ya come, con la porción ajustada.
+### Alcance
+Modo `intake`: aprende de los días completos del periodo, con 2 repeticiones y la mitad de los días, sin exigir meta. Aplica encima los cambios aceptados. Franjas sin hábito, con el catálogo. Solo platos con `dishSlug`.
+### Fuera de alcance
+Comidas fuera del catálogo (REQ-407); REQ-360 tras el primer menú.
+### Riesgos
+Repetir un plato que aleja de la meta: mandan el cierre del día y las restricciones.
+### Criterios de aceptación
+Desayuno repetido 2 de 3 días: el menú lo trae toda la semana con «Lo que sueles comer». Un cambio aceptado se ve en el menú. Un plato vetado no vuelve. Sin periodo, nada cambia.
+### Verificación sugerida
+`scripts/validate-habitual-meals.mjs`, `comidas-habituales.spec.js`, `primeros-dias.spec.js`.
+### Implementación
+Dominio (`js/nutrition-domain.js`, módulo compartido): `INTAKE_HABIT_RULES` (`requireGoal:false`, `minRepeats:2`, `minShare:0.5` sobre todos los días del periodo, `requireSlug:true`), `applyIntakeChanges()` y `applyIntakeAdjustments()`; `analyzeIntakeDays()` guarda el `dishSlug` en los cambios `fill`. App: `intakeFirstMenuHabits()` alimenta `habitualMealsForGeneration()` mientras `status:"done"` y sin `firstMenuAt`; los ajustes se aplican antes del cierre del día (motor local y coach); `applyWeekPlan()` guarda `firstMenuAt`. El prompt del coach nombra «primeros días registrados». Sin SQL.
+
+## REQ-407 - Nutrición: tus comidas propias entran al menú
+
+**Estado: implementado (2026-12-03).** Depende de REQ-406. Reglas: `docs/nutrition-first-days.md`.
+
+### Origen
+Jonathan, 2026-11-16: el menú parte de lo que la persona come, esté o no en el catálogo.
+### Problema
+Lo registrado a mano, por foto o por gramos sin plato del catálogo nunca vuelve como sugerencia.
+### Causa raíz
+REQ-360 dejó fuera del motor local los platos sin `dishSlug`.
+### Objetivo
+Una comida propia repetida se sugiere en su franja con la porción ajustada.
+### Alcance
+Candidata con su nombre y valores. Con líneas por gramos, se escalan con `lineLimits()`/`clampStep()`. Solo con totales, multiplicador de 0,5 a 1,5 en pasos de 0,25. No entra al catálogo compartido.
+### Fuera de alcance
+Convertirla en receta, compartirla, lista de compra.
+### Riesgos
+Valores mal estimados repetidos toda la semana; restricciones sin ingredientes que revisar.
+### Criterios de aceptación
+«Arroz con pollo» registrado a mano 2 de 3 almuerzos aparece en los almuerzos del menú, con porción en rango y macros recalculados. Tras «No me gusta» deja de sugerirse. Otra cuenta no la ve.
+### Verificación sugerida
+`scripts/validate-habitual-meals.mjs`, `primeros-dias.spec.js` y release gate.
+### Implementación
+Dominio: el modo intake ya no exige `dishSlug`; `learnHabitualMeals()` guarda para cada comida propia el promedio de sus valores y las líneas con base por 100 g de la vez más reciente (sin valores no se sirve); `customHabitMeal()` arma la comida escalada. App: `customHabitLockedMeals()` la pasa como comida fija a `finalizeDayWithGate()` (motor local y coach); `habitMealTag()` muestra la porción. También el historial normal (REQ-360) lleva valores y líneas, así que una comida propia habitual de días en meta se sugiere igual. Corrección de paso: el historial del periodo mandaba las líneas por gramos en 0 (comparaba la unidad con «g» en vez de «100g»/«100ml»); ahora el análisis de REQ-405 también ve esos gramos (`componentLinesForHabits()`). «Otra cuenta no la ve»: sale del `day_log` de cada usuario y no se escribe en `dishes`.
+
+## REQ-408 - Entreno: la misma rutina de fuerza todas las semanas del plan
+
+**Estado: implementado (2026-12-03).** Serie REQ-408→410. Diseño: `docs/training-stable-routine.md`.
+
+### Origen
+Jonathan, 2026-11-16: en el gimnasio la rutina no debe cambiar semana a semana.
+### Problema
+Una misma sesión puede traer ejercicios distintos cada semana; así no se progresa en carga.
+### Causa raíz
+Cada semana se prepara por separado: `trainingWeekPrompt()` (`app/index.html:13812`) no recibe las semanas previas y `validatePlan()` (`training-plan.js:209`) no lo comprueba.
+### Objetivo
+Cada sesión de fuerza conserva ejercicios y orden todo el plan; solo cambia la dosis.
+### Alcance
+La semana 1 define los ejercicios; las semanas 2 a N se construyen en la app con la dosis de su fase. `validatePlan()` rechaza diferencias. En la revisión, «Otra sesión» cambia todas las semanas y se retira «Preparar otra semana N» para fuerza.
+### Fuera de alcance
+Deporte, planes activos, ediciones del usuario, rutina del coach (REQ-359).
+### Riesgos
+REQ-336 prepara las semanas en paralelo; la prueba gratis solo personaliza la semana 1.
+### Criterios de aceptación
+Planes de 4 y 10 semanas: cada sesión de fuerza repite ejercicios y orden; la descarga baja series. Una consulta al coach por plan. Un plan con diferencias no valida. Las ediciones de un día siguen funcionando.
+### Verificación sugerida
+`scripts/validate-training-plan.mjs`, `rutina-consistente.spec.js`, `entreno.spec.js`.
+### Implementación
+`addStrengthRoutine()` toma de la primera aparición de cada rol de fuerza sus `exerciseId` en orden; `deterministicTrainingWeekPayload(expected,prefs,base)` los reutiliza (si siguen permitidos) con `buildWorkoutPrescription()` por semana. `openTrainingPlanGenerator()` y `prepareFirstWeekTraining()` (onboarding, con el presupuesto de tiempo de REQ-336) piden solo la semana 1. `regenerateTrainingDraftWeek(0)` rehace la rutina; `regenerateTrainingDraftSession()` en fuerza reconstruye ese rol en todas las semanas. `validatePlan()` solo corre al guardar planes nuevos. `validate-training-plan-wiring.mjs` comprueba que las semanas 2 a N no consultan al coach (también en la prueba gratis).
+
+## REQ-409 - Entreno: carga y repeticiones sugeridas para hoy
+
+**Estado: implementado (2026-12-03).** Depende de REQ-408. Tabla de reglas: `docs/training-stable-routine.md`.
+
+### Origen
+Jonathan, 2026-11-16: el sistema debe sugerir por defecto subir peso o alguna repetición.
+### Problema
+El usuario ve lo que hizo la última vez, no lo que le toca hoy.
+### Causa raíz
+`suggestedLoad` es un texto fijo (`workout-player.js:54`, `:276`) y `prefillStepFromLastTime()` (`app/index.html:6513`) copia la última vez.
+### Objetivo
+Cada ejercicio de fuerza con historial muestra y precarga la carga y repeticiones de hoy.
+### Alcance
+`progressionSuggestion()` pura: tope del rango completo → sube carga (2,5 kg; 5 kg en pierna pesada; 2 kg en mancuernas; máximo 10 %) y vuelve al inicio; dentro del rango → una repetición más; bajo el mínimo → repite. Resto de casos según el doc. Reproductor y lista del plan.
+### Fuera de alcance
+1RM, deporte, calentamiento, guardar la sugerencia.
+### Riesgos
+Sugerir de más tras una pausa o con mala técnica; chocar con REQ-337/346.
+### Criterios de aceptación
+3×12 con 40 kg en rango 8-12 → «Hoy: 42,5 kg × 8», precargado y editable. 12, 10, 9 → 40 kg y una repetición más. Sin historial no hay número. En descarga no sube. Sin RPE ni RIR en los textos.
+### Verificación sugerida
+`scripts/validate-workout-player.mjs`, `entreno.spec.js`, `repetir-entreno.spec.js`.
+### Implementación
+`workout-player.js`: `recentPerformances()`, `progressionSuggestion()` (por serie, con `kind` y `message` sin RPE/RIR) y sus auxiliares (`repRange`, `numericLoad`, `formatLoad` con coma, `loadIncrement`). App: `progressionForStep()` arma el contexto (fase de la semana para la descarga, modo suave, días desde la última vez) y cede ante un entreno repetido (REQ-346); `prefillStepFromLastTime()` precarga la sugerencia en vez de la última vez; `lastPerformanceHtml()` antepone `.perf-today` y la vista previa suma `.plan-today`. La variante distinta (más fácil o progresión) no sirve de referencia; sin variante cuenta como estándar.
+
+## REQ-410 - Entreno: el plan nuevo conserva tu rutina
+
+**Estado: implementado (2026-12-04).** Depende de REQ-408. Diseño: `docs/training-stable-routine.md`.
+
+### Origen
+Jonathan, 2026-11-16: se sigue la misma rutina y se progresa sobre ella.
+### Problema
+Al empezar otro plan, la rutina se rehace y la acordada con el coach desaparece.
+### Causa raíz
+`weeklyRoutineSession()` (`app/index.html:7515`) descarta la rutina de otro ciclo; el plan nuevo parte de cero.
+### Objetivo
+El plan nuevo mantiene los ejercicios de cada sesión de fuerza, salvo que el usuario pida cambiarlos.
+### Alcance
+El ciclo nuevo reutiliza los ejercicios del plan anterior y la rutina del coach. La revisión dice «Mantienes tu rutina» y ofrece «Cambiar ejercicios». Si cambió el perfil, se conserva lo compatible y se avisa qué se sustituyó.
+### Fuera de alcance
+Cambiar días o duración del plan; historial.
+### Riesgos
+Arrastrar un ejercicio incompatible con el lugar, el nivel o una limitación.
+### Criterios de aceptación
+Ciclo nuevo sin cambios de perfil: mismas sesiones y ejercicios. Con equipo distinto: solo cambian los incompatibles, con aviso. «Cambiar ejercicios» prepara otra rutina. Las cargas sugeridas siguen desde el historial.
+### Verificación sugerida
+`tests/e2e/plan-weeks.spec.js`, `coach-rutina.spec.js` y release gate.
+### Implementación
+`app/index.html`: `previousCycleTrainingPlan()` elige la versión con `trainingPlan` del ciclo anterior más reciente (activa primero). `carriedStrengthRoutine(expectedWeeks)` cruza cada sesión de fuerza del plan nuevo (por `role`) con la del anterior: el ejercicio permitido se queda; el que no, se sustituye por uno permitido del mismo músculo principal (`EXERCISE_SUBSTITUTION.primaryMuscle`) o del mismo patrón, sin repetir; cada cambio queda en `changes` ({from,to}); un rol nuevo se arma como siempre. `prepareFirstWeekTraining()` en un ciclo > 1 con rutina previa arma la semana 1 con esa base (`fallbackOnly`, sin coach) y las demás con `buildRoutineWeeks()` (REQ-408). `prepareFirstCycleWeek()` guarda `prefs.routineCarry {cycle,fromCycle,changes,status:"kept"}`; `routineCarryNoticeHtml()` lo muestra en Entreno hasta «Entendido» (`ack`) o hasta aplicar otra rutina con «Cambiar ejercicios» (`openTrainingPlanGenerator()`, que parte de cero; `changed`). `saveOnboarding()` pasa `weeklyRoutine` (REQ-359) al ciclo nuevo con su `cycle/start/end`; `weeklyRoutineWorkout()` la sigue validando contra el perfil. PWA `fitbud-pwa-v277`.
+
+
+## REQ-415 - Hoy: «Plan de hoy» como lista con avance del día
+
+**Estado: implementado (2026-11-24).** Serie REQ-415→421 (simplicidad de la demo de CEO App). Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
+
+### Origen
+Jonathan, 2026-11-24: copiar la UX y simplicidad de la app del alumno de la demo.
+### Problema
+Hoy reparte el día entre tarjeta principal, fila de entreno y «Resto del día» plegado; no se ve el avance.
+### Causa raíz
+`homeAgendaHtml()` (`app/index.html:5841`) promueve una acción y pliega el resto.
+### Objetivo
+Entreno y comidas del día en una lista ordenada por hora, con avance y una sola acción destacada.
+### Alcance
+Filas con punto por tipo, título, estado y una píldora; barra por actividad, «Te faltan N» y «x/N». Registrar un plato planificado en un toque.
+### Fuera de alcance
+Pestañas, Avisos, coach, agua/pasos.
+### Riesgos
+Specs de Hoy (REQ-392..395); orden con horario flexible.
+### Criterios de aceptación
+3 comidas y entreno: «0/4»; registrar el desayuno: «1/4». Descanso y pausa no cuentan. Sin desbordes a 320 px.
+### Verificación sugerida
+`home-optional-menu.spec.js`, `home.spec.js` y release gate.
+
+## REQ-416 - Hoy: «Esta semana» con cumplimiento por día
+
+**Estado: implementado (2026-11-24).** Depende de REQ-415. Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md`.
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+El cumplimiento semanal solo se ve en el check-in o en Progreso.
+### Objetivo
+Leer la semana en Hoy: siete barras y un porcentaje con su regla escrita.
+### Alcance
+Barras L–D, «N % cumplido» con su regla y la semana pasada. Mismo conteo que REQ-415.
+### Fuera de alcance
+Racha, check-in, metas.
+### Riesgos
+Semanas partidas por el inicio del plan; días futuros contados.
+### Criterios de aceptación
+Lunes y martes con 4 de 8: «50 %». Futuro y fuera del plan vacíos.
+### Verificación sugerida
+Spec E2E nuevo y release gate.
+
+## REQ-417 - Entreno: el reproductor muestra una serie a la vez
+
+**Estado: implementado (2026-11-26).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-417»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+Mientras se entrena se ven seis tarjetas de dosis y todas las series con tres campos.
+### Causa raíz
+`renderStrengthSet()` (`app/index.html:7455`) pinta cada serie abierta; el esfuerzo es obligatorio a la vista.
+### Objetivo
+Una serie por pantalla con carga y repeticiones precargadas y un solo «Registrar serie».
+### Alcance
+Descanso a pantalla completa con «Sigue» y «Editar la serie anterior». Sustituir, técnica y molestia en chips. Esfuerzo opcional.
+### Fuera de alcance
+Sugerencia de carga (REQ-409), cierre del entreno.
+### Riesgos
+Ejecuciones guardadas con el formato actual; `entreno.spec.js`.
+### Criterios de aceptación
+Registrar una serie correcta: 1 toque. Retomar conserva las series.
+### Verificación sugerida
+`validate-workout-player.mjs`, `entreno.spec.js`, `repetir-entreno.spec.js`.
+### Implementación
+`renderCurrentWorkoutStep()` pinta la serie en foco (`renderSetEntry()`), una fila de series hechas que se tocan para corregir y un «+» para añadir otra; `renderStrengthStepDone()` cubre sesiones guardadas con todas las series marcadas. `renderRestScreen()` corre sobre la barra de pestañas; `addWorkoutTimer()` admite −15 s. `openEditWorkoutSet()`/`undoWorkoutSet()` corrigen o desmarcan (reabre el ejercicio). `openWorkoutDiscomfort()` ofrece versión más fácil, cambiar, omitir o terminar con la molestia anotada. Sin cambios de datos ni migraciones.
+
+## REQ-418 - Entreno: vista previa por bloques con la última vez
+
+**Estado: implementado (2026-12-02).** Mostrar «Hoy» depende de REQ-409. Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-418»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+«Iniciar entreno» compite con siete bloques en la pestaña.
+### Objetivo
+Ver el entreno como bloques numerados con miniatura, dosis y «La última vez» por ejercicio; «Iniciar entreno» fijo.
+### Alcance
+`renderWorkout()` (`app/index.html:8265`). Personalizar, adaptar y registrar otra actividad en «···».
+### Fuera de alcance
+Cambiar la rutina, cargas sugeridas.
+### Riesgos
+Accesos que hoy prueban specs de contingencia.
+### Criterios de aceptación
+Una acción destacada; las secundarias a dos toques.
+### Verificación sugerida
+`entreno.spec.js`, `coach-rutina.spec.js`, `entreno-casa.spec.js`.
+### Implementación
+`workoutPlanSummaryHtml()` agrupa la prescripción en bloques; `exerciseThumbHtml()` toma el póster o la primera foto de la demostración (sin demostración, un ícono). La sección «Vista previa de ejercicios» solo queda para sesiones sin fuerza. `workoutMoreItems()`/`openWorkoutMore()` reúnen las acciones que antes eran botones sueltos, con sus mismas condiciones; la sugerencia «Personalizar» (REQ-287) y la entrada «Cuéntame cómo entrenas» (REQ-359) pasan al menú, y el bloque vacío de «Actividad registrada» se oculta si hay entreno por iniciar. `.wk-start-bar` fija «Iniciar entreno» y las señales para detenerse (REQ-287); al empezar, la vista se desplaza al reproductor (antes ocurría por haber bajado hasta el botón). Specs: helper `workoutMore()`.
+
+## REQ-419 - Nutrición: cada comida es una tarjeta con su plato y un solo «Registrar»
+
+**Estado: implementado (2026-12-03).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-419»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+Cada comida trae cuatro controles y flechas de orden; el plato no se ve como lo que se come.
+### Causa raíz
+`mealCard()` (`app/index.html:8395`).
+### Objetivo
+Plato con ingredientes (gramos · kcal), P/C/G en una fila y un botón «Registrar».
+### Alcance
+«Cambiar» por línea con receta; saltar, ordenar y opciones en «···».
+### Fuera de alcance
+Motor de reemplazos, catálogo.
+### Riesgos
+Specs de registro y reemplazo.
+### Criterios de aceptación
+Registrar el plato planificado: 1 toque. Ninguna acción actual se pierde.
+### Verificación sugerida
+`nutricion.spec.js`, `registro*.spec.js`, `sustitucion.spec.js`.
+### Implementación
+`mealCard()` reemplaza el check, «Otra opción», «Volver al plan» y las flechas por una cabecera con «···», el plato (`mealPlateLines()`: kcal por línea desde el catálogo o desde las líneas registradas), la fila de macros y «Registrar» (`toggleMeal()`; vacía: `openFoodRegistration()`). «Cambiar» reutiliza `recipeComponentsFor()`/`loadRecipeComponents()` y `removeComponent()`: no hay motor nuevo de reemplazos. `openMealMore()` suma otra opción (deshabilitada si está registrada), deshacer o volver al plan y subir/bajar (`moveDayItem()`). Las comidas extra y saltadas no cambian.
+
+## REQ-420 - Progreso: una métrica a la vez con su evolución
+
+**Estado: implementado (2026-12-03).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-420»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+Progreso abre con campos y secciones; no muestra inicio, actual y cambio.
+### Causa raíz
+`renderProgress()` (`app/index.html:8597`).
+### Objetivo
+Peso (y cintura o grasa con datos): cifra, gráfico, Inicio/Actual/Cambio/Registros y registros con diferencia.
+### Alcance
+Selector de métrica; «Agregar» abre el registro actual.
+### Fuera de alcance
+Fotos, fuerza, relojes.
+### Riesgos
+Cuentas sin registros; `progreso.spec.js`.
+### Criterios de aceptación
+Con 3 pesos: cifras correctas y diferencias por registro. Sin registros, una sola invitación.
+### Verificación sugerida
+`progreso.spec.js`, `medicion.spec.js`.
+### Implementación
+`progressMetricCard()`/`metricRecords()`/`metricChart()` leen `S.weights` (peso y % de grasa por semana); el modelo no guarda cintura, así que la métrica de grasa aparece solo con registros. El color del cambio usa `goalAwareDeltaColor()` (REQ-164). «Agregar» enfoca el campo de la semana actual de la tabla (`addProgressRecord()`), que sigue siendo el registro. El gráfico de la sección «Peso corporal» se reemplaza por el de la tarjeta (se quitan `weightChart()`, `startWeightReference()` y `weightAxisDomain()`); la composición y la tabla siguen allí. La invitación duplicada de esa sección se quita.
+
+## REQ-421 - Perfil: resumen arriba y cada sección con su estado
+
+**Estado: implementado (2026-12-03).** Diseño: `docs/competitive/2026-11-24-modo-ceo/README.md` («Diseño de REQ-421»).
+
+### Origen
+Jonathan, 2026-11-24, misma serie.
+### Problema
+Perfil son ocho acordeones sin estado.
+### Causa raíz
+`renderProfile()` (`app/index.html:9698`).
+### Objetivo
+Tarjeta con nombre, ciclo, semana y cumplimiento; cada sección dice su estado en una línea.
+### Alcance
+«Recordatorios · 2 activos», «Mi suscripción · …», sin cambiar el acordeón (REQ-105).
+### Fuera de alcance
+Foto de perfil, contenido de cada sección.
+### Riesgos
+REQ-208: sin precios para beta.
+### Criterios de aceptación
+El estado coincide con lo guardado; sin precios en beta.
+### Verificación sugerida
+`perfil.spec.js`, `recordatorios.spec.js`.
+### Implementación
+El estado va dentro del `summary` de cada `details.pf-accordion` (`.pf-status[data-pf-status]`), así que el acordeón y sus selectores no cambian. La suscripción usa `subscriptionStatusLine()`: estado y vigencia, nunca montos. Recordatorios cuenta correo, resumen de la mañana, WhatsApp y avisos del dispositivo; se refresca al cargar o guardar preferencias, al vincular WhatsApp y al cargar la suscripción. REQ anterior a NAT-H10: se implementó en la web como estaba.
+
+## REQ-422 - Avisos en una ventana emergente
+
+**Estado: implementado (2026-11-24).**
+
+### Origen
+Jonathan, 2026-11-24: «necesitamos una pantalla emergente que muestre notificaciones», dentro de la serie que adapta la app del alumno de la demo de CEO App (`docs/competitive/2026-11-24-modo-ceo/README.md`).
+### Problema
+Check-in, semana del plan, recordatorios, retomar e invitaciones vivían plegados en «Avisos» al pie de Hoy (`homeNoticesHtml()`); había que bajar y desplegar para verlos.
+### Objetivo y alcance
+Una campana en la barra superior con el número de avisos abre una ventana con todos (`noticeItems()`, `openNotices()`). Lo que se hace dentro (omitir, entendido, activar, «Ahora no») la actualiza sin cerrarla (`refreshNotices()`); abrir otra pantalla desde ella la cierra. La pregunta del perfil (REQ-390) sigue a la vista en Hoy y el recordatorio cuenta como visto al abrir la ventana (REQ-339). El espacio contextual de Hoy (REQ-392) muestra un solo mensaje; el resto queda en Avisos.
+### Fuera de alcance y riesgos
+Avisos push, historial de notificaciones leídas. Riesgo: un aviso que gana el espacio de Hoy también aparece en la ventana (es la lista completa de pendientes).
+### Verificación
+`tests/e2e/avisos.spec.js`, `home.spec.js`, `plan-weeks.spec.js`.
+
+## REQ-423 - Perfil arriba a la derecha y menú de cuatro pestañas
+
+**Estado: implementado (2026-11-24).**
+
+### Origen
+Jonathan, 2026-11-24: «todo lo que está en perfil se podría llevar a un botón arriba a la derecha que te redirija a esa pantalla, así liberamos el menú de abajo». Resuelve la decisión de pestañas que el informe de la demo dejó a Jonathan.
+### Objetivo y alcance
+`appTopBarHtml()` encabeza Hoy, Nutrición, Entreno, Progreso y Perfil: logo, campana de Avisos (REQ-422) y un botón con la inicial que abre Perfil (`#profileBtn`, `data-tab="perfil"`, activo en Perfil). El menú inferior queda con Hoy, Nutrición, Entreno y Progreso. Perfil muestra «‹ <pantalla>» para volver a donde se abrió (`profileReturnView`). El tour señala Avisos y Perfil arriba.
+### Fuera de alcance y riesgos
+Contenido de Perfil (REQ-421), consola de administración (sus pestañas no cambian). Riesgo: specs que abrían Perfil desde el menú; ahora usan `#profileBtn`.
+### Verificación
+`tests/e2e/navegacion.spec.js`, `perfil.spec.js`, `accesibilidad.spec.js`, `tactil.spec.js`.
+
+## REQ-424 - Coach en su propia pestaña, con conversación
+
+**Estado: implementado (2026-12-20). Cliente: web.**
+
+Pedido explícito de Jonathan sobre la PWA. Hoy pierde «Pregúntale a tu coach» y su caja de texto. La barra inferior suma «Coach» (quinta pestaña, `renderCoachView()`): cabecera «Coach», hilo a pantalla completa con saludo, tres preguntas sugeridas mientras está vacío (respuestas locales, sin llamadas), «Limpiar conversación» y caja de texto fija abajo. Mismo hilo, cuotas y validaciones de `sendCoachMessage()`. La bienvenida del coach en Hoy, «Escribir otra pregunta» y la conversación de rutina de Entreno llevan a la pestaña. Si la respuesta llega en otra pestaña, no la mueve: aviso «Tu coach respondió». El modo conversación (REQ-216) no cambia. PWA v280. ✓ `coach-pestana.spec.js`, `navegacion.spec.js`, `home.spec.js`, `coach-welcome.spec.js`, `coach-rutina.spec.js`.
+
+### Origen
+Jonathan, 2026-12-20, con captura de Hoy en iPhone: quitar «Pregúntale a tu coach» de Hoy y tener «Coach» en la barra inferior para conversar.
+### Problema
+La conversación vivía al final de Hoy, bajo el plan, la semana y los avisos: había que bajar toda la pantalla para escribir y el hilo competía con el día.
+### Causa raíz
+REQ-42 integró el coach en `renderHoy()`; `setView("coach")` redirigía a Hoy.
+### Objetivo
+Un lugar propio para conversar con el coach, a un toque desde cualquier pestaña.
+### Alcance
+Quitar la sección de `renderHoy()`; pestaña `coach` en `renderTabs()`/`MAIN_VIEWS`/`render()`; vista con hilo, sugerencias, aviso si falta consentimiento o la cuenta no está activa, y caja de texto. `renderCoach()` solo repinta Coach o el modo conversación; `scrollCoachToBottom()` no mueve otras pantallas. Paso del recorrido guiado para la pestaña.
+### Fuera de alcance
+App nativa (su coach llega con el track NAT); historial persistente entre sesiones; cambios de cuotas o del servicio.
+### Riesgos
+Cinco pestañas en 320 px: probado sin desborde. Respuestas que llegan fuera de la pestaña: aviso en lugar de mover.
+### Criterios de aceptación
+Hoy no muestra la caja del coach. La barra tiene Hoy, Nutrición, Entreno, Progreso y Coach. En Coach se escribe, llega la respuesta y el hilo se conserva al cambiar de pestaña. Las sugerencias responden sin llamadas pagadas. Sin vocabulario técnico (REQ-31).
+### Verificación sugerida
+`tests/e2e/coach-pestana.spec.js` a 320/390/1280 px y release gate.
+
+## REQ-425 - Hoy: aviso claro tras semanas sin entrenar
+
+**Estado: implementado (2026-12-21). Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
+
+### Origen
+Jonathan y Claudia, 2026-12-20, con captura de Hoy: la franja «Tu plan» es poco intuitiva.
+### Problema
+Tras 14 días sin entrenar, Hoy muestra «TU PLAN · Hace 2 semanas que no entrenas» con «Retomar» y «Empezar de nuevo», del mismo peso. «Tu plan» no dice de qué trata; «Retomar» solo oculta la tarjeta 7 días; el impacto de reiniciar no se ve. Verificado con mocks.
+### Causa raíz
+`restartNudgeCard()` (`app/index.html:17281`, REQ-214): kicker genérico y dos `.btn` sin acción principal; `dismissRestartNudge()` (`:17297`) no navega.
+### Objetivo
+Entender en un vistazo qué pasó y qué hacer.
+### Alcance
+Misma regla (14 días, posponer 7). «Entreno» · «Llevas N semanas sin entrenar». Acción lima «Entrenar hoy»: pospone y abre el entreno de hoy (o el próximo; con pausa de seguridad, la evaluación). Secundaria: «Reiniciar el plan desde la semana 1», diciendo que el historial se conserva. «Ahora no» pospone.
+### Fuera de alcance
+Umbral, `openRestartPlan()` y tarjetas de REQ-284.
+### Riesgos
+Llevar a un entreno bloqueado; cubierto por la pausa de seguridad.
+### Criterios de aceptación
+Con 14+ días sin entrenar: una acción lima que abre Entreno y oculta el aviso 7 días; reinicio secundario con su consecuencia. REQ-31. Sin desborde a 320 px.
+### Verificación sugerida
+Spec E2E nuevo a 320/390/1280 px, `home.spec.js`, release gate.
+
+## REQ-426 - Nutrición: eliminar una comida ya registrada
+
+**Estado: implementado (2026-12-21). Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
+
+### Origen
+Jonathan y Claudia, 2026-12-20: una comida registrada no se puede eliminar, solo marcar o desmarcar.
+### Problema
+Registrada, la tarjeta solo ofrece «✓ Registrada»; «···» no tiene «Eliminar» y oculta «Saltar». Desmarcar deja lo registrado a mano como comida pendiente. Los extras sí se eliminan (`delExtra()`). Verificado con mocks.
+### Causa raíz
+`openMealMore()` (`app/index.html:12920`) ofrece «Saltar» solo con `!ms.done` y `skipMeal()` (`:3141`) rechaza registradas; no hay acción que quite registro y contenido.
+### Objetivo
+Deshacer por completo un registro hecho por error.
+### Alcance
+«Eliminar registro» en «···» con confirmación: quita `done` y lo registrado a mano (como `revertMeal()`); opción «No la haré hoy» para saltarla. Totales, Hoy y «Esta semana» se recalculan; sincroniza por `day_log`. Aviso con «Deshacer».
+### Fuera de alcance
+Días futuros; días fuera de la ventana de corrección (REQ-23).
+### Riesgos
+Borrar por error: confirmación y «Deshacer».
+### Criterios de aceptación
+Almuerzo registrado y eliminado: sin registrar, con el plato del plan y sin sus kcal en el día. Registro a mano eliminado: vuelve al plan. «No la haré hoy»: saltada. «Deshacer» restaura.
+### Verificación sugerida
+`comida-tarjeta.spec.js` ampliado, `hoy-semana.spec.js`, release gate.
+
+### REQ-385 - Onboarding: entrenar sin fuerza es una opción más
+
+**Estado: implementado.** Detalle: `docs/onboarding/2026-11-11-feedback.md`.
+
+#### Origen
+Jonathan, 2026-11-11.
+#### Problema
+El paso 3 da por hecha la fuerza («¿Haces otro deporte además de la fuerza?», `app/index.html:3843`). «Otro deporte» sin fuerza se bloquea (`:3754`).
+#### Objetivo
+Preguntar «¿qué quieres entrenar?»: fuerza, actividad o ambas. Solo una actividad, incluida «Otro deporte», es un camino válido.
+#### Alcance
+Paso 3 y Perfil → Entrenamiento: texto neutro y validación, sin migrar valores.
+#### Fuera de alcance
+Elegir qué hacer cada día (REQ-386) y acortar el flujo (REQ-389).
+#### Riesgos
+No volver a «Descanso total» (REQ-252).
+#### Criterios de aceptación
+Ningún texto presupone fuerza. Solo fútbol 3 días termina el onboarding con 3 días de su deporte.
+#### Verificación sugerida
+`validate-training-onboarding-decisions.mjs`, e2e de onboarding y release gate.
+
+### REQ-386 - Onboarding: elegir qué entrenas cada día
+
+**Estado: implementado.** Implementar después de REQ-385. Detalle: `docs/onboarding/2026-11-11-feedback.md`.
+
+#### Origen
+Jonathan, 2026-11-11.
+#### Problema
+Solo se marcan días. El tipo de sesión sale de la plantilla por posición (`js/nutrition-pure.js:245`). `workoutSchedule` (`app/index.html:1761`) usa el lugar como señal indirecta, escondido en «Ajustar lugar por día».
+#### Objetivo
+Selector visible «Fuerza / actividad» por día, respetado por la semana.
+#### Alcance
+Usar `prefs.trainingDayKinds`, prellenado con el reparto actual, en `workoutSchedule`, en el onboarding y en Perfil.
+#### Fuera de alcance
+Mover un día de una semana ya generada.
+#### Riesgos
+Historial inmutable: solo afecta la próxima versión del plan.
+#### Criterios de aceptación
+Fuerza lunes, miércoles y viernes y bici martes y sábado → Entreno muestra eso. Sin tocar el selector, la semana es la misma que hoy.
+#### Verificación sugerida
+Pruebas puras de `workoutSchedule`, e2e y release gate.
+
+### REQ-387 - Entreno: indoor cycling como actividad
+
+**Estado: implementado.** Implementar después de REQ-386. Detalle: `docs/onboarding/2026-11-11-feedback.md`.
+
+#### Origen
+Jonathan, 2026-11-11.
+#### Problema
+Solo existe «Bicicleta», de ruta y en exterior (`app/index.html:1945`).
+#### Objetivo
+Poder elegir «Indoor cycling / spinning» como actividad, con sesiones de interior.
+#### Alcance
+`indoor_cycling` en etiquetas y opciones; sesiones de 30 a 60 minutos por RPE y cadencia; lugar gimnasio o casa; MET de spinning.
+#### Fuera de alcance
+Peloton, Zwift y potencia.
+#### Riesgos
+Las preferencias con `cycling` siguen igual.
+#### Criterios de aceptación
+Indoor 3 días y fuerza 2 → 3 sesiones de 60 minutos o menos bajo techo. «Bicicleta» sin cambios.
+#### Verificación sugerida
+Prueba de plantilla y lugar, e2e y release gate.
+
+### REQ-388 - Onboarding: volver atrás en cada paso sin buscar el botón
+
+**Estado: implementado.** Detalle: `docs/onboarding/2026-11-11-feedback.md`.
+
+#### Origen
+Jonathan, 2026-11-11.
+#### Problema
+«Atrás» solo aparece al pie (`app/index.html:3584`). En el paso 4 queda a 2,65 pantallas. El atrás del sistema sale de la app: no hay `pushState` ni `popstate`.
+#### Objetivo
+Volver al paso anterior desde cualquier paso, sin desplazarse y sin perder lo escrito.
+#### Alcance
+«Atrás» arriba desde el paso 2; atrás del sistema con `popstate`; «Salir sin cambios» en la revisión de ciclo.
+#### Fuera de alcance
+La pantalla de avisos de REQ-289.
+#### Riesgos
+Que no choque con los modales ni con las pestañas.
+#### Criterios de aceptación
+En los pasos 2 a 4, «Atrás» se ve sin desplazarse. En el paso 4, el atrás del sistema vuelve al paso 3 con los valores intactos.
+#### Verificación sugerida
+e2e con `page.goBack()` y release gate.
+
+### REQ-389 - Onboarding corto: primera semana en 3 pantallas
+
+**Estado: implementado.** Implementar después de REQ-385, REQ-386 y REQ-388. Detalle: `docs/onboarding/2026-11-11-feedback.md`. Defaults: `docs/onboarding/essential-defaults.md`.
+
+#### Origen
+Jonathan, 2026-11-11.
+#### Problema
+Hoy son 4 pasos y unos 46 controles. Lo opcional está en un `summary` gris de 13 px (`app/index.html:772`) que nadie abre.
+#### Objetivo
+Tres pantallas (tú, tu semana, antes de empezar) y unos 90 segundos hasta la primera semana.
+#### Alcance
+Lo demás queda con valores por defecto documentados. Lo opcional en Perfil, visible.
+#### Fuera de alcance
+Las preguntas posteriores (REQ-390).
+#### Riesgos
+Seguridad, consentimiento y alergias siguen antes del plan; kcal = suma de macros; REQ-31.
+#### Criterios de aceptación
+20 campos o menos en total y ningún paso de más de 1,5 pantallas.
+#### Verificación sugerida
+e2e, validadores de onboarding y release gate.
+
+### REQ-390 - Completar el perfil de a pocos desde Hoy
+
+**Estado: implementado.** Una pregunta diaria después de registrar comida o entreno; posposición de tres días, coordinación con avisos/técnica y acceso desde Perfil. Respuestas privadas, metas desde mañana e historial conservado. Detalle: `docs/onboarding/progressive-profile.md`; especificación: `docs/onboarding/2026-11-11-feedback.md`. ✓ `scripts/test-profile-questions.mjs`, `tests/e2e/profile-questions.spec.js`.
+
+#### Origen
+Jonathan, 2026-11-11.
+#### Problema
+Tras el onboarding esencial solo queda el aviso fijo «Afina tu plan» en Perfil (`app/index.html:9350`), sin acción.
+#### Objetivo
+Hoy muestra como mucho una pregunta corta al día, después de un momento de valor, con «Ahora no».
+#### Alcance
+Preguntas ordenadas por impacto, guardadas en `prefs` y aplicadas desde la próxima generación; `profileRefinedAt` al terminar.
+#### Fuera de alcance
+Push y preferencias nuevas.
+#### Riesgos
+Que no se junte el mismo día con REQ-341 ni REQ-366; REQ-31.
+#### Criterios de aceptación
+Una sola pregunta tras la primera comida registrada; «Ahora no» la pospone 3 días; las metas pasadas no cambian.
+#### Verificación sugerida
+e2e con reloj controlado y release gate.
+
+## Compactación 2026-11-16: REQ-328..330 (siguiente ejercicio, gramos y registro extra)
+
+Detalle movido desde `REQUIREMENTS.md` para dejar espacio a REQ-396..402 (auditoría heurística de UX).
+
+### REQ-328 - Entreno: ver el siguiente ejercicio sin salir del actual
+
+**Estado: implementado.** Vista «A continuación» de solo lectura, con el siguiente pendiente real, nombre vigente, dosis y descanso o duración/opcionalidad. Una línea, sin desbordes a 320/360/390/1280 px; las series permanecen en la primera pantalla. Sin cambios de ejecución ni registros. ✓ `tests/e2e/next-exercise.spec.js`.
+
+#### Origen
+Feedback de beta testers recogido por Jonathan (2026-11-02, documento «Implementar 3 cambios de UX en Evolv»): durante la sesión quieren saber qué viene después sin tocar nada.
+
+#### Problema
+En la pantalla del ejercicio de fuerza en curso no hay forma de ver cuál es el siguiente sin completar u omitir el actual, o sin abrir «Hacer otro ejercicio primero».
+
+#### Causa raíz
+`renderCurrentWorkoutStep()` (`index.html:6717`) solo pinta el paso actual: título, «Cómo se hace», `.player-dose` (`index.html:6742`), series y controles. No consulta el paso siguiente. El orden real no es «paso actual + 1»: `nextWorkoutStepIndex()` (`index.html:5905`) devuelve el primer paso `pending` distinto del actual, así que cuentan los ejercicios aplazados, los elegidos con `openWorkoutStepPicker()` (`index.html:6231`), los opcionales y los bloques por tiempo (vuelta a la calma).
+
+#### Objetivo
+Una tarjeta compacta «A continuación» bajo el título del ejercicio actual, antes de `.player-dose`, con el nombre del siguiente ejercicio, series × repeticiones y descanso, visible en el primer viewport a 360-390 px.
+
+#### Alcance
+- Calcular el siguiente con la misma regla que usa `completeWorkoutStep()` (`nextWorkoutStepIndex(execution, execution.currentStep)`), sin duplicar lógica.
+- Fuerza: nombre (con la variación o sustitución vigente), `prescribedSets × reps` y descanso (`restLabel`/`restSeconds`). Bloque por tiempo: su etiqueta y duración u objetivo, sin series. Paso opcional no aceptado: su nombre marcado como opcional.
+- Sin siguiente pendiente: la tarjeta no se muestra.
+- Una sola línea en móvil (texto truncado si hace falta) para no empujar las series; solo lectura, sin botones.
+- Reutilizar clases y tokens existentes; sin fuentes ni colores nuevos. Subir `CACHE_NAME` del service worker.
+
+#### Fuera de alcance
+Mostrar máquina o zona, mostrar dos ejercicios por delante, saltar al siguiente desde la tarjeta, cambiar series, cargas, descanso, botones o «Cómo se hace».
+
+#### Riesgos
+Mostrar un siguiente distinto del que realmente abre «Siguiente ejercicio» (aplazados, picker, opcionales); desbordes a 320-360 px; bajar las series fuera del primer viewport.
+
+#### Criterios de aceptación
+- A 360 y 390 px, la tarjeta se ve sin scroll ni interacción en la pantalla del ejercicio en curso.
+- El ejercicio mostrado es exactamente el que aparece al tocar «Siguiente ejercicio», también tras aplazar uno o usar «Hacer otro ejercicio primero».
+- Avanza al pasar de ejercicio y desaparece cuando no queda nada pendiente.
+- Registrar series, el descanso, sustituir, omitir y completar la sesión siguen igual.
+
+#### Verificación sugerida
+Playwright a 360/390/1280: sesión con ≥3 ejercicios, comprobar la tarjeta en cada paso, aplazar uno y comparar con el destino real de «Siguiente ejercicio», último ejercicio sin tarjeta. Regresiones del reproductor, detector Impeccable y release gate.
+
+### REQ-329 - Nutrición: registrar alimentos por gramos sin sentir que armas una comida
+
+**Estado: implementado.** Hoy abre Alimento; totales derivados visibles y entrada manual plegable, con reapertura automática para registros antiguos/corregidos y errores. Conserva gramos, porciones, favoritas y guardado. Detalle: `docs/food-registration.md`. ✓ `tests/e2e/registro-gramos.spec.js` y regresiones del editor.
+
+#### Origen
+Feedback de beta testers recogido por Jonathan (2026-11-02, documento «Implementar 3 cambios de UX en Evolv»): registrar comida se siente complejo, como armar una «comida»; piden buscar un alimento, poner los gramos y que la app calcule.
+
+#### Problema
+La capacidad ya existe (REQ-188, REQ-271), pero queda escondida. El editor abre por defecto en «Recientes» o «Favoritas», y muestra a la vez el día y el destino del registro, la descripción, cuatro campos de macros a mano, «Solo conozco las calorías», los botones de estimación y «Guardar en favoritas». El camino alimento + gramos no es el protagonista.
+
+#### Causa raíz
+`quickPicksHtml()` (`index.html:11376`) elige la pestaña inicial con `hasRecent?"recent":hasFav?"fav":"food"` (`index.html:11378`). `editorSheet()` (`index.html:11568`) pinta siempre visibles los campos `f_kcal/f_p/f_c/f_f` y el resto de controles, aunque al sumar alimentos (`addFoodToEditor()`, `index.html:10929`) los totales ya se derivan de las líneas y la descripción se completa sola (`autoName`).
+
+Ya resuelto en el código actual, que no hay que rehacer: búsqueda en el catálogo con gramos, varias líneas con total, macros desde la base de alimentos, persistencia con `commitDay()`, validación de gramos (más de 0 y hasta 2000), protección contra doble toque (`e.saving` en `saveEditor()`, `index.html:11612`) y «Guardar en favoritas» desmarcado por defecto.
+
+#### Objetivo
+Que registrar por gramos sea el camino evidente del editor existente: buscar alimento → gramos → total en vivo → Guardar, sin nombrar nada ni tocar macros a mano.
+
+#### Alcance
+- El editor admite abrir directamente en la pestaña «Alimento» (opción de `openEditor()`), usada por los accesos de registro (Hoy y REQ-330).
+- Con líneas añadidas, mostrar un total destacado (kcal, proteína, carbohidratos, grasa) que se actualiza al añadir, cambiar o quitar líneas.
+- Agrupar en un plegable cerrado por defecto el ingreso a mano: los cuatro campos de macros, «Solo conozco las calorías» y la estimación. Se abre solo, o ya está abierto, al editar un registro que tiene macros manuales.
+- La descripción sigue rellenándose sola con los alimentos y no se exige escribirla.
+- Mantener «Guardar en favoritas» como opción desmarcada; sin nuevos conceptos de «comida».
+- Reutilizar clases y componentes existentes. Subir `CACHE_NAME`.
+
+#### Fuera de alcance
+Un flujo o pantalla nuevos paralelos al editor, ingreso por texto libre, cambios de catálogo o de base nutricional, quitar el ingreso manual o la estimación, cambios de backend o migraciones.
+
+#### Riesgos
+Romper la edición de registros antiguos con macros manuales o con porciones (REQ-243, REQ-270); perder la corrección manual de totales derivados; que el plegable esconda errores de validación; textos que choquen con REQ-31/REQ-194.
+
+#### Criterios de aceptación
+- Desde un acceso de registro se anota «150 g de pollo» + «80 g de avena» sin escribir nombre ni macros, y el total coincide con la base de alimentos (mismos valores que `componentsTotals()`).
+- Tras recargar, el registro sigue ahí y los totales del día son correctos.
+- Gramos vacíos, cero, negativos, no numéricos o mayores de 2000 no se guardan; un doble toque en Guardar no duplica.
+- Abrir «Recientes», «Favoritas», el ingreso a mano y la estimación sigue funcionando; editar un registro manual antiguo muestra sus valores.
+- Móvil 320/390 y escritorio sin desbordes.
+
+#### Verificación sugerida
+Playwright a 360/390/1280: registro por gramos con dos alimentos, recarga, doble toque, gramos inválidos, edición de un registro manual y de uno con porción. Regresiones de REQ-188/243/269/270/271, detector Impeccable y release gate.
+
+### REQ-330 - Nutrición: acceso evidente para registrar algo fuera del plan
+
+**Estado: implementado.** Acceso principal visible antes de la lista, con y sin menú; abre Alimento como extra y persiste sin cambiar comidas. Secundario conservado. ✓ `tests/e2e/registro-extra-visible.spec.js`.
+
+#### Origen
+Feedback de beta testers recogido por Jonathan (2026-11-02, documento «Implementar 3 cambios de UX en Evolv»): «le puedo dar click a registrar, pero no logro encontrar el camino» para anotar algo fuera del plan (ej. «cené 10 makis»).
+
+#### Problema
+En Nutrición, el registro libre solo está al final de la lista de comidas («＋ Agregar comida / snack»), con estilo secundario. Con varias comidas en la lista queda bajo el pliegue.
+
+#### Causa raíz
+`renderNutrition()` (`index.html:5285`) añade el botón después de `itemsHtml` dentro de la sección «Comidas del día» (`index.html:5324`). Caminos que ya existen: «Registrar comida» en Hoy (REQ-316, `homeLogFood()` → `openFoodRegistration()`, `index.html:4833`, que propone reemplazar la próxima comida sin registrar), «Registra lo que comiste» en cada comida vacía (REQ-316), el editor de cada comida del plan y «＋ Agregar comida / snack». Falta descubribilidad, no capacidad.
+
+#### Objetivo
+Un botón principal sobre la lista de comidas del día que lleve al flujo existente para registrar algo fuera del plan.
+
+#### Alcance
+- Botón principal «Registrar algo que comí» antes de la lista de comidas, con texto de apoyo breve. Si el día no tiene menú preparado, evitar «tu plan»; algo como «Aunque no esté en tu menú de hoy» solo cuando hay menú.
+- Abre `openEditor("extra", ds, null, {registration:true, intent:"extra", …})` en la pestaña «Alimento» de REQ-329. Nada de lógica nueva de guardado.
+- «＋ Agregar comida / snack» se conserva como acceso secundario, sin renombrarlo.
+- Subir `CACHE_NAME`.
+
+#### Fuera de alcance
+Cambiar Hoy (ya resuelto en REQ-316), eliminar o renombrar el botón actual, cambiar la sugerencia de menú opcional, registro por texto libre.
+
+#### Riesgos
+Dos botones de registro compitiendo, jerarquía confusa con la tarjeta «Menú opcional», textos vetados por REQ-194 (ver la nota de verificación de REQ-316) o que mencionen tecnología (REQ-31).
+
+#### Criterios de aceptación
+- En Nutrición del día, el acceso se ve sobre la lista de comidas sin scroll a 360-390 px, con y sin menú preparado.
+- Lo registrado desde ahí cuenta en los macros del día como extra y persiste tras recargar.
+- «＋ Agregar comida / snack» sigue funcionando igual.
+
+#### Verificación sugerida
+Playwright a 360/390/1280 con y sin menú: posición del botón, registro por gramos desde él, recarga y totales; regresión del botón secundario y de los registros de Hoy. Detector Impeccable y release gate.
+
+## Compactación 2026-11-16: REQ-392..395 y REQ-403 (Hoy y guardado de perfil)
+
+Detalle movido desde `REQUIREMENTS.md` para dejar espacio a REQ-404..410 (primeros días de nutrición y rutina estable).
+
+### REQ-392 - Hoy: un solo mensaje bajo la acción principal
+
+**Estado: implementado.** Crítica de diseño de Hoy (2026-11-16, 26/40).
+
+#### Origen
+Jonathan, 2026-11-16: «demasiado texto y demasiada info».
+#### Problema
+`renderHoy` apilaba hasta 13 bloques: regreso, retomar, check-in, bienvenida del coach, «Cuéntame cómo entrenas», 3 chips, menú y referidos.
+#### Objetivo
+Un mensaje contextual como máximo; el resto espera en Avisos.
+#### Alcance
+`homeContextData()`: rescate o recuperación > retomar > técnica > bienvenida del coach > check-in. Retomar, check-in y referidos que pierden van a Avisos («Check-in de la semana 4 y 2 más»). Coach sin chips. Menú como fila de la tarjeta principal. Rutina en Entreno, también con sesión en curso. PWA v250.
+#### Criterios de aceptación
+Fuera de Avisos queda un solo mensaje; el check-in perdedor se abre en Avisos.
+#### Verificación sugerida
+`tests/e2e/home.spec.js`, `avisos.spec.js`, `coach-rutina.spec.js`, `home-optional-menu.spec.js`.
+
+### REQ-393 - Hoy: la bienvenida de regreso es el saludo
+
+**Estado: implementado.** Sigue a REQ-392.
+
+#### Origen
+Crítica de Hoy, 2026-11-16.
+#### Problema
+Tras una pausa, «Racha 0» y la tarjeta de regreso (unas 40 palabras) repetían el reinicio. «Empezar hoy» solo cerraba la tarjeta. El saludo de 26 px ocupaba 2 líneas por «Racha» y «?».
+#### Objetivo
+Saludar y dar permiso para empezar, sin estadísticas ni ceros.
+#### Alcance
+`homeGreetingData()`: «Qué bueno verte, {nombre}» y «Tu progreso sigue: N días registrados y M entrenos.»; sin registros, «Tu racha empieza con tu primera comida.». Se va al registrar hoy. La racha en 0 se muestra como «Racha», sin el cero: sigue abriendo amigos. Guía rápida en Perfil › Ayuda y soporte. Título de 22 px. PWA v251.
+#### Criterios de aceptación
+Sin tarjeta de bienvenida ni «Racha 0». Encabezado normal de 105 a 67 px a 390 px.
+#### Verificación sugerida
+`tests/e2e/regreso.spec.js`, `racha.spec.js`, `coach-welcome.spec.js`.
+
+### REQ-394 - Hoy: «Tu día» muestra comida y entreno
+
+**Estado: implementado.** Sigue a REQ-393.
+
+#### Origen
+Crítica de Hoy, 2026-11-16.
+#### Problema
+Sin menú, el entreno quedaba en «Resto del día · 1 pendiente», con un enlace «Ver entreno» dentro de la tarjeta de comida. La tarjeta repetía lo mismo 3 veces y la tira mostraba «0/4 comidas · 0/2720 kcal».
+#### Objetivo
+Comida y entreno visibles en la misma tarjeta, sin ceros.
+#### Alcance
+Fila de entreno con su acción («Iniciar entreno» o «Registrar actividad») cuando no es la acción principal; deja «Resto del día». Título «¿Qué comiste hoy?» sin subtítulo. Tira de consumo desde el primer registro. PWA v252.
+#### Criterios de aceptación
+Día de gimnasio sin menú: «Iniciar entreno» sin desplegar nada. Sin registros, no hay tira de consumo.
+#### Verificación sugerida
+`tests/e2e/home-optional-menu.spec.js`, `rutina-consistente.spec.js`, `onboarding.spec.js`.
+
+### REQ-395 - Hoy: check-in claro y placeholder legible
+
+**Estado: implementado.** Sigue a REQ-394.
+
+#### Origen
+Crítica de Hoy, 2026-11-16 (detector Impeccable y revisión).
+#### Problema
+El check-in llevaba la etiqueta «CHECK-IN · SEMANA 4» encima del rango. «Omitir esta semana» pesaba igual que iniciarlo y lo omitía sin confirmar. El placeholder del coach tenía contraste 3.9:1 (sin regla `::placeholder`).
+#### Objetivo
+Check-in legible y difícil de omitir por error; placeholders AA.
+#### Alcance
+Título «Check-in de la semana N», rango y una línea. «Hacer check-in» como botón; «Omitir esta semana» como acción secundaria con confirmación. `::placeholder` en `--muted`. PWA v253.
+#### Criterios de aceptación
+Cancelar la confirmación deja el check-in pendiente. Placeholder ≥ 4.5:1.
+#### Verificación sugerida
+`tests/e2e/home.spec.js` y detector Impeccable.
+
+### REQ-396 - Entreno: «Iniciar entreno» como acción principal, sin «sesión»
+
+**Estado: implementado.** Auditoría heurística, severidad 3 (`docs/ux/2026-11-16-auditoria-heuristica.md`).
+
+Implementación: los textos de Entreno, del reproductor, del cierre, de las contingencias, de los avisos y del coach dicen «entreno» (Hoy también: «Iniciar entreno», «Entreno en curso», «Continuar entreno»). El coach entiende «perdí el entreno» como `sesion_perdida`. `manualActivityBlock` usa `btn-accent` solo en descanso sin actividades. Fuera quedan los resúmenes del plan en onboarding/Perfil («sesiones de fuerza», «Minutos por sesión», REQ-400) y la racha de Progreso.
+
+#### Origen
+Auditoría heurística de UX pedida por Jonathan, 2026-11-16.
+#### Problema
+En Entreno el botón del día dice «Iniciar sesión guiada», como el login de la portada, mientras Hoy dice «Iniciar entreno». «＋ Registrar otra actividad», lima y de ancho completo, pesa más que el entreno del día.
+#### Causa raíz
+`app/index.html:8142` (etiqueta), `:5826`, `:7465`, `:7467`, `:8153` (otros textos con «sesión») y `:6370` (`btn-accent` en actividad manual).
+#### Objetivo
+Una sola palabra para entrenar y una sola acción principal por pantalla.
+#### Alcance
+«Iniciar entreno», «Pausar entreno», «Terminar antes», «Me perdí el entreno» y el texto del coach. «Registrar otra actividad» como botón secundario cuando hay entreno pendiente; sigue siendo principal en descanso. Actualizar `startGuidedSession()` de los tests y subir la PWA.
+#### Fuera de alcance
+Flujo del reproductor, Hoy (REQ-394) y textos de login.
+#### Riesgos
+Cinco specs E2E buscan «Iniciar sesión guiada»; buscar el texto en `tests/` y `CONTEXT.md`.
+#### Criterios de aceptación
+Ningún texto de entrenamiento visible contiene «sesión». Día con entreno pendiente: un solo botón lima en la pestaña Entreno.
+#### Verificación sugerida
+`tests/e2e/entreno.spec.js`, `next-exercise.spec.js`, captura a 390 px.
+
+### REQ-397 - Nutrición: comida vacía sin «Sin asignar» ni «Otra opción»
+
+**Estado: implementado.** Auditoría heurística, severidad 3 (`docs/ux/2026-11-16-auditoria-heuristica.md`).
+
+Implementación: `mealCard()` muestra «Nada registrado» en una comida sin contenido y su botón dice «Ver opciones» (con contenido sigue «Otra opción»); el modal se titula «Opciones — <comida>» en ese caso. El botón al pie de la lista usa `openExtraRegistration(ds)`, la misma función y el mismo texto que el principal de REQ-330 (`.nut-register-more`, secundario). `logIntentHtml()` usa «Extra (se suma al día)» y «En lugar de una comida del plan» en todos los registros, y el selector de comida dice «Nada registrado» en lugar de «Sin asignar». Título por defecto del editor de extras: «Registrar algo que comí». PWA `fitbud-pwa-v260`.
+
+#### Origen
+Auditoría heurística de UX, 2026-11-16.
+#### Problema
+Sin menú, cada comida dice «Sin asignar» y ofrece «Otra opción» aunque no hay primera opción. «＋ Agregar comida / snack» abre lo mismo que «Registrar algo que comí» con otro nombre, y el editor pregunta «Otra comida o snack» o «Una comida del día» sin explicar la diferencia.
+#### Causa raíz
+`app/index.html:8261`, `:8267`, `:5939` (`openEditor('extra')`) y `:12906`.
+#### Objetivo
+Una comida vacía dice qué falta y qué hacer; una acción, un nombre.
+#### Alcance
+Estado «Nada registrado». Sin menú, «Ver opciones» en lugar de «Otra opción». El botón inferior usa el mismo texto que el principal de REQ-330. Opciones del editor: «Extra (se suma al día)» y «En lugar de una comida del plan».
+#### Fuera de alcance
+Planificador, menú semanal y REQ-330.
+#### Riesgos
+Specs que buscan los textos actuales.
+#### Criterios de aceptación
+Sin menú no aparecen «Sin asignar» ni «Otra opción». Los dos accesos al registro extra tienen el mismo texto.
+#### Verificación sugerida
+`tests/e2e/nutricion.spec.js`, `registro-extra-visible.spec.js`, 320/390 px.
+
+### REQ-398 - Onboarding: errores junto al campo y todos a la vez
+
+**Estado: implementado.** Auditoría heurística, severidad 3 (`docs/ux/2026-11-16-auditoria-heuristica.md`).
+
+Implementación: `onboardingStepErrors()` devuelve todos los errores del paso como `{field,message}` en orden de pantalla, con las mismas reglas (paso 2 vía `trainingProfileCoreErrors()`; `validateTrainingProfileCore()` conserva su contrato de primer mensaje). `showOnboardingErrors()` pone el mensaje (`.field-error`, `#<campo>_error`) bajo cada control, marca `aria-invalid` (o `data-invalid` en los grupos `#ob_days` y `#ob_kinds`, que ahora tienen `role="group"`), añade `aria-describedby`, enfoca el primero y escribe el resumen `#obErrorSummary` (`role="alert"`) junto al botón; los errores sin control en pantalla van solo al resumen. Cada mensaje se borra al cambiar su campo; cambiar de paso re-renderiza, así que nada se arrastra. `onboardingNext()` y `saveOnboarding()` ya no usan `toast()` para validar. Cada pregunta de seguridad sin responder se marca sola («Responde esta pregunta»). PWA `fitbud-pwa-v261`.
+
+#### Origen
+Auditoría heurística de UX, 2026-11-16.
+#### Problema
+Cada intento muestra un solo error en un toast que se va, sin marcar el campo. En el paso 3 se descubren tres errores en tres intentos. El toast «Escribe tu nombre» sigue en el paso 2.
+#### Causa raíz
+`validateOnboardingStep()` (`app/index.html:4147`) devuelve el primer string y se muestra con `toast()` (`:3152`).
+#### Objetivo
+Ver de una vez qué falta y dónde.
+#### Alcance
+La validación devuelve todos los errores del paso con su campo. Mensaje bajo cada campo con `aria-invalid` y `aria-describedby`, foco en el primero y resumen breve junto al botón. Se limpia al corregir y al cambiar de paso.
+#### Fuera de alcance
+Campos, orden de pasos y reglas de validación.
+#### Riesgos
+`onboarding-essential.spec.js` comprueba los toasts actuales.
+#### Criterios de aceptación
+Paso 3 vacío: un intento marca cómo comes, consentimiento y las 4 preguntas. Ningún error del paso anterior se ve en el siguiente.
+#### Verificación sugerida
+`tests/e2e/onboarding-essential.spec.js`, `accesibilidad.spec.js`.
+
+### REQ-399 - Acceso: error del login junto al campo
+
+**Estado: implementado.** Auditoría heurística, severidad 2 (`docs/ux/2026-11-16-auditoria-heuristica.md`).
+
+Implementación: `authFormErrors()` devuelve todos los errores del formulario de acceso con su campo: correo vacío («Escribe tu correo») o con formato inválido («Revisa el formato del correo», `authEmailError()` con `AUTH_EMAIL_RE`), contraseña vacía («Escribe tu contraseña») y, en la beta cerrada, el código de invitación. `showAuthFieldErrors()` sigue el patrón de REQ-398: `.field-error` (`#<campo>_error`, color `--bad`) bajo el campo —bajo `.password-wrap` en la contraseña—, `aria-invalid`, `aria-describedby`, foco en el primero; cada mensaje se va al escribir en su campo. Lo usan `doAuth()` (entrar y registrarse; no se llama a Supabase con errores), `inviteSignUp()`, `requestOwnPasswordReset()` («Olvidé mi contraseña» valida el formato antes de enviar) y `finishPasswordRecovery()` (nueva contraseña: «Usa al menos 8 caracteres.» / «Escribe tu nueva contraseña» y «Las contraseñas no coinciden.» / «Repite tu nueva contraseña»). `#auOut` queda para respuestas del servidor (REQ-375). La contraseña ya no tiene placeholder `••••••••`. PWA `fitbud-pwa-v262`.
+
+#### Origen
+Auditoría heurística de UX, 2026-11-16.
+#### Problema
+«Pon correo y contraseña» aparece en gris bajo el botón, sin decir qué campo falta. No se valida el formato del correo. El placeholder `••••••••` parece una contraseña guardada.
+#### Causa raíz
+`app/index.html:11275` y `:11162`.
+#### Objetivo
+Saber qué corregir sin adivinar.
+#### Alcance
+Mensaje por campo («Escribe tu correo», «Revisa el formato del correo», «Escribe tu contraseña») con `aria-invalid` y foco. Error en color de error. Contraseña sin placeholder. Aplica a entrar, registrarse y recuperar.
+#### Fuera de alcance
+Errores de Supabase ya traducidos (REQ-375).
+#### Riesgos
+`navegacion.spec.js` (REQ-375).
+#### Criterios de aceptación
+Correo «malo» sin contraseña: dos mensajes, uno por campo, y foco en el correo.
+#### Verificación sugerida
+`tests/e2e/navegacion.spec.js`.
+
+### REQ-400 - Lenguaje: entreno y macros sin jerga
+
+**Estado: implementado.** Auditoría heurística, severidad 2 (`docs/ux/2026-11-16-auditoria-heuristica.md`).
+
+Implementación: `plainEffortText()` convierte al pintar «RPE n» en «esfuerzo n/10» y «repeticiones en reserva» en «repeticiones de sobra»; se aplica a intensidad, objetivo y detalle de los bloques de tiempo, carga sugerida, detalle del entreno del día y de las opciones, intensidad del plan semanal del coach y pasos/variantes de las fichas de ejercicio (los datos guardados y el catálogo en Supabase no cambian). El reproductor muestra «6/10 · esfuerzo ¿Qué es?» y «3 · repeticiones de sobra al terminar» (`spareRepsLabel()`), el campo de cada serie es «Esfuerzo (1-10)», la explicación (`explainWorkoutEffort()`) ya no usa siglas, el plan dice «Esfuerzo 6/10» y «¿Qué es el esfuerzo?», y el historial de series y la última vez dicen «esfuerzo n/10». El contador es «Ejercicios hechos X/Y»: la cabecera del reproductor lo muestra una vez y `workoutStatusHtml(ds,execution,{count:false})` deja solo «En curso»; el cierre dice «ejercicios hechos» / «ejercicios omitidos» y Hoy «Ejercicios hechos X/Y». `strengthProgression()` y `workout-player.js` (carga sugerida) usan «repeticiones de sobra». Onboarding: «proteína N g · carbohidratos N g · grasa N g». Sesión «Correr · series rápidas» y reparto «1 sesión de series rápidas». Tabla de peso: cabecera «Semana | Meta kg» y, en móvil (sin cabecera), «Semana 1 · Meta: 74.7–75.3 kg» (`.wt-m`); el plegable dice «Semanas siguientes (5 a 10)». Demo: «Pausar animación» / «Reproducir animación». PWA `fitbud-pwa-v263`.
+
+#### Origen
+Auditoría heurística de UX, 2026-11-16.
+#### Problema
+Se muestran «RPE 6/10», «repeticiones en reserva», «bloques» (dos veces en la misma tarjeta), «P 130 · C 146 · G 52 g», «sesión de calidad», «S1 74.7–75.3» sin rótulo y «Pausar» en las demos.
+#### Causa raíz
+`app/index.html:2006-2070`, `:7411`, `:7163`, `:7459`, `:4119`, `:1990-1993`, `:8563` y `:6209`.
+#### Objetivo
+Que el usuario sin experiencia entienda cada número.
+#### Alcance
+«Esfuerzo 6/10» con «¿Qué es?» y «Termina con 3 repeticiones de sobra». «Ejercicios hechos 0/6», una sola vez. Proteína, carbohidratos y grasa sin abreviar en el onboarding. Nombres de sesiones sin «calidad». Rango de peso con rótulo («Meta: 74.7–75.3 kg»). «Pausar animación».
+#### Fuera de alcance
+Lógica de RPE, progresión y rangos.
+#### Riesgos
+Specs que leen esos textos.
+#### Criterios de aceptación
+Ninguno de esos términos se ve sin explicación a 390 px.
+#### Verificación sugerida
+`tests/e2e/entreno.spec.js`, `onboarding-essential.spec.js`, `peso-inicial.spec.js`.
+
+### REQ-401 - Tienda: entrar a la app desde el encabezado
+
+**Estado: implementado.** Auditoría heurística, severidad 2 (`docs/ux/2026-11-16-auditoria-heuristica.md`).
+
+Implementación: `headerHtml()` (`tienda/layout.js`) añade después de `NAV` el enlace `a.t-login` «Iniciar sesión» → `/app/`, con borde sutil para distinguirlo de la navegación de la tienda (mismo texto que la portada). Como todas las páginas de la tienda usan `#t-header`, aparece en planes, contacto, pago, cuenta, legales y Libro de Reclamaciones. A ≤360 px (`tienda/tienda.css`) se oculta la palabra «evolv» del logo (el enlace conserva su `aria-label`) y se compactan los enlaces: a 320 px el encabezado queda en una línea, cada enlace mide 44 px de alto y no hay scroll horizontal. La tienda no es parte del shell de la PWA: sin cambio de `CACHE_NAME`.
+
+#### Origen
+Auditoría heurística de UX, 2026-11-16.
+#### Problema
+En `/planes`, `/contacto` y `/pago` el encabezado solo tiene «Planes» y «Contacto»: quien ya pagó no tiene cómo entrar.
+#### Causa raíz
+`tienda/layout.js:11-14` (`NAV`).
+#### Objetivo
+Entrar a la app desde cualquier página de la tienda.
+#### Alcance
+Enlace «Iniciar sesión» a `/app/` en el encabezado de la tienda, como en la portada, legible a 320 px.
+#### Fuera de alcance
+Portada, `/unete` y flujo de pago.
+#### Riesgos
+Encabezado desbordado a 320 px.
+#### Criterios de aceptación
+Las páginas de la tienda llevan a `/app/` en un toque, sin scroll horizontal a 320 px.
+#### Verificación sugerida
+`tests/e2e/paywall-tienda.spec.js`, `legales-suscripcion.spec.js`.
+
+### REQ-402 - Perfil: el aviso de actividad ligera no interrumpe
+
+**Estado: implementado.** Auditoría heurística, severidad 2 (`docs/ux/2026-11-16-auditoria-heuristica.md`).
+
+Implementación: se quitó `showCardioNudge("profile")` del final de `renderProfile()`. `cardioNudgeCardHtml(p)` pinta, si `primarySport==="strength_only"` y `!UI.cardioNudgeDismissed`, una tarjeta (`#cardioNudgeCard`, `role="region"`) debajo del resumen de entrenamiento en Perfil › Entrenamiento, con el mismo texto (`CARDIO_NUDGE_TEXT`, compartido con el modal) y la misma casilla `#nudge_light_cardio`. «Listo» (`dismissCardioNudgeCard(true)`) marca `UI.cardioNudgeDismissed`, quita la tarjeta y, si la casilla está marcada, guarda `lightCardioEnabled` con `saveCardioLightEnabled(true,{keepForm:true})`, que actualiza el resumen y avisa con un toast en vez de re-renderizar (no se pierde lo que el usuario esté editando). ✕ (44 px) solo descarta. La tarjeta detiene `input`/`change` para no activar «Guardar cambios». El modal del onboarding no cambia. `perfil.spec.js` («secciones colapsables…») mide el límite de 1500 px del panel Entrenamiento sin la tarjeta, que es temporal. PWA `fitbud-pwa-v264`.
+
+#### Origen
+Auditoría heurística de UX, 2026-11-16.
+#### Problema
+Si entrena solo fuerza, al abrir Perfil aparece el modal «Actividad ligera para tu salud», que tapa lo que venía a hacer.
+#### Causa raíz
+`showCardioNudge("profile")` al renderizar Perfil (`app/index.html:9790`).
+#### Objetivo
+Dar el consejo en contexto, sin bloquear.
+#### Alcance
+Quitar el disparo al abrir Perfil. Mostrarlo como tarjeta descartable en Perfil › Entrenamiento, con la misma casilla y el mismo `UI.cardioNudgeDismissed`.
+#### Fuera de alcance
+Aviso del onboarding y texto del consejo.
+#### Riesgos
+Specs que esperan el modal en Perfil.
+#### Criterios de aceptación
+Abrir Perfil no abre ningún modal. La tarjeta agrega la actividad igual que antes y no vuelve tras descartarla.
+#### Verificación sugerida
+`tests/e2e/perfil.spec.js`.
+
+### REQ-403 - Perfil: un guardado de fondo no revierte lo que el usuario acaba de guardar
+
+**Estado: implementado.** `saveProfilePrefs` guarda en fila, registra la versión del plan antes de publicar `profile.prefs` y reaplica sobre lo último confirmado solo las claves que cambió cada llamador. ✓ `tests/e2e/perfil-guardado-concurrente.spec.js`; `tests/e2e/onboarding-essential.spec.js:40` 10/10.
+
+#### Origen
+Jonathan, 2026-11-16: `onboarding-essential.spec.js:40` (REQ-389) fallaba de forma intermitente en `main` (`788a860`), 2 de 6 con `--repeat-each=6`.
+#### Problema
+Tras «Guardar cambios» con actividad «high», mañana seguía en «moderate». Además, un guardado de fondo armado con una copia vieja de `prefs` (`profileQuestionBlockDay`, `dismissRestartNudge`, hitos de racha) podía terminar después y revertir en memoria y en la base el guardado más nuevo del usuario.
+#### Causa raíz
+`saveProfilePrefs` (`app/index.html`) publicaba `profile.prefs` justo después del upsert y recién después esperaba `ensurePlanVersion`. Durante esa ventana (~25-40 ms) `profile.prefs` ya decía «high» y `planPrefsForDate(mañana)` seguía en la versión anterior. La prueba leía en esa ventana: falla en `after.tomorrow.activityLevel`, no en `profile.prefs`. Aparte, los guardados no iban en orden y cada uno escribía la copia completa que recibió.
+#### Objetivo
+Quien lea `profile.prefs` ve la versión del plan ya coherente, y ningún guardado viejo revierte uno más nuevo.
+#### Alcance
+`saveProfilePrefs`: fila de guardados en orden; versión del plan antes de publicar las prefs en memoria; si otro guardado confirmó prefs después de que el llamador armó su copia, se aplican encima solo las claves que ese llamador cambió (base: lo último confirmado, no `profile.prefs`, porque algunos llamadores publican antes de guardar). El dueño de la sesión se valida al llamar y al ejecutar.
+#### Fuera de alcance
+Reescribir cada llamador; conflictos entre dispositivos.
+#### Riesgos
+Un upsert colgado retrasa los guardados siguientes (antes ya colgaba el guardado del usuario). Un llamador que muta `profile.prefs` en el lugar y otro guardado se le adelanta pierde su cambio en vez de revertir al otro; los hitos de racha se vuelven a detectar.
+#### Criterios de aceptación
+`onboarding-essential.spec.js:40` pasa 10 de 10 con `--repeat-each=10 --retries=0`. Un guardado de fondo con copia vieja lanzado junto al del usuario conserva ambos cambios en memoria y en el último upsert, y `profile.prefs` nunca muestra «high» mientras mañana sigue en «moderate».
+#### Verificación sugerida
+`tests/e2e/perfil-guardado-concurrente.spec.js` (falla en `788a860`), e2e de perfil y preguntas, y release gate.
+
+### REQ-404 - Nutrición: los primeros días se registra, sin menú sugerido
+
+**Estado: implementado.** Serie REQ-404→407. Diseño y textos: `docs/nutrition-first-days.md`.
+
+Implementación (`app/index.html`): `saveOnboarding()` agrega `nutritionIntake:{version:1,status:"observing",startedAt:planStartDate,endedAt:null,cycle}` al primer onboarding; un ciclo nuevo lo repite solo si la cuenta ya pasó por el periodo y tiene menos de 3 días completos en los últimos 28. `nutritionIntakeActive()` (observing o review) apaga la nutrición de `prepareFirstCycleWeek()` (el entreno se prepara igual), `maybePrepareNutritionWeek()` y `homeMenuSuggestionHtml()`; `nutritionWeekHtml()` cede su lugar a `nutritionIntakeCardHtml()`. `nutritionIntakeProgress()` calcula desde `S.days` (day_log): `intakeDayComplete()` = 2 comidas o extras hechos y kcal ≥ 40 % de la meta del día; etapas `observing` («Día N de 3», o «de 5» tras «Registrar 2 días más», que guarda `extended`), `offer` (3 días), `ready` (5 días, o el tope de 7 días con al menos 1), `empty` (tope sin días: «Preparar mi menú»). «Ver mi resumen» guarda `status:"review"` y abre un paso mínimo «Así comes» con «Preparar mi menú» (REQ-405 lo completa). «Prefiero recibir un menú ya» confirma y `finishNutritionIntake("skipped")` guarda el estado y abre `aiGenerateWeek()` (el flujo actual, con revisión antes de guardar). `intakeMacroDash()` reemplaza los medidores de Nutrición (lo registrado, sin metas ni «restantes») y `homeConsumptionHtml()` muestra «Día N de 3 · X kcal registradas» también en cero. El aviso `showNutritionIntakeNotice()` sale una vez tras guardar el onboarding, después del paso de avisos de REQ-289 si se muestra (cuyo título pasa a «Tu plan está listo»). Analítica: evento `nutrition_intake` con `action` y `count`, sin comidas (`api/analytics.js`). PWA `fitbud-pwa-v265`. `autoDismissNudges()` (tests) acepta el aviso.
+
+#### Origen
+Jonathan, 2026-11-16: antes de sugerir dietas, recopilar 3 a 5 días de comidas reales y avisarlo.
+#### Problema
+El usuario nuevo recibe un menú antes de registrar una sola comida.
+#### Causa raíz
+`saveOnboarding()` → `prepareFirstCycleWeek()` → `prepareFirstWeekNutrition()` (`app/index.html:4482`, `:4320`).
+#### Objetivo
+Toda cuenta nueva empieza registrando lo que come, con aviso previo y avance visible.
+#### Alcance
+`prefs.nutritionIntake`. Aviso al cerrar el onboarding. Sin menú inicial ni preparación automática; el entreno se prepara igual. Tarjeta «Día 2 de 3» y registrar como acción principal. Día completo: 2 comidas y 40 % de las kcal. Mínimo 3 días, 5 para cerrar solo, tope de 7. Salida «Prefiero recibir un menú ya».
+#### Fuera de alcance
+Resumen (REQ-405), cuentas existentes (REQ-411), recordatorios propios.
+#### Riesgos
+El menú llega el día 4 de la semana gratis (REQ-356). Specs que esperan menú tras el onboarding.
+#### Criterios de aceptación
+Onboarding nuevo: aviso, cero comidas sugeridas y entreno listo. Al tercer día completo se ofrece el resumen. El tope o la salida preparan el menú actual. Persiste al recargar; una cuenta existente no cambia.
+#### Verificación sugerida
+`tests/e2e/primeros-dias.spec.js`; regresión de `onboarding*.spec.js` y `home-optional-menu.spec.js`.
+
+## Compactación 2026-11-16: resúmenes de REQ implementados (244, 167, 137, 249, 215, 227, 238, 266, 209, 214)
+
+Resúmenes movidos tal cual desde `REQUIREMENTS.md` para dejar espacio a REQ-404..410.
+
+### REQ-244 - Entreno: la duración cuenta de inicio a fin, también con la app en segundo plano
+
+**Estado: implementado.** Al ocultarse la app el cronómetro sigue (`awayAt`); al volver, `returnFromAway()` cuenta la ausencia entera hasta 1 h y, si fue mayor, deja la sesión en pausa con la duración de cuando saliste. El resumen dice "duración total". Prueba: `scripts/validate-workout-player.mjs`, `tests/e2e/entreno.spec.js`.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-244`).
+
+### REQ-167 - Fix activación de cuenta: "Auth session missing!" crudo al crear la contraseña desde una invitación
+
+**Estado: implementado.**
+
+`finishPasswordRecovery()` revalida la sesión del enlace con `getSession()` antes de `updateUser()`, bloquea el botón mientras trabaja y traduce el error a español; si la sesión ya no existe, muestra la pantalla "No pudimos abrir el enlace" con el siguiente paso.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-167`).
+
+### REQ-137 - `finalizeNutritionDay()` etapa 2: cierre global y complemento dentro de contrato
+
+**Estado: implementado.** `finalizeNutritionDay()` agrega una pasada global (`globalClosePass`) que hill-climbea sobre los macros del día completo respetando `lineLimits()`/`clampStep()`, y `attemptContractComplement()` añade snack/batido del catálogo compatible si el día sigue fuera de contrato; `runtimeActive` sigue `false`. Canario sube de 39/378 a 122/378 con `failureBreakdown`. Validador: `scripts/validate-finalize-nutrition-day.mjs`. Detalle histórico: `docs/requirements-history.md` (buscar `## REQ-137`).
+
+### REQ-249 - Fix: en "Lo que sigue hoy" los botones quedan pegados al borde de su tarjeta
+
+**Estado: implementado.** Las filas de "Lo que sigue hoy" usan clases `kind-*` en vez de `meal`/`workout` (las tarjetas globales), así que ya no son tarjetas sin relleno lateral y los botones quedan a 16 px del borde. Test: `tests/e2e/home.spec.js`.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-249`).
+
+### REQ-215 - Nutrición: lista de compra semanal con "ya lo tengo" y "por comprar"
+
+**Estado: implementado.** Nutrición → "Lista de compra · semana N": cantidades de lo que queda de semana (o la semana completa) sobre las comidas efectivas, agrupadas por categoría, con "Ya lo tengo"/"Por comprar" guardado por semana y compartir lo que falta.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-215`).
+
+### REQ-227 - Fix onboarding: editar un macro en "Ajustar valores" y continuar guarda una meta donde kcal ≠ suma de macros
+
+**Estado: implementado.** `reconcileOnboardingMacros()` reconcilia el paso 2 del onboarding: si se editó un macro, kcal = p·4+c·4+f·9; si solo kcal, proteína fija y carbos/grasa escalan (piso 50 g/45 g), con aviso. Test: `scripts/validate-onboarding-macro-reconcile.mjs`.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-227`).
+
+### REQ-238 - Fix: "Estimar macros" falla sin decir por qué y se ve una caja rota "Foto de la comida"
+
+**Estado: implementado.** "Estimar macros" (texto y foto) dice por qué falló, con "(código N)" si el motivo no se reconoce, y ofrece "Reintentar"; sin foto ya no se ve la vista previa rota.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-238`).
+
+### REQ-266 - Fix: los recordatorios por correo y push nunca se enviaban
+
+**Estado: implementado — requiere acción humana:** secreto `CRON_SECRET` en GitHub (mismo valor que en Vercel).
+
+El cron diario (03:00 en Lima) nunca coincidía con la hora elegida (17–23). `.github/workflows/notify-hourly.yml` llama cada hora a `/api/notify`, que envía desde la hora elegida (`isNotifyTime`), una vez por día. ✓ `scripts/validate-notify-schedule.mjs`.
+
+### REQ-209 - Fix: la app no ocupa todo el ancho y siempre hay una barra de scroll
+
+**Estado: implementado.** Descartado por decisión de Jonathan (2026-10-19): no se reprodujo en Chromium móvil ni en producción; la mitigación quedó en REQ-221. Si vuelve a aparecer, se abre un REQ nuevo con captura y dispositivo.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-209`).
+
+### REQ-214 - Plan: empezar de nuevo (4 o 10 semanas) en cualquier momento
+
+**Estado: implementado.** Perfil → Objetivo "Empezar de nuevo mi plan" (4 o 10 semanas) archiva el ciclo como interrumpido y arranca hoy desde la semana 1; tras 14 días sin entrenar, Hoy sugiere retomar o empezar de nuevo.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-214`).
+
+## Compactación 2026-11-16: resúmenes de REQ implementados (285, 381, 256, 370, 134, 211, 213, 210, 240, 287, 289, 317, 229, 242)
+
+Resúmenes movidos tal cual desde `REQUIREMENTS.md` para dejar espacio a REQ-411..414.
+
+### REQ-285 - Recordatorios según cuánto tiempo lleva fuera (día, rescate, última llamada, regreso)
+
+**Estado: implementado.** Migración `supabase/notifications_journey.sql` aplicada el 2026-10-26.
+
+Jonathan (2026-10-26). `planReminder()` en `api/notify.js` elige una etapa por usuario y día: día en juego, rescate de ayer, última llamada (push) o regreso a los 2/5/7/14/30 días; después, silencio. Diseño: `docs/reminders-journey.md`; detalle en `docs/requirements-history.md`. ✓ `scripts/validate-reminder-journey.mjs`, `tests/e2e/recordatorios.spec.js`.
+
+### REQ-381 - Tienda: cobro en dólares para Chile y Colombia
+
+**Estado: implementado y activo** (13 nov 2026: Culqi habilitó USD y acepta tarjetas extranjeras con 3DS; el contador confirmó que no hay IGV para compradores del extranjero; Jonathan aprobó los textos de `/terminos` y `/devoluciones`; `TIENDA_USD_ENABLED=1` en Production). Pasos en `docs/tienda-usd.md`; detalle en `docs/requirements-history.md`.
+
+✓ `scripts/test-tienda-culqi.mjs`, `tests/e2e/tienda-dolares.spec.js`.
+
+### REQ-256 - Fix Nutrición: "Volver a preparar este día" pisa comidas personalizadas sin marcar como hechas
+
+**Estado: implementado.** Detalle en `docs/requirements-history.md`.
+
+`applyDayComidas` solo preservaba `ms.done`; editar o cambiar una comida sin marcarla hecha se perdía al re-preparar. Nueva marca `ovr.userSet` (en `saveEditor`, `applyChangeMeal`, `applyReplace` y la acción del coach `cambiar_plato`) que `applyDayComidas` también preserva. ✓ `tests/e2e/nutricion.spec.js`.
+
+### REQ-370 - Web pública: conservar el origen de campaña hasta la compra
+
+**Estado: implementado.** `web/origen.js` guarda `source`/`utm_*` (primer contacto, 30 días) y `/pago` lo envía; queda como `campana` en `billing_events` y en la metadata de Culqi. PWA v234. `/privacidad` lo menciona en "Datos de compra" (aprobado el 11 nov 2026). Detalle en `docs/requirements-history.md`.
+
+✓ `scripts/test-origen-campana.mjs`, `tests/e2e/campana-origen.spec.js`.
+
+### REQ-134 - Pipeline de crecimiento del catálogo validado por el motor
+
+**Estado: implementado.** `scripts/grow-catalog.mjs` es un pipeline offline (`--fixture` sin red; `--brief` usa `ANTHROPIC_API_KEY` local/CI) que normaliza candidatos contra `supabase/seed.sql`, exige slugs/fuente/metadata/límites, rechaza macros inconsistentes y prueba `solveDishPortion` por slot; emite patch SQL + reporte. Validador `scripts/validate-grow-catalog.mjs` en `release-gate`.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-134`).
+
+### REQ-211 - Onboarding: el objetivo y el "ritmo del plan" se entienden a la primera
+
+**Estado: implementado.** Objetivo como "Bajar grasa / Recomponer mi cuerpo / Ganar músculo" con una línea de ayuda; "Intensidad del entreno" (Recomendada para ti / Suave / Completa) con ayuda viva y "¿Qué cambia?".
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-211`).
+
+### REQ-213 - Actualizaciones de la app sin botón "Actualizar app" que estorbe
+
+**Estado: implementado.** Sin botón flotante "Actualizar app": la versión nueva se aplica sola al volver de segundo plano si no hay nada a medias; tras 24 h sin momento seguro se ofrece en Perfil → Cuenta.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-213`).
+
+### REQ-210 - Progreso: la semana 1 usa el peso y la grasa del onboarding
+
+**Estado: implementado.** El peso y la grasa del alta quedan como semana 1 (y se rellenan una vez en cuentas existentes); Progreso muestra "Tu punto de partida" en vez de pedirlos otra vez.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-210`).
+
+### REQ-240 - Entreno: la demostración y los pasos se abren desde junto al nombre del ejercicio
+
+**Estado: implementado.** Junto al nombre del ejercicio, "▶ Cómo se hace" abre `openExerciseGuide()` (demostración, pasos, respiración, errores y señales para detenerse) en vez de la tarjeta incrustada del reproductor. Prueba: `tests/e2e/entreno.spec.js`.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-240`).
+
+### REQ-287 - Entreno: el plan en una línea y las señales para detenerse junto al inicio
+
+**Estado: implementado.** Detalle en `docs/requirements-history.md`.
+
+Jonathan (2026-10-27). Sin aviso fijo ni tarjeta del plan: `.wk-planline` ("Semana N de M") abre `openTrainingPlanSheet()` (personalizar, cambiar días/deporte/lugar, señales). Señales bajo "Iniciar sesión guiada" y en la cuenta atrás. ✓ `tests/e2e/entreno.spec.js`.
+
+### REQ-289 - Onboarding: instalar la app y activar avisos; Hoy lo recuerda cada día
+
+**Estado: implementado.** Detalle en `docs/requirements-history.md`.
+
+Jonathan (2026-10-27). Con la primera semana lista, `renderNotifySetup()` pide instalar Evolv (móvil) y activar avisos (o correo si no hay push). Hoy muestra `notifyNudgeHtml()` hasta activarlos; "Ahora no" lo oculta hasta mañana. ✓ `tests/e2e/avisos.spec.js`.
+
+### REQ-317 - Beneficio por actividad: invitar hasta a tres amigos
+
+**Estado: implementado y activado en producción (02/11/2026).** Detalle en `docs/requirements-history.md`; operación en `docs/referrals.md`.
+
+Hasta 3 invitaciones para cuentas con 2+ sesiones distintas en los 7 días previos al 09/11/2026 09:00 Lima; 3 meses para cada parte. `supabase/referrals.sql` aplicada en producción. ✓ `scripts/test-referrals.mjs`, `tests/e2e/referrals.spec.js`.
+
+### REQ-229 - Fix: "Estimar con foto" estima el plato planeado en vez del que se ve
+
+**Estado: implementado.** "Estimar con foto" identifica el plato por la foto: el nombre precargado del plan no se envía como descripción, y la descripción entra en la clave de reutilización.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-229`).
+
+### REQ-242 - Fix: lo registrado ayer desaparece al abrir la app hoy si su subida había fallado
+
+**Estado: implementado.** Tras vaciar la caché en `onAuth()`, `restorePendingFromQueue()` repone desde la cola los días y pesos que aún no subieron, y `drainSyncQueue()` reintenta también los `failed`. Prueba: `tests/e2e/dia-sin-subir.spec.js`.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-242`).
+
+## Compactación 2026-11-16: más resúmenes de REQ implementados (328, 142, 130, 262, 260, 282, 354, 129, 245, 247)
+
+Resúmenes movidos tal cual desde `REQUIREMENTS.md` para dejar espacio a REQ-411..414.
+
+### REQ-328 - Entreno: ver el siguiente ejercicio sin salir del actual
+
+**Estado: implementado.** Vista «A continuación» de solo lectura, con el siguiente pendiente real, nombre vigente, dosis y descanso o duración/opcionalidad. Una línea, sin desbordes a 320/360/390/1280 px; las series permanecen en la primera pantalla. Sin cambios de ejecución ni registros. ✓ `tests/e2e/next-exercise.spec.js`. Detalle en `docs/requirements-history.md`.
+
+### REQ-142 - Conectar reemplazos ("Cambiar comida") a `finalizeNutritionDay()`
+
+**Estado: implementado.** `applyChangeMeal()` arma un `ctx` para `finalizeDayWithGate()`/`finalizeNutritionDay()` (`lockedMeals` = comidas del día salvo las futuras candidatas + la recién elegida) en vez de `rebalanceFutureMeals()` (que queda como fallback compatible); escribe los ajustes como `ovr`. Validador: `scripts/validate-nutrition-replacements.mjs`. Detalle histórico: `docs/requirements-history.md` (buscar `## REQ-142`).
+
+### REQ-130 - Coherencia de preferencias duras y patrón omnívoro activo
+
+**Estado: implementado.** `dislikedIngredients` como exclusión obligatoria en dominio/cliente/proxy; `highProtLine` con fuentes proteicas dinámicas filtradas; patrón omnívoro con warning/reintento suave (sin 422 duro) y relajación si se excluyen carnes/pescado; `COACH_PROMPT_VERSION`=7. Validadores: `validate-nutrition-domain`, `validate-first-day-preferences`, `validate-high-protein-prompt`, `test-coach-quota`. Detalle histórico: `docs/requirements-history.md` (buscar `## REQ-130`).
+
+### REQ-262 - Entreno: añadir un ejercicio a la sesión desde un buscador
+
+**Estado: implementado.** Detalle en `docs/requirements-history.md`.
+
+Feedback Sathya. "+ Añadir ejercicio" busca en el catálogo y lo suma antes de la vuelta a la calma con la dosis de la fase (`addedStrengthStep`); sin series hechas se quita. ✓ `tests/e2e/entreno.spec.js`, `scripts/validate-workout-player.mjs`.
+
+### REQ-260 - Entreno: hacer antes un ejercicio posterior y volver al pendiente
+
+**Estado: implementado.** Detalle en `docs/requirements-history.md`.
+
+Feedback Sathya (beta). "Hacer otro ejercicio primero" elige un ejercicio pendiente posterior; el actual queda pendiente con sus series y se vuelve a él al terminar (`nextWorkoutStepIndex` = primer pendiente). ✓ `tests/e2e/entreno.spec.js`, `scripts/validate-workout-player.mjs`.
+
+### REQ-282 - Recordatorios: avisar a quien todavía no empezó el día
+
+**Estado: implementado.** Detalle en `docs/requirements-history.md`.
+
+Sin el día en `day_log`, o sin nada registrado, `checkPending()` cuenta comidas pendientes y el correo dice "Tu plan de hoy te espera"; el entreno no se avisa sin el día. ✓ `scripts/validate-notify-schedule.mjs`.
+
+### REQ-354 - Legales de la suscripción con semana gratis
+
+**Estado: implementado.** Textos aprobados por Jonathan en el chat (2026-11-14). `/terminos` 4.1, `/devoluciones` 2.1 y una nota en `/planes`, visibles solo con `TIENDA_SUSCRIPCION_ENABLED`; apagada, nada cambia. Encenderla cuando REQ-355..357 estén en producción (plan §3, "Legales").
+
+✓ `tests/e2e/legales-suscripcion.spec.js`, `scripts/test-tienda-culqi.mjs`.
+
+### REQ-129 - `finalizeNutritionDay()` etapa 1: puerta pura dormida y normalización de propuestas
+
+**Estado: implementado.** `finalizeNutritionDay(ctx)` en `js/nutrition-domain.js`, dormida: normaliza propuestas contra catálogo, descarta ingredientes desconocidos, completa slots con fallback determinista, conserva `lockedMeals`, reporta `contract` sin activar `runtimeActive`. Validadores: `validate-diet-contract` (engine `finalizeNutritionDay`) y `validate-finalize-nutrition-day`. Detalle histórico: `docs/requirements-history.md` (buscar `## REQ-129`).
+
+### REQ-245 - Entreno: volver al ejercicio anterior para revisarlo, sin perder Siguiente ni Omitir
+
+**Estado: implementado.** "← Ejercicio anterior" abre una revisión de solo lectura de los bloques ya registrados (`workoutExecution.reviewStep`), con "Hacerlo ahora" para retomar uno omitido; Siguiente y Omitir no cambian. Prueba: `tests/e2e/entreno.spec.js`.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-245`).
+
+### REQ-247 - Entreno: "Sustituir" solo propone ejercicios del mismo músculo principal
+
+**Estado: implementado.** "Sustituir" solo propone ejercicios con el mismo músculo principal (`FITBUD_EXERCISE_SUBSTITUTION`, `exercise-catalog.js`): sustitutos directos primero y luego el resto del catálogo; el modal dice qué músculo conserva. Prueba: `scripts/validate-exercises.mjs`, `tests/e2e/entreno.spec.js`.
+
+Detalle historico: `docs/requirements-history.md` (buscar `## REQ-247`).

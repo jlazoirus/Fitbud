@@ -1,3 +1,4 @@
+import { openManualEntry } from "./helpers.js";
 // REQ-242 (feedback Sathya, beta): lo registrado ayer cuya subida falló no
 // desaparece al abrir la app al día siguiente, ni se pisa al completar el día.
 import { test, expect } from "@playwright/test";
@@ -16,6 +17,7 @@ async function openAppOn(context, when) {
 
 async function editMeal(page, ds, id, name, kcal) {
   await page.evaluate(([d, m]) => openEditor("meal", d, m), [ds, id]);
+  await openManualEntry(page);
   await page.locator("#f_name").fill(name);
   await page.locator("#f_kcal").fill(String(kcal));
   await page.locator("#overlay").getByRole("button", { name: "Guardar", exact: true }).click();
@@ -59,7 +61,7 @@ test("lo de ayer que no subió sigue visible al día siguiente y no se pisa al c
   const app = d2.page.locator("#app");
   await expect(app).toContainText("6 huevos con pan con queso y café");
   await expect(app).toContainText("Lomo saltado");
-  await expect(d2.page.getByRole("button", { name: "Desayuno: hecha, tocar para desmarcar" })).toBeVisible();
+  await expect(d2.page.getByRole("button", { name: "Desayuno registrada: tocar para desmarcar" })).toBeVisible();
 
   // Completa la cena que le quedó pendiente: lo que sube conserva desayuno y almuerzo.
   await editMeal(d2.page, ayer, "cena", "Sopa de pollo", 500);

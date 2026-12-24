@@ -43,7 +43,7 @@ test("Preguntas de texto, comidas y foco en el coach",async({page,context})=>{
   await expect(page.locator("#coachInput")).toBeFocused();
   await page.locator("#coachInput").fill("Hoy día cómo entreno?");
   await page.locator("#coachInput").press("Enter");
-  await expect(page.locator(".coach-guide-reply")).toContainText("Iniciar sesión guiada");
+  await expect(page.locator(".coach-guide-reply")).toContainText("Iniciar entreno");
   await page.evaluate(()=>setView("hoy"));
   await page.locator(".coach-welcome").getByRole("button",{name:"¿Qué puedo comer hoy?"}).click();
   await page.getByRole("button",{name:"Ir a mis comidas",exact:true}).click();
@@ -91,7 +91,7 @@ test("Seguridad y guía sin servicio del coach",async({page,context})=>{
   await page.locator(".coach-welcome").getByRole("button",{name:"¿Cómo empiezo con seguridad?"}).click();
   await expect(page.locator(".coach-guide-reply")).toContainText("pausa por seguridad");
   await page.getByRole("button",{name:"Revisar mi evaluación",exact:true}).click();
-  await expect(page.locator('[data-tab="perfil"]')).toHaveClass("active");
+  await expect(page.locator('[data-tab="perfil"]')).toHaveClass(/\bactive\b/);
   await page.evaluate(()=>{REMOTE.anthropic.proxy=false;S.settings={...(S.settings||{}),apiKey:""};CONFIG.anthropic.apiKey="";setView("hoy");});
   await page.locator(".coach-welcome").getByRole("button",{name:"¿Qué puedo comer hoy?"}).click();
   await expect(page.locator(".coach-guide-reply").last()).toContainText("Preparar un menú es opcional");
@@ -102,7 +102,10 @@ test("Ayuda opcional en lugar del tour automático; guía manual disponible",asy
   await installMocks(context);await seedLoggedInUser(page,{skipTour:false});await autoDismissNudges(page);await gotoApp(page);
   await expect(page.locator(".coach-welcome")).toBeVisible();
   await expect(page.locator(".tour-tip")).toHaveCount(0);
-  await page.getByRole("button",{name:"Ver guía rápida",exact:true}).click();
+  // REQ-393: la guía vive en Perfil › Ayuda y soporte.
+  await page.locator('[data-tab="perfil"]').click();
+  await page.locator("#pfSecAyuda > summary").click();
+  await page.getByRole("button",{name:"Ver guía rápida de Hoy",exact:true}).click();
   await expect(page.locator(".tour-tip")).toBeVisible();
   await page.locator(".tour-skip").click();
   await expect(page.locator(".coach-welcome")).toBeVisible();
