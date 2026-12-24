@@ -256,3 +256,10 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 ### 2026-12-24T17:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-414
 - Ajustes de rutina según lo cumplido, en el check-in y en el aviso del plan nuevo; `prefs.trainingImprovements`. SW v286. Cierra la serie REQ-410..414.
 - Aprendizaje: en los E2E, `profiles` no guarda estado por sí solo; añadir la ruta de `coach-rutina.spec.js`. Con 5 días elegidos en Perfil puede haber 4 sesiones previstas.
+
+### 2026-12-24T14:40Z · nativo · Claude Code (Mac) · NAT-25
+- Pedido de Jonathan: fusionar NAT-23 si todo salía verde (PR #155, fusionado; emulador Android en verde, corrida 51601692090) y seguir con NAT-25. Reclamo `1d3f99a` en `main`; trabajo en `native/NAT-25-navegacion`.
+- `native/src/navigation`: `resolveDestination()` decide todo (`entry.ts`) y `AppShell` protege los grupos con `Stack.Protected`; lo no permitido vuelve a `app/index.tsx`. `AccessController` lee perfil, consentimientos y evaluación con las reglas de la web.
+- Decisiones: pestañas de la web actual (Coach abajo y Perfil arriba, REQ-423/424), no la lista anterior del backlog. Sin conexión solo entra una cuenta que ya había entrado; se recuerda el id y las versiones, nada de salud, y la pausa de entrenamiento queda `unknown`.
+- Para otras tareas: NAT-30 reemplaza `PendingScreen` (necesita `native/app/index.tsx` en sus `paths`). NAT-08 reemplaza `hasCompleteOnboarding`. Una pestaña que agregue su `_layout.tsx` cambia de nombre de ruta (`hoy/index` → `hoy`) en `(tabs)/_layout.tsx`. NAT-46 tiene `native/app/coach/**` y la pestaña vive en `(tabs)/coach`. NAT-48 puede quitar los proveedores repetidos de `app/(auth)/_layout.tsx` y «Ya iniciaste sesión» de `AuthGate`, ya inalcanzable.
+- Aprendizaje: en Expo Router 58 `href: null` oculta la pestaña y además bloquea su ruta; para ocultar solo el botón, `tabBarButton: () => null`. En pruebas de rutas, un grupo sin `_layout` no queda protegido.

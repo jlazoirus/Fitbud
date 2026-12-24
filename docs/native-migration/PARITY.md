@@ -39,6 +39,7 @@ Checklist para declarar la beta (criterio 2 de `PLAN.md` §10). Cada tarea `feat
 | Facturación | Prueba, activa, cobro fallido, cancelada, vencida, cortesía y beta; actualizar acceso | NAT-45 | ⬜ | ⬜ | Sin precios ni enlaces; beta no ve cobro (REQ-208). Próximo cobro solo fecha cuando REQ-357 lo exponga; mientras, solo datos de entitlement. D-2: sin cancelación in-app hasta NAT-H9. |
 | Facturación | Compra y restaurar compras | — | ➖ | ➖ | Cobro solo en la web (NAT-H3, 2026-11-05); compra integrada solo si se activa la contingencia |
 | Facturación | Suscripción mensual con tarjeta (`/registro`), compra con Culqi (`/planes` → `/pago`) y cupones | — | ➖ | ➖ | Solo web |
+| Plataforma | Navegación: Hoy, Nutrición, Entreno, Progreso y Coach abajo; Perfil arriba (REQ-423/424); acceso según perfil y consentimientos | NAT-25 | 🟡 | 🟡 | Secciones provisionales hasta NAT-30..46. Falta probar con cuenta QA en un teléfono (NAT-H11) y la campana de Avisos (NAT-44). |
 | Plataforma | Funciona sin conexión y sincroniza al volver | NAT-24 | ⬜ | ⬜ | |
 | Plataforma | Versión mínima / actualización | NAT-49 | ⬜ | ⬜ | |
 | Plataforma | Accesibilidad | NAT-48 | ⬜ | ⬜ | |
