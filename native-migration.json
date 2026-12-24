@@ -703,9 +703,9 @@
         "native/app/index.tsx",
         "native/app/(tabs)/*/index.tsx"
       ],
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-nat25",
+      "claimedAt": "2026-12-24T14:29:44.384Z",
       "doneAt": null,
       "note": ""
     },
