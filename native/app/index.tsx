@@ -1,41 +1,45 @@
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect, router } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+import { useEntry } from '../src/navigation/entry';
+import { LoadingScreen, PendingScreen } from '../src/navigation/EntryScreens';
+import { BrandMark, Button, Screen, Text, spacing } from '../src/ui';
 
-export default function WelcomeScreen() {
+/** Puerta de entrada: todo lo que deja de estar permitido vuelve aquí. */
+export default function EntryScreen() {
+  const { destination } = useEntry();
+  switch (destination) {
+    case 'loading':
+      return <LoadingScreen />;
+    case 'auth':
+      return <Redirect href="/iniciar-sesion" />;
+    case 'app':
+      return <Redirect href="/hoy" />;
+    case 'unavailable':
+    case 'onboarding':
+    case 'consent':
+      return <PendingScreen key={destination} reason={destination} />;
+    case 'welcome':
+      return <WelcomeScreen />;
+  }
+}
+
+function WelcomeScreen() {
   return (
-    <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <Image
-          source={require('../assets/evolv.png')}
-          style={styles.mark}
-          accessibilityLabel="Evolv"
-        />
-        <View style={styles.message}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Tu mejor versión,{'\n'}un día a la vez.
-          </Text>
-          <Text style={styles.description}>Nutrición y entrenamiento para tu día a día.</Text>
-          <Text style={styles.notice}>Estamos preparando tu experiencia en el teléfono.</Text>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+    <Screen contentStyle={styles.content}>
+      <View accessible accessibilityRole="image" accessibilityLabel="Evolv">
+        <BrandMark size={104} />
+      </View>
+      <View style={styles.message}>
+        <Text variant="display">Tu mejor versión,{'\n'}un día a la vez.</Text>
+        <Text>Nutrición y entrenamiento para tu día a día.</Text>
+        <Text tone="muted">Estamos preparando tu experiencia en el teléfono.</Text>
+      </View>
+      <Button label="Iniciar sesión" fullWidth onPress={() => router.push('/iniciar-sesion')} />
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#101010' },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 32,
-    gap: 40,
-    maxWidth: 560,
-    alignSelf: 'center',
-    width: '100%',
-  },
-  mark: { width: 104, height: 104 },
-  message: { gap: 20 },
-  title: { color: '#f2f2ee', fontSize: 34, fontWeight: '700', lineHeight: 42 },
-  description: { color: '#f2f2ee', fontSize: 18, lineHeight: 28 },
-  notice: { color: '#a8a8a0', fontSize: 16, lineHeight: 24 },
+  content: { flexGrow: 1, justifyContent: 'center', gap: spacing.xxl },
+  message: { gap: spacing.md },
 });
