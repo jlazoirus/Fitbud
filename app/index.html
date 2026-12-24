@@ -796,6 +796,9 @@
   .scard .l{font-size:11px;color:var(--muted);margin-top:3px}
   .toast{position:fixed;bottom:calc(var(--tabs-clearance) + 12px);left:50%;transform:translate(-50%,8px);width:max-content;max-width:min(460px,calc(100vw - 32px));background:var(--surf4);color:var(--txt);border:1px solid var(--border-2);padding:12px 18px;border-radius:16px;font-size:14px;line-height:1.4;font-weight:500;text-align:center;z-index:200;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;box-shadow:0 10px 30px rgba(0,0,0,.55)}
   .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.show.has-action{pointer-events:auto}
+  .btn-danger{color:var(--bad);border-color:var(--bad)}
+  .toast-action{margin-left:10px;min-height:36px;padding:6px 10px;border-radius:10px;background:none;color:var(--accent);font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px}
   /* REQ-382: el resultado de una acción se distingue por color y signo, no solo por texto */
   .toast.ok{border-color:var(--good)}
   .toast.err{border-color:var(--bad)}
@@ -945,6 +948,9 @@
   .ci-scale button{flex:1;height:38px;border-radius:var(--r-sm);background:var(--surf3);border:1px solid var(--border-2);color:var(--muted);font-size:13px;font-weight:600;transition:.15s;line-height:1}
   .ci-scale button.sel{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
   .ci-scale-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted2);margin-top:3px}
+  .ci-insights{margin:12px 0 4px}
+  .ci-insights p{margin:4px 0;font-size:14px;overflow-wrap:anywhere}
+  .ci-insight{border-top:1px solid var(--line);padding:10px 0}
   .ci-delta{background:var(--surf3);border-radius:var(--r-md);padding:12px 14px;margin:10px 0}
   .ci-delta .ci-dlab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
   .ci-delta .ci-drow{display:flex;justify-content:space-between;font-size:14px;margin:3px 0}
@@ -1101,6 +1107,11 @@
   .nut-setup .agenda-title{font-size:16px;line-height:1.4}
   /* REQ-284: tarjeta de regreso (rescate de ayer / bienvenida) */
   .return-card .agenda-head{justify-content:flex-start;align-items:center}
+  /* REQ-425: volver a entrenar es la acción; reiniciar y posponer van como enlaces */
+  .restart-nudge .agenda-actions .btn{width:100%}
+  .restart-nudge-links{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:6px}
+  .restart-nudge-links button{min-height:44px;padding:4px 0;background:none;color:var(--txt);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px}
+  .restart-nudge-note{margin:2px 0 0;font-size:12px;line-height:1.45;color:var(--muted)}
   .return-flame{flex:0 0 auto;width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--accent-dim);border:1px solid var(--border-acc)}
   .return-flame svg{width:24px;height:24px;fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .return-body{font-size:14px;line-height:1.5;color:var(--txt);margin:0;max-width:62ch}
@@ -1280,8 +1291,13 @@
   .coach-action-note{margin-top:8px;padding:9px 10px;border-radius:var(--r-sm);background:rgba(245,158,11,.10);border:1px solid rgba(245,158,11,.24);color:#fcd34d;font-size:12px;line-height:1.4}
   .coach-chip{background:var(--surf1);border:1px solid var(--border-acc);border-radius:999px;padding:7px 13px;font-size:13px;color:var(--purple-200);cursor:pointer;transition:.15s;text-align:left}
   .coach-chip:active{transform:scale(.97)}
-  .coach-home-title{margin:24px 0 10px;font-family:var(--font-body);font-size:.9375rem;font-weight:800;line-height:1.3;letter-spacing:0}
-  .coach-msgs-home{display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+  /* REQ-424: pestaña Coach; la conversación ocupa la pantalla y la caja queda abajo */
+  .coach-view{display:flex;flex-direction:column;min-height:100%}
+  .coach-view-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .coach-view-thread{flex:1;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+  .coach-view-chips{margin:2px 0 0}
+  .coach-view-note{margin:0 0 12px}
+  .coach-view-input{position:sticky;bottom:calc(-20px - var(--safe-bottom));margin:0 -14px calc(-20px - var(--safe-bottom));padding-bottom:calc(12px + 8px)}
   /* REQ-216: modo conversacional (beta oculta) */
   .chat-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
   .chat-thread{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
@@ -1430,6 +1446,8 @@
 <script src="domain-contracts.js"></script>
 <!-- Motor puro de resolución de conflictos offline. -->
 <script src="sync-conflicts.js"></script>
+<!-- Cola offline y sync de day_log/weight_log, compartida con la app nativa (NAT-06). -->
+<script src="js/sync-queue.js"></script>
 <script src="js/streak-friends.js"></script>
 <script src="js/streak-share.js"></script>
 <!-- Cliente Supabase (única dependencia externa; carga la base de datos de alimentos) -->
@@ -2448,7 +2466,7 @@ function effectiveDayTarget(source,ds){
 // Slots reales del día a partir del perfil: cantidad de comidas + sus horarios.
 function mealSlotsForPrefs(prefs){
   const p=migrateProfilePrefs(prefs||{});
-  const tpl=MEAL_SLOT_TEMPLATES[p.mealCount]||MEAL_SLOT_TEMPLATES[4];
+  const tpl=mealSlotTemplate(p);
   const times=normalizedMealTimes(p.mealTimes,p.mealCount);
   return tpl.map(([id,slot],i)=>({id,slot,time:times[i]||null}));
 }
@@ -2513,6 +2531,7 @@ function planSnapshotFields(prefs){
     diet:[...(p.diet||[])],
     mealCount:p.mealCount,
     mealTimes:[...(p.mealTimes||[])],
+    ...(Array.isArray(p.mealSlotIds)?{mealSlotIds:[...p.mealSlotIds]}:{}),
     eatingWindowStart:p.eatingWindowStart||"",
     eatingWindowEnd:p.eatingWindowEnd||"",
     mainMealIndex:p.mainMealIndex,
@@ -2715,7 +2734,11 @@ function weekOf(ds,prefs){
 // si no existe, devuelve slots vacíos compatibles con el flujo anterior.
 function buildDay(ds,prefsOverride){
   const ctx=planContextForDate(ds,prefsOverride);
-  const nutritionDay=!prefsOverride?activeNutritionPlanDay(ds):null;
+  let nutritionDay=!prefsOverride?activeNutritionPlanDay(ds):null;
+  // REQ-413: un menú preparado antes de repartir una comida ya no muestra esa franja.
+  if(nutritionDay&&Array.isArray(ctx.prefs.mealSlotIds)&&ctx.prefs.mealSlotIds.length===ctx.prefs.mealCount){
+    nutritionDay={...nutritionDay,meals:(nutritionDay.meals||[]).filter(m=>ctx.prefs.mealSlotIds.includes(m.slot||m.id))};
+  }
   return FITBUD_DAY_MODEL.buildDay({
     ds,weekday:parseYmd(ds).getDay(),week:ctx.week,slots:mealSlotsForPrefs(ctx.prefs),nutritionDay,
     target:effectiveDayTarget(null,ds),workout:effectiveWorkout(ds,prefsOverride||null).workout,
@@ -2732,142 +2755,96 @@ if(!S.days)S.days={}; if(!S.weights)S.weights={}; if(!S.settings)S.settings={};
 
 /* ================================================================
    REQ-28 — Cola offline y resolución de conflictos
-   Cada mutación se guarda en localStorage bajo SYNC_QUEUE_KEY con
-   {id, uid, entity, entityKey, payload, ts, retries, status}.
-   drainSyncQueue() la procesa al recuperar red o al iniciar sesión.
+   El motor (cola fitbud_syncq_v1, metadatos, drain, push/pull de
+   day_log y weight_log) vive en js/sync-queue.js y lo comparte la app
+   nativa (NAT-06). Aquí quedan los adaptadores de la web: localStorage,
+   supabase-js, el estado S y la UI (badge y modal de conflictos).
+   Cada mutación: {id, uid, entity, entityKey, payload, ts, retries, status}.
    ================================================================ */
-const SYNC_QUEUE_KEY="fitbud_syncq_v1";
-const SYNC_META_KEY="fitbud_sync_meta_v1";
-const SYNC_CLIENT_KEY="fitbud_sync_client_v1";
 const SYNC_ENGINE=window.FITBUD_SYNC_CONFLICTS||{};
-function _getSyncQ(){try{return JSON.parse(localStorage.getItem(SYNC_QUEUE_KEY)||"[]");}catch(e){return[];}}
-function _setSyncQ(q){try{localStorage.setItem(SYNC_QUEUE_KEY,JSON.stringify(q));}catch(e){}}
-function _getSyncMeta(){try{return JSON.parse(localStorage.getItem(SYNC_META_KEY)||"{}");}catch(e){return{};}}
-function _setSyncMeta(m){try{localStorage.setItem(SYNC_META_KEY,JSON.stringify(m));}catch(e){}}
-function syncClientId(){
-  try{
-    let id=localStorage.getItem(SYNC_CLIENT_KEY);
-    if(!id){id="c_"+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem(SYNC_CLIENT_KEY,id);}
-    return id;
-  }catch(e){return"c_session";}
+const SYNC_LIB=window.FITBUD_SYNC_QUEUE;
+const SYNC_QUEUE_KEY=SYNC_LIB.QUEUE_KEY,SYNC_META_KEY=SYNC_LIB.META_KEY,SYNC_CLIENT_KEY=SYNC_LIB.CLIENT_KEY;
+// localStorage es síncrono: la cola responde en el acto, como siempre.
+const SYNC_STORAGE={
+  get:key=>localStorage.getItem(key),
+  set:(key,value)=>localStorage.setItem(key,value),
+  remove:key=>localStorage.removeItem(key),
+};
+function _syncFilters(builder,query){
+  Object.entries(query.eq||{}).forEach(([k,v])=>{builder=builder.eq(k,v);});
+  Object.entries(query.gte||{}).forEach(([k,v])=>{builder=builder.gte(k,v);});
+  Object.entries(query.lte||{}).forEach(([k,v])=>{builder=builder.lte(k,v);});
+  return builder;
 }
-function _syncMetaKey(entity,entityKey,userId){return[String(userId||uid()||""),entity,entityKey].join("|");}
-function _syncBaseFor(entity,entityKey){
-  const meta=_getSyncMeta()[_syncMetaKey(entity,entityKey)];
-  return meta&&typeof meta==="object"?meta:{updatedAt:null,payload:null};
-}
-function _rememberRemoteVersion(entity,entityKey,updatedAt,payload){
-  if(!uid())return;
-  const meta=_getSyncMeta();
-  meta[_syncMetaKey(entity,entityKey)]={updatedAt:updatedAt||null,payload:payload||null,seenAt:new Date().toISOString()};
-  _setSyncMeta(meta);
-}
-function _syncExtraId(index,item){
-  const raw=JSON.stringify({i:index,name:item&&item.name,kcal:item&&item.kcal,p:item&&item.p,c:item&&item.c,f:item&&item.f,done:item&&item.done});
-  let h=0;for(let i=0;i<raw.length;i++)h=((h<<5)-h+raw.charCodeAt(i))|0;
-  return "x_"+index+"_"+Math.abs(h).toString(36);
-}
+// supa se crea al cargar la configuración: el adaptador lo lee en cada llamada.
+const SYNC_REMOTE={
+  select:(table,query)=>{const q=_syncFilters(supa.from(table).select(query.columns),query);return query.single?q.maybeSingle():q;},
+  upsert:(table,row,options)=>supa.from(table).upsert(row,options),
+  delete:(table,query)=>_syncFilters(supa.from(table).delete(),query),
+};
+const SYNCQ=SYNC_LIB.createSyncQueue({
+  storage:SYNC_STORAGE,
+  remote:SYNC_REMOTE,
+  conflicts:SYNC_ENGINE,
+  userId:()=>uid(),
+  isOnline:()=>navigator.onLine,
+  cycleStart:()=>START,
+  isFirstCycle:()=>cycleNumber()===1,
+  resolvePlanVersionId:ds=>resolvePlanVersionIdForDate(ds),
+  validateEntry:entry=>{
+    if(!DOMAIN_CONTRACTS.validateSyncEntry)return;
+    const v=DOMAIN_CONTRACTS.validateSyncEntry(entry);
+    if(!v.ok)console.warn("[domain] syncEntry inválido:",v.errors);
+  },
+  ensureSession:async()=>{if(!session||!session.access_token)await refreshAuth();return !!session;},
+  onQueueChange:()=>_updateSyncBadge(),
+  onDequeue:entity=>{if(entity==="day_log")scheduleStreakSocialSync();}, // REQ-300: publicar al terminar de subir los registros
+  applyLocal:(entity,entityKey,payload)=>{
+    if(entity==="day_log"){if(payload&&payload.state)S.days[entityKey]=payload.state;}
+    else if(entity==="weight_log")S.weights[payload.week]={kg:Number(payload.kg),bf:(payload.bf_pct==null?null:Number(payload.bf_pct))};
+    save();
+  },
+  // REQ-186: no reemplazar S.days[ds] con la copia enviada (puede ser vieja);
+  // solo fijar la versión del plan si faltaba.
+  afterDayPush:(ds,planVersionId)=>{if(planVersionId&&S.days[ds]&&!S.days[ds].planVersionId){S.days[ds].planVersionId=planVersionId;save();}},
+});
+function _getSyncQ(){return SYNCQ.readQueue();}
+function syncClientId(){return SYNCQ.clientId();}
+function _rememberRemoteVersion(entity,entityKey,updatedAt,payload){SYNCQ.rememberRemoteVersion(entity,entityKey,updatedAt,payload);}
 function prepareDayStateForSync(state){
-  if(!SYNC_ENGINE.normalizeDayStateForSync)return state;
-  const normalized=SYNC_ENGINE.normalizeDayStateForSync(state||{},(index,item)=>_syncExtraId(index,item));
+  const normalized=SYNC_LIB.prepareDayState(SYNC_ENGINE,state||{});
+  if(normalized===state)return state;
   Object.keys(state||{}).forEach(k=>delete state[k]);
   Object.assign(state,normalized);
   return state;
 }
 function appendSyncResolutionLogToPayload(payload,kind,details){
-  if(!payload||payload.entity==="weight_log")return payload;
-  const p={...payload,state:{...((payload&&payload.state)||{})}};
-  const log=Array.isArray(p.state.syncResolutionLog)?p.state.syncResolutionLog.slice(-20):[];
-  log.push(Object.assign({type:kind,at:new Date().toISOString(),clientId:syncClientId()},details||{}));
-  p.state.syncResolutionLog=log;
-  return p;
+  return SYNC_LIB.appendResolutionLog(payload,kind,details,{at:new Date().toISOString(),clientId:syncClientId()});
 }
 // Agrega o actualiza una mutación pendiente en la cola (deduplica por entidad+clave).
-function enqueueMutation(entity,entityKey,payload){
-  if(!uid())return;
-  const q=_getSyncQ();
-  const i=q.findIndex(x=>x.uid===uid()&&x.entity===entity&&x.entityKey===entityKey&&x.status==="pending");
-  const base=_syncBaseFor(entity,entityKey);
-  const newEntry={
-    id:Math.random().toString(36).slice(2),
-    uid:uid(),
-    entity,
-    entityKey,
-    payload,
-    ts:new Date().toISOString(),
-    retries:0,
-    status:"pending",
-    clientId:syncClientId(),
-    baseRemoteUpdatedAt:base.updatedAt||null,
-    basePayload:base.payload||null,
-  };
-  if(DOMAIN_CONTRACTS.validateSyncEntry){
-    const v=DOMAIN_CONTRACTS.validateSyncEntry(newEntry);
-    if(!v.ok)console.warn("[domain] syncEntry inválido:",v.errors);
-  }
-  if(i!==-1){q[i].payload=payload;q[i].ts=newEntry.ts;q[i].clientId=q[i].clientId||newEntry.clientId;}
-  else q.push(newEntry);
-  _setSyncQ(q);_updateSyncBadge();
-}
+function enqueueMutation(entity,entityKey,payload){SYNCQ.enqueue(entity,entityKey,payload);}
 // Elimina una mutación de la cola al confirmar que el servidor la recibió.
-function _dequeueMutation(entity,entityKey){
-  _setSyncQ(_getSyncQ().filter(x=>!(x.uid===uid()&&x.entity===entity&&x.entityKey===entityKey)));
-  _updateSyncBadge();
-  if(entity==="day_log")scheduleStreakSocialSync(); // REQ-300: publicar al terminar de subir los registros
-}
+function _dequeueMutation(entity,entityKey){SYNCQ.dequeue(entity,entityKey);}
 // Descarta toda la cola del usuario al cerrar sesión (aislamiento entre usuarios en el dispositivo).
-function clearSyncQueueForUser(userId){
-  _setSyncQ(_getSyncQ().filter(x=>x.uid!==userId));
-  _updateSyncBadge();
-}
-// True si el día tiene mutaciones de day_log pendientes, fallidas o en conflicto.
-function _hasPendingDay(ds){
-  return _getSyncQ().some(x=>x.uid===uid()&&x.entity==="day_log"&&x.entityKey===ds&&["pending","failed","conflict"].includes(x.status));
-}
-function _hasPendingWeight(week){
-  return _getSyncQ().some(x=>x.uid===uid()&&x.entity==="weight_log"&&x.entityKey==="w"+week&&["pending","failed","conflict"].includes(x.status));
-}
+function clearSyncQueueForUser(userId){SYNCQ.clearForUser(userId);}
 // REQ-242: lo que todavía no subió solo vive en la cola. Al vaciar la caché
 // local (inicio de sesión) se repone desde ahí: si no, el día queda vacío
 // hasta que la subida funcione y, si el usuario lo vuelve a editar, esa copia
 // vacía pisa en la cola y en el servidor lo que había registrado.
 function restorePendingFromQueue(){
-  _getSyncQ().filter(x=>x.uid===uid()&&x.payload&&["pending","failed","conflict"].includes(x.status)).forEach(x=>{
+  SYNCQ.openEntries().forEach(x=>{
     if(x.entity==="day_log"&&x.payload.state)S.days[x.entityKey]=JSON.parse(JSON.stringify(x.payload.state));
     else if(x.entity==="weight_log"&&x.payload.kg!=null)S.weights[x.payload.week]={kg:Number(x.payload.kg),bf:(x.payload.bf_pct==null?null:Number(x.payload.bf_pct))};
   });
 }
-function _markSyncConflict(item,remotePayload,conflicts,autoMergedPayload){
-  const q=_getSyncQ();const i=q.findIndex(x=>x.id===item.id);
-  if(i===-1)return;
-  q[i].status="conflict";
-  q[i].retries=0;
-  q[i].conflict={
-    detectedAt:new Date().toISOString(),
-    remoteUpdatedAt:remotePayload&&remotePayload.updated_at||null,
-    remotePayload,
-    conflicts:Array.isArray(conflicts)?conflicts.map(String):["cambio remoto"],
-    autoMergedPayload:autoMergedPayload||null,
-  };
-  _setSyncQ(q);_updateSyncBadge();
-}
 function _resetConflictAsPending(id,payload,basePayload,baseRemoteUpdatedAt){
-  const q=_getSyncQ();const i=q.findIndex(x=>x.id===id&&x.uid===uid());
-  if(i===-1)return false;
-  q[i].status="pending";q[i].retries=0;q[i].payload=payload||q[i].payload;
-  q[i].basePayload=basePayload||q[i].basePayload||null;
-  q[i].baseRemoteUpdatedAt=baseRemoteUpdatedAt||q[i].baseRemoteUpdatedAt||null;
-  q[i].ts=new Date().toISOString();
-  _setSyncQ(q);_updateSyncBadge();return true;
+  return SYNCQ.resetConflictAsPending(id,payload,basePayload,baseRemoteUpdatedAt);
 }
 // Actualiza el badge de sincronización en la UI (sin reescribir el DOM de tabs/app).
 function _updateSyncBadge(){
   const el=document.getElementById("sync-badge");if(!el)return;
   if(!session){el.hidden=true;return;}
-  const q=_getSyncQ().filter(x=>x.uid===uid());
-  const conflicts=q.filter(x=>x.status==="conflict").length;
-  const pending=q.filter(x=>x.status==="pending").length;
-  const failed=q.filter(x=>x.status==="failed").length;
+  const {conflict:conflicts,pending,failed}=SYNC_LIB.countStatuses(_getSyncQ(),uid());
   if(!navigator.onLine){
     el.textContent="Sin red";el.className="sync-badge offline";el.hidden=false;el.onclick=null;
   }else if(conflicts>0){
@@ -2883,108 +2860,10 @@ function _updateSyncBadge(){
     setTimeout(()=>{if(el&&el.className.includes("synced"))el.hidden=true;},2000);
   }
 }
-async function _fetchRemoteSyncPayload(item){
-  if(item.entity==="day_log"){
-    let r=await supa.from("day_log").select("state,plan_version_id,updated_at").eq("user_id",uid()).eq("log_date",item.entityKey).maybeSingle();
-    if(r.error&&String((r.error&&r.error.message)||r.error).match(/plan_version_id|column/i))r=await supa.from("day_log").select("state,updated_at").eq("user_id",uid()).eq("log_date",item.entityKey).maybeSingle();
-    if(r.error)throw r.error;
-    if(!r.data)return null;
-    return {user_id:uid(),log_date:item.entityKey,state:r.data.state||{},plan_version_id:r.data.plan_version_id||null,updated_at:r.data.updated_at||null};
-  }
-  if(item.entity==="weight_log"){
-    const week=Number(String(item.entityKey).replace(/^w/,""));
-    let r=await supa.from("weight_log").select("week,kg,bf_pct,updated_at,cycle_start").eq("user_id",uid()).eq("cycle_start",START).eq("week",week).maybeSingle();
-    if(r.error&&cycleNumber()===1)r=await supa.from("weight_log").select("week,kg,bf_pct,updated_at").eq("user_id",uid()).eq("week",week).maybeSingle();
-    if(r.error)throw r.error;
-    if(!r.data)return null;
-    return {user_id:uid(),cycle_start:r.data.cycle_start||START,week:r.data.week,kg:r.data.kg,bf_pct:r.data.bf_pct,updated_at:r.data.updated_at||null};
-  }
-  return null;
-}
-function _payloadSameEnough(entity,a,b){
-  if(!a||!b||!SYNC_ENGINE.same)return false;
-  if(entity==="day_log")return SYNC_ENGINE.same((a.state||{}),(b.state||{}));
-  if(entity==="weight_log")return SYNC_ENGINE.same({kg:a.kg==null?null:Number(a.kg),bf_pct:a.bf_pct==null?null:Number(a.bf_pct)},{kg:b.kg==null?null:Number(b.kg),bf_pct:b.bf_pct==null?null:Number(b.bf_pct)});
-  return false;
-}
-function _resolveQueuedConflictPayload(item,remotePayload){
-  if(!remotePayload||!SYNC_ENGINE.remoteChangedSince||!SYNC_ENGINE.remoteChangedSince(item.baseRemoteUpdatedAt,remotePayload.updated_at))return {ok:true,payload:item.payload,remotePayload};
-  if(_payloadSameEnough(item.entity,item.payload,remotePayload))return {ok:true,payload:item.payload,remotePayload,dequeueOnly:true};
-  if(item.entity==="day_log"&&SYNC_ENGINE.mergeDayLogStates){
-    const merged=SYNC_ENGINE.mergeDayLogStates(item.basePayload&&item.basePayload.state,item.payload&&item.payload.state,remotePayload.state);
-    if(merged.ok){
-      const payload={...item.payload,state:merged.merged,updated_at:new Date().toISOString()};
-      return {ok:true,payload:appendSyncResolutionLogToPayload(payload,"auto_merge",{remoteUpdatedAt:remotePayload.updated_at}),remotePayload};
-    }
-    // REQ-280: aunque el campo en disputa quede sin resolver automáticamente,
-    // mergeDayLogStates ya conservó los cambios no conflictivos de ambos lados
-    // (el campo en conflicto queda con el valor remoto). Ese resultado parcial
-    // es justo lo que "Combinar seguro" necesita ofrecer en el modal.
-    const safeMergePayload={...item.payload,state:merged.merged,updated_at:new Date().toISOString()};
-    return {
-      ok:false,
-      remotePayload,
-      conflicts:merged.conflicts,
-      autoMergedPayload:appendSyncResolutionLogToPayload(safeMergePayload,"safe_merge",{remoteUpdatedAt:remotePayload.updated_at,conflicts:merged.conflicts}),
-    };
-  }
-  if(item.entity==="weight_log"&&SYNC_ENGINE.mergeWeightPayload){
-    const merged=SYNC_ENGINE.mergeWeightPayload(item.basePayload,item.payload,remotePayload);
-    if(merged.ok){
-      const payload={...item.payload,...merged.merged,updated_at:new Date().toISOString()};
-      return {ok:true,payload,remotePayload};
-    }
-    return {ok:false,remotePayload,conflicts:merged.conflicts};
-  }
-  return {ok:false,remotePayload,conflicts:["cambio remoto"]};
-}
-// Procesa la cola: reintenta cada mutación pendiente en orden. Máximo 3 intentos por ítem.
-let _drainBusy=false;
+// Procesa la cola: reintenta cada mutación pendiente en orden (máximo 3 intentos seguidos por ítem).
 async function drainSyncQueue(){
-  if(_drainBusy||!supa||!uid()||!navigator.onLine)return;
-  _drainBusy=true;
-  try{
-    const q=_getSyncQ();
-    // REQ-242: lo que agotó sus intentos también se reintenta al reconectar o
-    // abrir la app; si no, queda sin subir para siempre.
-    const pending=q.filter(x=>x.uid===uid()&&(x.status==="pending"||x.status==="failed"));
-    for(const item of pending){
-      try{
-        if(!session||!session.access_token){await refreshAuth();if(!session)break;}
-        const remotePayload=await _fetchRemoteSyncPayload(item);
-        const resolved=_resolveQueuedConflictPayload(item,remotePayload);
-        if(!resolved.ok){_markSyncConflict(item,remotePayload,resolved.conflicts,resolved.autoMergedPayload);continue;}
-        if(resolved.dequeueOnly){
-          _rememberRemoteVersion(item.entity,item.entityKey,remotePayload&&remotePayload.updated_at,item.payload);
-          _dequeueMutation(item.entity,item.entityKey);
-          continue;
-        }
-        const payload=resolved.payload||item.payload;
-        if(item.entity==="day_log"){
-          let r=await supa.from("day_log").upsert(payload,{onConflict:"user_id,log_date"});
-          if(r.error&&String((r.error&&r.error.message)||r.error).match(/plan_version_id|column/i)){
-            const{plan_version_id:_,...compat}=payload;
-            r=await supa.from("day_log").upsert(compat,{onConflict:"user_id,log_date"});
-          }
-          if(r.error)throw r.error;
-          if(payload&&payload.state)S.days[item.entityKey]=payload.state;
-        }else if(item.entity==="weight_log"){
-          const p=payload;
-          const r=await supa.from("weight_log").upsert(p,{onConflict:"user_id,cycle_start,week"});
-          if(r.error&&cycleNumber()===1){
-            await supa.from("weight_log").upsert({user_id:p.user_id,week:p.week,kg:p.kg,bf_pct:p.bf_pct,updated_at:p.updated_at},{onConflict:"user_id,week"});
-          }else if(r.error)throw r.error;
-          S.weights[p.week]={kg:Number(p.kg),bf:(p.bf_pct==null?null:Number(p.bf_pct))};
-        }
-        _rememberRemoteVersion(item.entity,item.entityKey,payload.updated_at||new Date().toISOString(),payload);
-        save();
-        _dequeueMutation(item.entity,item.entityKey);
-      }catch(e){
-        const q2=_getSyncQ();const i2=q2.findIndex(x=>x.id===item.id);
-        if(i2!==-1){q2[i2].retries=(q2[i2].retries||0)+1;if(q2[i2].retries>=3)q2[i2].status="failed";_setSyncQ(q2);}
-      }
-    }
-  }finally{_drainBusy=false;_updateSyncBadge();}
+  if(!supa)return;
+  await SYNCQ.drain();
 }
 
 function _syncConflictLabel(item){
@@ -3281,6 +3160,31 @@ function skipMeal(ds,id){
   ms.skipped=true;
   commitDay(ds);closeModal();render();toast("Comida saltada. Puedes deshacerlo cuando quieras.");
 }
+// REQ-426: deshacer por completo una comida registrada por error. Quita el
+// registro y lo anotado a mano (vuelve al plan, como revertMeal); opcionalmente
+// la deja saltada. «Deshacer» restaura el día tal como estaba.
+function openDeleteMealRecord(ds,id){
+  const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base)return;
+  const ms=mealState(ds,id);if(!ms.done)return;
+  const own=!!(ms.ovr&&ms.ovr.userSet);
+  modal(`<h3>Eliminar registro de ${esc(base.slot)}</h3>
+    <p class="muted small">Deja de contar en tus calorías y en tu semana.${own?" Lo que registraste se quita y vuelve lo que tenía tu plan.":""}</p>
+    <button class="btn btn-danger" style="width:100%" onclick="deleteMealRecord('${ds}','${id}',false)">Eliminar registro</button>
+    <button class="btn" style="width:100%;margin-top:8px" onclick="deleteMealRecord('${ds}','${id}',true)">Eliminar y no la haré hoy</button>
+    <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Cancelar</button>`);
+}
+function deleteMealRecord(ds,id,skip){
+  const ms=mealState(ds,id);if(!ms.done){closeModal();return;}
+  const st=dayState(ds);const before=JSON.parse(JSON.stringify(st));
+  ms.done=false;
+  if(ms.ovr&&ms.ovr.userSet)revertMealState(ds,id);
+  if(skip)ms.skipped=true;
+  commitDay(ds);closeModal();render();
+  toast(skip?"Registro eliminado. Comida saltada.":"Registro eliminado.",{action:{label:"Deshacer",run:()=>{
+    const cur=dayState(ds);Object.keys(cur).forEach(k=>delete cur[k]);Object.assign(cur,before);
+    commitDay(ds);render();toast("Registro restaurado");
+  }}});
+}
 function unskipMeal(ds,id){
   const ms=mealState(ds,id);
   delete ms.skipped;
@@ -3384,12 +3288,19 @@ function toast(msg,opts){
   const o=opts&&typeof opts==="object"?opts:{};
   const text=String(msg==null?"":msg);
   t.textContent=text;
-  t.classList.remove("ok","err");
+  t.classList.remove("ok","err","has-action");
   if(o.tone==="ok"||o.tone==="err")t.classList.add(o.tone);
+  // REQ-426: una acción opcional (p. ej. «Deshacer») dentro del aviso.
+  if(o.action&&typeof o.action.run==="function"){
+    const btn=document.createElement("button");
+    btn.type="button";btn.className="toast-action";btn.textContent=o.action.label||"Deshacer";
+    btn.onclick=()=>{hideToast();o.action.run();};
+    t.append(" ",btn);t.classList.add("has-action");
+  }
   t.classList.add("show");clearTimeout(t._t);
-  t._t=setTimeout(()=>t.classList.remove("show"),o.ms||Math.max(2200,Math.min(6500,900+text.length*50)));
+  t._t=setTimeout(()=>t.classList.remove("show","has-action"),o.ms||(o.action?7000:Math.max(2200,Math.min(6500,900+text.length*50))));
 }
-function hideToast(){const t=$("#toast");if(t){clearTimeout(t._t);t.classList.remove("show");}}
+function hideToast(){const t=$("#toast");if(t){clearTimeout(t._t);t.classList.remove("show","has-action");}}
 
 /* ---------- Cierre de ciclo: recap + siguiente desafío ---------- */
 let recapPhotoFile=null;
@@ -4811,7 +4722,7 @@ async function saveOnboarding(){
   const calendarChanged=durationChanged||previous.planStartDate!==planStartDate||previous.planEndDate!==planEndDate;
   // REQ-404: el primer onboarding empieza registrando lo que come, sin menú.
   // Un ciclo nuevo solo repite el periodo si no hay 3 días completos en los últimos 28.
-  const intakeStarts=firstCycle||(newCycle&&!!nutritionIntakeState(previous)
+  const intakeStarts=firstCycle||(newCycle&&!!nutritionIntakeState(previous)&&nutritionIntakeState(previous).source!=="history"
     &&intakeCompleteDaysBetween(addDays(todayStr(),-28),todayStr()).length<INTAKE_RULES.minDays);
   const prefs={...previous,
     profileSchemaVersion:PROFILE_SCHEMA_VERSION,
@@ -4947,7 +4858,7 @@ function showMacroInfo(key){
 // Cabecera de pantalla (eyebrow + título display + chip de ícono a la derecha)
 // REQ-423: Perfil vuelve a la pantalla desde la que se abrió.
 function profileBackHtml(){
-  const labels={hoy:"Hoy",nutricion:"Nutrición",entreno:"Entreno",progreso:"Progreso"};
+  const labels={hoy:"Hoy",nutricion:"Nutrición",entreno:"Entreno",progreso:"Progreso",coach:"Coach"};
   const back=MAIN_VIEWS.includes(profileReturnView)?profileReturnView:"hoy";
   return `<button type="button" class="screen-back" onclick="setView('${back}')">${miniIcon("chevronLeft",18)}${labels[back]}</button>`;
 }
@@ -5031,6 +4942,7 @@ function render(){
   if(view==="nutricion")return renderNutrition();
   if(view==="entreno")return renderWorkout();
   if(view==="progreso")return renderProgress();
+  if(view==="coach")return renderCoachView();
   if(view==="invitaciones")return renderReferrals();
   if(view==="perfil")return renderProfile();
   if(ADMIN_CONSOLE&&isAdmin()&&view==="foods")return renderFoods();
@@ -5242,7 +5154,8 @@ function renderTabs(){
   const bar=$("#tabs");
   if(!bar.firstElementChild){
     // REQ-423: Perfil se abre desde la barra superior; el menú queda con cuatro pestañas.
-    const tabs=[["hoy","Hoy"],["nutricion","Nutrición"],["entreno","Entreno"],["progreso","Progreso"]];
+    // REQ-424: Coach es la quinta pestaña, con su conversación.
+    const tabs=[["hoy","Hoy"],["nutricion","Nutrición"],["entreno","Entreno"],["progreso","Progreso"],["coach","Coach"]];
     bar.innerHTML=tabs.map(([v,l])=>`<button type="button" data-tab="${v}" onclick="setView('${v}')"><span class="ic" aria-hidden="true">${tabIcon(v)}</span><span>${l}</span></button>`).join("");
   }
   for(const button of bar.children){
@@ -5252,11 +5165,10 @@ function renderTabs(){
     else button.removeAttribute("aria-current");
   }
 }
-const MAIN_VIEWS=["hoy","nutricion","entreno","progreso"];
+const MAIN_VIEWS=["hoy","nutricion","entreno","progreso","coach"];
 let profileReturnView="hoy";
 function setView(v){
   if(ADMIN_VIEWS.includes(v)&&(!isAdmin()||!ADMIN_CONSOLE))v="perfil";
-  if(v==="coach")v="hoy";
   // REQ-422: ir a otra pantalla desde Avisos cierra la ventana.
   if($("#noticesBody"))closeModal();
   if(v==="perfil"&&MAIN_VIEWS.includes(view))profileReturnView=view;
@@ -5545,8 +5457,35 @@ function nutritionIntakeProgress(prefs){
   else if(capped)stage=complete?"ready":"empty";
   return {state:s,days,complete,todayComplete,goal,dayNum,capped,stage,label:`Día ${dayNum} de ${goal}`};
 }
+// REQ-411: una cuenta sin periodo (existente, o que prefirió un menú ya) usa sus
+// últimos 28 días como resumen. No abre un periodo ni bloquea el menú vigente.
+const INTAKE_HISTORY_DAYS=28;
+function intakeHistoryDays(){
+  const s=nutritionIntakeState();
+  if(!S||!S.days||s&&s.status!=="skipped")return [];
+  return intakeCompleteDaysBetween(addDays(todayStr(),-INTAKE_HISTORY_DAYS),todayStr());
+}
+function intakeHistoryOffered(){
+  const snoozed=profile&&profile.prefs&&profile.prefs.intakeHistorySnoozedAt;
+  if(validYmd(snoozed)&&todayStr()<addDays(snoozed,INTAKE_HISTORY_DAYS))return false;
+  return intakeHistoryDays().length>=INTAKE_RULES.minDays;
+}
+function intakeHistoryCardHtml(ds){
+  if(ds!==todayStr()||!intakeHistoryOffered())return "";
+  return `<section class="nutrition-week nutrition-history" aria-labelledby="nutritionHistoryTitle">
+    <h2 id="nutritionHistoryTitle">Ya sabemos cómo comes</h2>
+    <p>Mira tu resumen y arma tu menú con lo que ya haces.</p>
+    <div class="menu-suggestion-actions"><button type="button" class="btn" onclick="openNutritionIntakeReview()">Ver mi resumen</button><button type="button" class="btn" onclick="snoozeIntakeHistory()">Ahora no</button></div>
+  </section>`;
+}
+async function snoozeIntakeHistory(){
+  const result=await saveProfilePrefs({...profile.prefs,intakeHistorySnoozedAt:todayStr()},{skipPlanVersion:true});
+  if(result&&result.error){toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return;}
+  trackEvent("nutrition_intake",{action:"skipped",source:"history"});
+  render();
+}
 async function saveNutritionIntake(patch){
-  const s=nutritionIntakeState();if(!s)return false;
+  const s=nutritionIntakeState()||(patch.source==="history"?{version:1,cycle:cycleNumber()}:null);if(!s)return false;
   const result=await saveProfilePrefs({...profile.prefs,nutritionIntake:{...s,...patch}},{skipPlanVersion:true});
   if(result&&result.error){toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return false;}
   return true;
@@ -5609,11 +5548,124 @@ function nutritionIntakeHistory(dates){
     (state.extras||[]).filter(extra=>extra.done&&extra.name).forEach(extra=>{
       meals.push({...extra,slot_id:extra.slot_id||"snack_extra",nombre:extra.name,ingredientes:ingredients(extra)});
     });
-    return {date,totals:dayTotals(date).t,meals};
+    return {date,totals:dayTotals(date).t,meals,slots:day.meals.map(meal=>meal.id)};
   });
+}
+// REQ-413: mejoras sobre lo que la persona come, en el check-in semanal. Aceptadas y
+// descartadas se guardan 28 días en el perfil; el historial no cambia.
+const IMPROVEMENT_DAYS=28;
+const SLOT_VERBS={desayuno:"desayunas",almuerzo:"almuerzas",cena:"cenas"};
+function activeMealImprovements(kind){
+  const list=profile&&profile.prefs&&profile.prefs.mealImprovements;
+  return (Array.isArray(list)?list:[]).filter(item=>item&&validYmd(item.at)&&todayStr()<addDays(item.at,IMPROVEMENT_DAYS)&&(!kind||item.answer===kind));
+}
+function weeklyFoodSummary(){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,today=todayStr();
+  if(!nd||!DB.loaded||!S||!S.days||nutritionIntakeActive())return null;
+  const days=intakeCompleteDaysBetween(addDays(today,-14),addDays(today,-1));
+  if(days.length<3)return null;
+  const prefs=migrateProfilePrefs(profile.prefs),target=effectiveDayTarget(),slots=mealSlotsForPrefs(prefs);
+  const summary=nd.analyzeIntakeDays(nutritionIntakeHistory(days),target,slots,
+    {prefs,catalog:DB,drop:true,max:2,skip:activeMealImprovements().map(nd.improvementKey)});
+  return{summary,slots,onGoal:nd.dayMeetsMacroGoal(summary.average,target),count:days.length};
+}
+function weeklyFoodHtml(){
+  const food=weeklyFoodSummary();if(!food)return"";
+  window._ciFood=food.summary.changes;
+  const {highlight}=food.summary;
+  const good=food.onGoal?"Comes cerca de tu objetivo. Sigue así."
+    :highlight?`${highlight.label} aporta en promedio ${highlight.average.p} g de proteína.`
+    :`Registraste ${food.count} días completos en dos semanas.`;
+  return `<section class="ci-insights" aria-labelledby="ciFoodTitle"><h4 class="section-h" id="ciFoodTitle" style="margin:12px 0 4px">Tu comida esta semana</h4>
+    <p>✓ ${esc(good)}</p>
+    ${food.summary.changes.map((change,i)=>{
+      const slot=(food.slots.find(s=>s.id===change.slot)||{}).slot||"esa comida";
+      return `<div class="ci-insight" id="ciFood${i}"><p>${esc(intakeChangeText(change,slot))}</p>
+        <div class="menu-suggestion-actions"><button type="button" class="btn" onclick="answerFoodImprovement(${i},'accepted')">Aceptar</button><button type="button" class="btn" onclick="answerFoodImprovement(${i},'declined')">Ahora no</button></div></div>`;
+    }).join("")}</section>`;
+}
+async function answerFoodImprovement(i,answer){
+  const change=(window._ciFood||[])[i],box=$("#ciFood"+i),owner=uid();
+  if(!change||!box||nutritionUpdating)return;
+  nutritionUpdating=true;
+  box.querySelectorAll("button").forEach(b=>{b.disabled=true;});
+  try{
+    const prefs={...profile.prefs,mealImprovements:[...activeMealImprovements(),{...change,answer,at:todayStr()}]};
+    const drop=answer==="accepted"&&change.type==="drop";
+    if(drop)Object.assign(prefs,prefsWithoutMealSlot(prefs,change.slot));
+    const result=await saveProfilePrefs(prefs,drop?{validFrom:addDays(todayStr(),1),reason:"reparto de comidas"}:{skipPlanVersion:true});
+    if(owner!==uid())return;
+    if(result&&result.error){
+      box.querySelectorAll("button").forEach(b=>{b.disabled=false;});
+      toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return;
+    }
+    const changed=answer==="accepted"?await applyFoodImprovement(change):0;
+    if(owner!==uid())return;
+    trackEvent("nutrition_intake",{action:answer,source:"checkin"});
+    box.innerHTML=`<p role="status">${answer!=="accepted"?"Listo. No te lo volvemos a proponer por ahora."
+      :drop?"Desde mañana repartimos esa comida en las otras."
+      :changed?`Listo. Cambiamos ${changed} comida${changed===1?"":"s"} pendiente${changed===1?"":"s"}.`
+      :"Listo. Lo tendremos en cuenta en tu próximo menú."}</p>`;
+    render();
+  }finally{finishNutritionUpdate();}
+}
+function prefsWithoutMealSlot(prefs,slotId){
+  const slots=mealSlotsForPrefs(prefs),index=slots.findIndex(slot=>slot.id===slotId);
+  if(index<0||slots.length<=2)return{};
+  const main=migrateProfilePrefs(prefs).mainMealIndex,kept=slots.filter((_,i)=>i!==index);
+  return{mealCount:kept.length,mealSlotIds:kept.map(slot=>slot.id),mealTimes:kept.map(slot=>slot.time),
+    mainMealIndex:Math.min(kept.length,main>index+1?main-1:main)};
+}
+// Cambia las comidas pendientes del menú (nunca lo registrado, saltado o elegido a
+// mano) y ajusta la porción de las demás para cerrar el día. Devuelve cuántas cambió.
+async function applyFoodImprovement(change){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,prefs=migrateProfilePrefs(profile.prefs);
+  const drop=change.type==="drop",slug=change.type==="swap"?change.replacementSlug:change.dishSlug;
+  const dish=["swap","fill"].includes(change.type)?(DB.dishes||[]).find(d=>dishBlockKey(d)===slug):null;
+  let changed=0;
+  for(const ds of nutritionFutureDates()){
+    if(drop){
+      if(ds===todayStr())continue;
+      // El día futuro toma la versión del plan con las franjas nuevas.
+      delete dayState(ds).planVersionId;
+    }
+    const day=buildDay(ds),locked=[],pending=[];let edited=null;
+    day.meals.forEach(m=>{
+      const ms=mealState(ds,m.id),entry=nutritionMealEntry(day,m);
+      if(!entry.nombre)return;
+      if(ms.done||ms.skipped||ms.menuUnavailable||ms.ovr&&ms.ovr.userSet)locked.push(entry);
+      else pending.push(entry);
+    });
+    const at=pending.findIndex(entry=>entry.slot_id===change.slot);
+    if(!drop){
+      if(at<0)continue;
+      const entry=pending[at];
+      if(dish){
+        if(change.type==="swap"&&coachKey(entry.nombre)!==coachKey(change.dish))continue;
+        if(coachKey(entry.nombre)===coachKey(dish.name)||[...locked,...pending].some(other=>coachKey(other.nombre)===coachKey(dish.name)))continue;
+        const solved=nd.solveDishPortion(dish,{kcal:entry.kcal,p:entry.proteina_g,c:entry.carbohidratos_g,f:entry.grasa_g},{catalog:DB});
+        if(!solved.ok)continue;
+        edited={slot_id:entry.slot_id,nombre:dish.name,dishSlug:slug,kcal:solved.macros.kcal,proteina_g:solved.macros.p,carbohidratos_g:solved.macros.c,grasa_g:solved.macros.f,
+          ingredientes:solved.ingredients.map(({nombre,gramos})=>({nombre,gramos}))};
+      }else edited=nd.improveMealEntry(entry,change);
+      if(!edited||nd.mealPreferenceConflict(edited,prefs,DB))continue;
+      pending.splice(at,1);
+      mealState(ds,change.slot).ovr=nutritionOverride(edited);changed++;
+    }else if(!pending.length)continue;
+    const closed=finalizeDayWithGate(ds,day,day.target,prefs,pending,{lockedMeals:edited?[...locked,edited]:locked,ignoreHabits:true,keepPaused:true});
+    pending.forEach(entry=>{
+      const next=closed&&closed.comidas.find(c=>c.slot_id===entry.slot_id);
+      if(!next||coachKey(next.nombre)!==coachKey(entry.nombre))return;
+      mealState(ds,entry.slot_id).ovr=nutritionOverride(next);if(drop)changed++;
+    });
+    commitDay(ds);
+  }
+  if(changed)await persistNutritionEdits();
+  return changed;
 }
 function intakeChangeText(change,slot){
   const {type,dish,ingredient,grams,factor,replacement,delta}=change;
+  if(type==="drop")return `${SLOT_VERBS[change.slot]?`Casi nunca ${SLOT_VERBS[change.slot]}`:`Casi nunca registras ${slot.toLowerCase()}`}: ¿repartimos esa comida en las otras?`;
   if(type==="add")return `Suma ${grams} g de ${ingredient} a «${dish}» (+${delta.p} g de proteína).`;
   if(type==="swap")return `En ${slot}, cambia «${dish}» por «${replacement}».`;
   if(type==="fill")return `Incluye «${dish}» en ${slot} cuando te venga bien.`;
@@ -5621,9 +5673,11 @@ function intakeChangeText(change,slot){
   return `En «${dish}», ${grams>0||factor>1?"suma":"reduce"} ${amount} (${delta.kcal>0?"+":""}${delta.kcal} kcal).`;
 }
 async function openNutritionIntakeReview(){
-  const pr=nutritionIntakeProgress();if(!pr||!pr.complete)return;
+  const history=intakeHistoryDays();
+  const fromHistory=history.length>=INTAKE_RULES.minDays;
+  const pr=fromHistory?{state:{},days:history,complete:history.length}:nutritionIntakeProgress();if(!pr||!pr.complete)return;
   const owner=uid();
-  if(pr.state.status!=="review"&&!await saveNutritionIntake({status:"review"}))return;
+  if(!fromHistory&&pr.state.status!=="review"&&!await saveNutritionIntake({status:"review"}))return;
   if(uid()!==owner)return;
   const prefs=profile.prefs,target=effectiveDayTarget(),slots=mealSlotsForPrefs(prefs);
   const summary=FITBUD_NUTRITION_DOMAIN.analyzeIntakeDays(nutritionIntakeHistory(pr.days),target,slots,{prefs,catalog:DB});
@@ -5633,7 +5687,7 @@ async function openNutritionIntakeReview(){
   const sameChange=(a,b)=>a&&["slot","type","dish","ingredient","grams","factor","replacement"].every(key=>a[key]===b[key]);
   trackEvent("nutrition_intake",{action:"review",count:pr.complete});
   modal(`<h3>Así comes</h3>
-    <p class="muted">Promedio de ${pr.complete} día${pr.complete===1?"":"s"} de registros.</p>
+    <p class="muted">Promedio de ${pr.complete} día${pr.complete===1?"":"s"} de registros${fromHistory?" en las últimas 4 semanas":""}.</p>
     <ul>${Object.keys(labels).map(key=>`<li>${labels[key]}: <b>${summary.average[key]} ${unit(key)}</b> · meta ${Math.round(target[key])} ${unit(key)}</li>`).join("")}</ul>
     <h4>Por comida</h4>
     <ul>${summary.bySlot.map(slot=>`<li><b>${esc(slot.label)}</b>: ${slot.average.kcal} kcal · ${slot.average.p} g de proteína
@@ -5652,7 +5706,7 @@ async function openNutritionIntakeReview(){
     if(uid()!==owner)return;
     button.disabled=true;
     const selected=summary.changes.filter((_,i)=>$(`input[name="intake-change-${i}"]:checked`)?.value==="accept");
-    await finishNutritionIntake("done",selected);
+    await finishNutritionIntake("done",selected,fromHistory?pr.complete:0);
     button.disabled=false;
   });
   render();
@@ -5663,12 +5717,13 @@ function askSkipNutritionIntake(){
     <button class="btn btn-accent" style="width:100%" onclick="finishNutritionIntake('skipped')">Sí, prepararlo</button>
     <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Seguir registrando</button>`);
 }
-async function finishNutritionIntake(status,accepted){
+async function finishNutritionIntake(status,accepted,historyCount){
   const pr=nutritionIntakeProgress();
   const owner=uid();
-  if(!await saveNutritionIntake({status,endedAt:todayStr(),...(accepted?{accepted}:{})})||uid()!==owner)return;
+  const fromHistory=historyCount>0?{source:"history",startedAt:addDays(todayStr(),-INTAKE_HISTORY_DAYS),firstMenuAt:null}:{};
+  if(!await saveNutritionIntake({status,endedAt:todayStr(),...fromHistory,...(accepted?{accepted}:{})})||uid()!==owner)return;
   closeModal();
-  trackEvent("nutrition_intake",{action:status,count:pr?pr.complete:0});
+  trackEvent("nutrition_intake",{action:status,count:historyCount||(pr?pr.complete:0)});
   current=clampDate(todayStr());
   render();
   await aiGenerateWeek();
@@ -6437,7 +6492,7 @@ function dismissCoachWelcome(permanent){
   renderHoy();
 }
 function focusCoachQuestion(){
-  setView("hoy");
+  setView("coach");
   const input=document.getElementById("coachInput");
   if(input){input.scrollIntoView({block:"center",behavior:"auto"});input.focus();}
 }
@@ -6467,7 +6522,7 @@ function coachWelcomeAsk(topic,userText){
   const msgs=loadCoachChat();
   msgs.push({id:coachRequestId(),role:"user",text:userText||COACH_WELCOME_QUESTIONS[topic],ts},
     {id:coachRequestId(),role:"assistant",text:answer.text,type:"educativo",localGuide:topic,ts:ts+1});
-  saveCoachChat(msgs);setView("hoy");scrollCoachToBottom();
+  saveCoachChat(msgs);setView("coach");scrollCoachToBottom();
   requestAnimationFrame(()=>{const reply=[...document.querySelectorAll(".coach-guide-reply")].pop();if(reply){reply.focus({preventScroll:true});reply.scrollIntoView({block:"center",behavior:"auto"});}});
 }
 function coachWelcomeNavigate(topic){
@@ -6480,7 +6535,7 @@ function coachWelcomeNavigate(topic){
   if(answer.action==="time")openWorkoutContingency(current,"tiempo");
 }
 
-/* ---------- HOME (Hoy + Coach integrado): REQ-42 ---------- */
+/* ---------- HOME (Hoy): REQ-42; el coach tiene su pestaña (REQ-424) ---------- */
 // REQ-364: el resumen compacto precede a la acción principal. Los macros se ven en Nutrición.
 function renderHoy(){
   const today=todayStr();
@@ -6495,27 +6550,6 @@ function renderHoy(){
   const menuSuggestion=homeMenuSuggestionHtml(ds);
   const context=homeContextData(ds,agenda,menuSuggestion);
   const greeting=homeGreetingData(name);
-  const hasAI=aiAvailable();
-  const canUse=hasAI&&isActive()&&hasRequiredConsents()&&hasCurrentScreening();
-  const msgs=loadCoachChat();
-  const msgsHtml=msgs.map(renderCoachMessage).join("");
-  const typingHtml=coachTypingHtml();
-  const clearBtn=msgs.length>0?`<div style="display:flex;justify-content:flex-end;margin-bottom:6px"><button class="btn btn-sm" style="font-size:11px;padding:4px 10px;color:var(--muted)" onclick="clearCoachChat()">Limpiar conversación</button></div>`:"";
-  const localGuides=msgs.filter(m=>m.localGuide||m.role==="user").map(renderCoachMessage).join("");
-  // REQ-392: el coach es una fila con su pregunta; sin chips que compitan con el día.
-  const coachSection=canUse?`
-    <h2 class="coach-home-title">Pregúntale a tu coach</h2>
-    ${clearBtn}
-    <div class="coach-msgs-home" id="coachMsgs">${msgsHtml}${typingHtml}</div>
-    <div class="coach-input-row" style="margin:0 -14px;border-radius:0">
-      <textarea id="coachInput" aria-label="Pregunta a tu coach" placeholder="Escribe tu pregunta…" rows="1"
-        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();coachSendFromInput();}"
-        oninput="this.style.height='42px';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
-      <button ${coachActionsInFlight.has("coach-convo")?"disabled":""} onclick="coachSendFromInput()" title="Enviar" aria-label="Enviar pregunta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-    </div>`
-    :localGuides?`<h2 class="coach-home-title">Tu coach te acompaña</h2><div class="coach-msgs-home" id="coachMsgs">${localGuides}</div>`
-    :hasAI?`<h2 class="coach-home-title">Tu coach</h2><div class="ai-box" style="margin:0 0 12px">⚠️ ${!isActive()?"Tu cuenta no está activa.":"Revisa privacidad y seguridad en Perfil para usar tu coach."}</div>`
-    :"";
   $("#app").innerHTML=`
   ${appTopBarHtml()}
   <header class="shead home-head">
@@ -6534,13 +6568,52 @@ function renderHoy(){
   ${trainingSafetyHold()&&!agenda.items.some(item=>item.kind==="safety")?`<div class="alert"><b>Entrenamiento en pausa.</b> Revisa la evaluación de seguridad en Perfil antes de retomar.</div>`:""}
   ${context.slot}
   ${adminBetaPendingCardHtml()}
-  ${ds===today?profileQuestionCardHtml():""}
-  ${coachSection}`;
+  ${ds===today?profileQuestionCardHtml():""}`;
   maybeStartFitbrosTour();
   void maybeClaimProfileQuestion();
   if($("#noticesBody"))refreshNotices();
 }
-function renderCoach(){chatModeActive()?renderChatMode():renderHoy();}
+// REQ-424: el coach es una pestaña propia. Solo se repinta si está a la vista.
+function renderCoach(){
+  if(chatModeActive())return renderChatMode();
+  if(view==="coach")return renderCoachView();
+}
+function coachSuggestionChips(){
+  const safety=!!trainingSafetyHold();
+  const asks=[["workout",safety?"¿Cómo empiezo con seguridad?":COACH_WELCOME_QUESTIONS.workout],...(safety?[]:[["time",COACH_WELCOME_QUESTIONS.time]]),["meals",COACH_WELCOME_QUESTIONS.meals]];
+  return `<div class="chat-chips coach-view-chips">${asks.map(([topic,label])=>`<button type="button" class="coach-chip" onclick="coachWelcomeAsk('${topic}')">${esc(label)}</button>`).join("")}</div>`;
+}
+function renderCoachView(){
+  const hasAI=aiAvailable();
+  const canUse=hasAI&&isActive()&&hasRequiredConsents()&&hasCurrentScreening();
+  const msgs=loadCoachChat();
+  const shown=canUse?msgs:msgs.filter(m=>m.localGuide||m.role==="user");
+  const thread=shown.map(renderCoachMessage).join("");
+  const intro=`<div class="coach-msg coach"><div class="chat-bubble">Soy tu coach. Pregúntame por tus comidas, tu entreno o cómo ajustar tu semana.</div></div>`;
+  const notice=canUse?""
+    :hasAI?`<div class="ai-box coach-view-note">${!isActive()?"Tu cuenta no está activa.":"Revisa privacidad y seguridad en Perfil para escribirle a tu coach."}</div>`
+    :`<div class="muted small coach-view-note">Tu coach por escrito no está disponible ahora; las preguntas de arriba siguen funcionando.</div>`;
+  $("#app").innerHTML=`<div class="coach-view">
+    ${appTopBarHtml()}
+    <header class="shead coach-view-head">
+      <div><div class="shead-sub">Conversación</div><h1>Coach</h1></div>
+      ${shown.length?`<button type="button" class="btn btn-sm" onclick="clearCoachChat()">Limpiar conversación</button>`:""}
+    </header>
+    <div class="coach-view-thread" id="coachMsgs" aria-live="polite">
+      ${intro}
+      ${thread}
+      ${shown.length?"":coachSuggestionChips()}
+      ${coachTypingHtml()}
+    </div>
+    ${notice}
+    ${canUse?`<div class="coach-input-row coach-view-input">
+      <textarea id="coachInput" aria-label="Pregunta a tu coach" placeholder="Escribe tu pregunta…" rows="1"
+        onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();coachSendFromInput();}"
+        oninput="this.style.height='42px';this.style.height=Math.min(this.scrollHeight,120)+'px'"></textarea>
+      <button ${coachActionsInFlight.has("coach-convo")?"disabled":""} onclick="coachSendFromInput()" title="Enviar" aria-label="Enviar pregunta"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>`:""}
+  </div>`;
+}
 
 /* ---------- NUTRICIÓN: detalle de comidas + coach ---------- */
 // REQ-330/397: único registro de algo comido fuera del menú (se suma al día).
@@ -6579,6 +6652,7 @@ function renderNutrition(){
   ${dayHeaderNav(ds)}
   ${section("nut.macros","Macros del día",heroDash(ds,{compact:"always"})+`<div class="muted small">${dbStatusNote()}</div>`)}
   ${nutritionUpdateHtml()}
+  ${intakeHistoryCardHtml(ds)}
   ${nutritionWeekHtml(ds)}
   ${registerHtml}
   ${section("nut.plan","Comidas del día",
@@ -8381,13 +8455,208 @@ function routineEntryHtml(){
   if(trainingSafetyHold()||!profile||!isActive()||!hasRequiredConsents()||!hasCurrentScreening()||profile.prefs.strengthMode==="none"||todayStr()>END)return "";
   return `<p class="row wrap routine-entry"><button type="button" class="link-btn" onclick="openRoutineConversation()">${profile.prefs.weeklyRoutine?'Revisar mi rutina con el coach':'Cuéntame cómo entrenas'}</button>${profile.prefs.weeklyRoutine?'<button type="button" class="link-btn" onclick="removeWeeklyRoutine()">Volver al plan sugerido</button>':''}</p>`;
 }
+/* ---- REQ-414: la rutina se ajusta a lo que la persona cumple ----
+   analyzeTrainingHistory() mira las últimas 4 semanas; aquí se comprueba que el
+   cambio cabe en sus recursos y limitaciones y se aplica solo si lo acepta: con
+   prefs.weeklyRoutine (ejercicios) o con los días del perfil. */
+const TRAINING_IMPROVEMENT_DAYS=28;
+let trainingImproving=false;
+function trainingImprovements(){
+  const list=profile&&profile.prefs&&profile.prefs.trainingImprovements;
+  const since=addDays(todayStr(),-TRAINING_IMPROVEMENT_DAYS);
+  return (Array.isArray(list)?list:[]).filter(item=>item&&item.type&&(item.answer==="accepted"||item.at>since)).slice(-24);
+}
+function trainingHistoryDays(){
+  const today=todayStr(),recorded=Object.keys(S.days||{}).filter(ds=>ds<today&&workoutHasRecordedActivity(S.days[ds])).sort();
+  if(!recorded.length)return [];
+  const first=recorded[0]<START?recorded[0]:START,out=[];
+  for(let i=1;i<=28;i++){
+    const ds=addDays(today,-i);if(ds<first)break;
+    const st=S.days[ds]||{},ex=st.workoutExecution,outcome=workoutOutcomeForState(st),planned=plannedWorkoutId(ds);
+    const steps=ex&&Array.isArray(ex.steps)&&(!ex.sessionType||ex.sessionType==="strength")
+      ?ex.steps.filter(step=>step&&step.type==="strength"&&!step.added):[];
+    out.push({week:Math.floor((i-1)/7),weekday:parseYmd(ds).getDay(),planned:!!planned&&planned!=="descanso",
+      outcome:["completed","partial"].includes(outcome)?outcome:workoutHasRecordedActivity(st)?"partial":"pending",
+      seconds:Number(ex&&ex.elapsedSeconds)||0,minutes:Number(ex&&ex.estimatedMinutes)||0,
+      exercises:steps.map(step=>{
+        const from=step.originalExerciseSlug||step.exerciseSlug,sets=Array.isArray(step.sets)?step.sets:[];
+        // Una versión más fácil o más difícil no es una sustitución.
+        return {from,to:step.variationFromSlug?from:step.exerciseSlug,skipped:step.status==="skipped",
+          complete:step.status==="done"&&sets.slice(0,step.prescribedSets).every(set=>set&&set.done)};
+      })});
+  }
+  return out;
+}
+// Sesiones de fuerza que quedarían en la semana al aplicar el cambio; null si no cabe.
+function routineSessionsWithChange(change){
+  const prefs=migrateProfilePrefs(profile.prefs),context=routineContext(prefs.trainingStyle),routine=prefs.weeklyRoutine;
+  const kept=routine&&routine.cycle===cycleNumber()&&routine.end===END&&Array.isArray(routine.sessions)?routine.sessions:[];
+  const options=[];
+  context.days.forEach(day=>{
+    let ds=todayStr()<START?START:todayStr();
+    while(ds<=END&&(parseYmd(ds).getDay()!==day.weekday||!workoutContentCanUpdate(ds)||dayTrainingPlace(ds)))ds=addDays(ds,1);
+    if(ds>END)return;
+    const planned=effectiveWorkout(ds).planned;if(!isStrengthWorkout(planned))return;
+    const dose=workoutPlayerContext(ds);
+    const list=exerciseArray(planned.exerciseIds).map(slug=>exerciseBySlug(slug,true)).filter(Boolean);
+    const exercises=buildWorkoutPrescription(planned,list,dose).steps.filter(step=>step.type==="strength")
+      .map(step=>({exerciseId:step.exerciseSlug,sets:step.prescribedSets,reps:String(step.reps),restSeconds:step.restSeconds}));
+    const allowed=day.allowedExerciseIds.filter(slug=>!exercises.some(item=>item.exerciseId===slug));
+    const muscle=slug=>EXERCISE_SUBSTITUTION.primaryMuscle(exerciseBySlug(slug,true));
+    const fresh=(slug,sets)=>{const d=WORKOUT_PLAYER.exerciseDose(exerciseBySlug(slug,true),dose);return {exerciseId:slug,sets,reps:String(d.reps),restSeconds:d.restSeconds};};
+    const at=exercises.findIndex(item=>item.exerciseId===change.from);
+    let next=null,detail=null;
+    if(change.type==="swap"||change.type==="skip"&&change.option==="replace"){
+      if(at<0)return;
+      const to=change.to||EXERCISE_SUBSTITUTION.candidates(exerciseBySlug(change.from,true),allowed.map(slug=>exerciseBySlug(slug,true)).filter(Boolean)).map(ex=>ex.slug)[0];
+      if(!to||!allowed.includes(to))return;
+      next=exercises.map((item,i)=>i===at?fresh(to,item.sets):item);detail=to;
+    }else if(change.type==="skip"){
+      if(at<0||exercises.length<3)return;
+      next=exercises.filter((_,i)=>i!==at);
+    }else if(change.type==="shorten"){
+      if(exercises.length<4)return;
+      next=exercises.slice(0,-1);
+    }else if(change.type==="add"){
+      if(exercises.length>7)return;
+      const worked=exercises.map(item=>muscle(item.exerciseId)).filter(Boolean),count=name=>worked.filter(item=>item===name).length;
+      const to=allowed.filter(slug=>worked.includes(muscle(slug))&&exerciseHasDemo(exerciseBySlug(slug,true)))
+        .sort((a,b)=>count(muscle(a))-count(muscle(b)))[0];
+      if(!to)return;
+      next=[...exercises,fresh(to,2)];detail=to;
+    }
+    if(!next)return;
+    const name=String(planned.name||"Fuerza").replace(/^(Gimnasio|Peso corporal)\s*·\s*/,"").slice(0,80);
+    const checked=FITBUD_TRAINING_ROUTINE.validate({tipo:"actualizar_rutina",style:prefs.trainingStyle,sessions:[{weekday:day.weekday,name,exercises:next}]},context);
+    if(checked.ok)options.push({session:checked.action.sessions[0],detail,size:exercises.length});
+  });
+  // Sumar es de a poco: un ejercicio, en la sesión más corta.
+  const changed=change.type==="add"?options.sort((a,b)=>a.size-b.size).slice(0,1):options;
+  if(!changed.length)return null;
+  const days=changed.map(item=>item.session.weekday);
+  return {sessions:[...kept.filter(item=>!days.includes(item.weekday)),...changed.map(item=>item.session)],to:changed[0].detail,name:changed[0].session.name};
+}
+function prefsWithTrainingDays(days){
+  const base=migrateProfilePrefs(profile.prefs),strength=base.strengthMode!=="none";
+  const defaults=defaultTrainingLocations(base.primarySport,base.strengthMode,days,base.trainingPriority,base.trainingExperience,base.workoutSplit,base.strengthPlace);
+  const kinds=base.trainingDayKinds&&Object.fromEntries(days.map(day=>[day,base.trainingDayKinds[day]||(strength?"strength":"sport")]));
+  if(kinds&&strength&&!Object.values(kinds).includes("strength"))return null;
+  const prefs={...base,trainingDays:days,trainDays:days.length,...(kinds?{trainingDayKinds:kinds}:{}),
+    trainingLocations:Object.fromEntries(days.map(day=>[day,base.trainingLocations[day]||defaults[day]]))};
+  return validateTrainingProfile(prefs)?null:prefs;
+}
+function nextTrainingWeekday(){
+  const days=migrateProfilePrefs(profile.prefs).trainingDays;
+  if(days.length>=MAX_TRAINING_DAYS)return null;
+  const gap=day=>Math.min(...days.map(other=>Math.min((day-other+7)%7,(other-day+7)%7)));
+  return [1,2,3,4,5,6,0].filter(day=>!days.includes(day)).sort((a,b)=>gap(b)-gap(a))[0];
+}
+// Hasta tres propuestas que hoy se pueden aplicar, con su texto y sus respuestas.
+function trainingProposals(){
+  if(!S||!S.days||!profile||!isActive()||trainingSafetyHold()||addDays(todayStr(),1)>END)return [];
+  const prefs=migrateProfilePrefs(profile.prefs),since=addDays(todayStr(),-TRAINING_IMPROVEMENT_DAYS);
+  const found=FITBUD_TRAINING_ROUTINE.analyzeTrainingHistory(trainingHistoryDays(),{minDays:MIN_TRAINING_DAYS,
+    gentle:isGentleTrainingPlan(prefs),skip:trainingImprovements().filter(item=>item.at>since).map(FITBUD_TRAINING_ROUTINE.improvementKey)});
+  const name=slug=>{const ex=exerciseBySlug(slug,true);return ex?ex.name:slug;};
+  return found.map(change=>{
+    const options=[];let text="";
+    if(change.type==="days"){
+      const keep=change.keep.filter(day=>prefs.trainingDays.includes(day));
+      if(keep.length!==change.to||!prefsWithTrainingDays(keep))return null;
+      text=`Entrenas ${change.trained} de ${change.days} días: armemos tu semana en ${change.to} (${keep.map(day=>DOW[day].toLowerCase()).join(", ")}).`;
+      options.push({id:"days",label:"Aceptar",days:keep});
+    }else if(change.type==="skip"){
+      const replace=routineSessionsWithChange({...change,option:"replace"}),remove=routineSessionsWithChange({...change,option:"remove"});
+      if(replace)options.push({id:"replace",label:"Cambiarlo",to:replace.to});
+      if(remove)options.push({id:"remove",label:"Quitarlo"});
+      text=`Sueles saltarte «${name(change.from)}»: ${replace?`¿lo cambiamos por «${name(replace.to)}»${remove?" o lo quitamos":""}?`:"¿lo quitamos?"}`;
+    }else if(change.type==="add"){
+      const more=routineSessionsWithChange(change),day=nextTrainingWeekday();
+      const days=day==null?null:[...prefs.trainingDays,day].sort((a,b)=>a-b);
+      if(more)options.push({id:"exercise",label:"Un ejercicio",to:more.to});
+      if(days&&prefsWithTrainingDays(days))options.push({id:"day",label:"Un día",days});
+      const parts=[more&&`«${name(more.to)}» a ${more.name}`,options.some(item=>item.id==="day")&&`el ${DOW[day].toLowerCase()} a tu semana`].filter(Boolean);
+      text=`Tres semanas completas: ¿sumamos ${parts.join(" o ")}?`;
+    }else if(routineSessionsWithChange(change)){
+      options.push({id:change.type,label:"Aceptar"});
+      text=change.type==="swap"?`Siempre cambias «${name(change.from)}» por «${name(change.to)}»: lo dejamos en tu rutina.`
+        :`${change.long>change.partial?"Tus sesiones se alargan":"La mitad de tus sesiones quedan a medias"}: quitamos el último ejercicio de cada una.`;
+    }
+    return options.length?{key:FITBUD_TRAINING_ROUTINE.improvementKey(change),change,text,options}:null;
+  }).filter(Boolean).slice(0,FITBUD_TRAINING_ROUTINE.HISTORY_RULES.max);
+}
+function trainingInsightsHtml(id){
+  const list=trainingProposals();if(!list.length)return "";
+  return `<section class="ci-insights" aria-labelledby="${id}"><h4 class="section-h" id="${id}" style="margin:12px 0 4px">Lo que vimos en tus entrenos</h4>
+    ${list.map(item=>`<div class="ci-insight"><p>${esc(item.text)}</p><div class="menu-suggestion-actions">${[...item.options,{id:"",label:"Ahora no"}]
+      .map(option=>`<button type="button" class="btn" onclick="answerTrainingImprovement(this,'${esc(item.key)}','${option.id}')">${option.label}</button>`).join("")}</div></div>`).join("")}</section>`;
+}
+function weeklyRoutineWith(sessions){
+  const previous=profile.prefs.weeklyRoutine,same=previous&&previous.cycle===cycleNumber()&&previous.end===END;
+  // source "history": la armaron solo estas sugerencias, no una rutina acordada con el coach.
+  const own=same&&previous.source!=="history"?{}:{source:"history"};
+  return {version:1,cycle:cycleNumber(),start:same?previous.start:todayStr()<START?START:todayStr(),end:END,sessions,...own};
+}
+async function answerTrainingImprovement(button,key,optionId){
+  const box=button.closest(".ci-insight"),owner=uid();
+  if(!box||trainingImproving||routineSaving)return;
+  if(!navigator.onLine){toast("Conéctate para cambiar tu rutina.");return;}
+  const item=trainingProposals().find(entry=>entry.key===key),option=item&&item.options.find(entry=>entry.id===optionId);
+  if(!item||optionId&&!option){box.innerHTML='<p role="status">Tu rutina cambió y esta propuesta ya no aplica.</p>';return;}
+  trainingImproving=true;
+  const buttons=box.querySelectorAll("button");buttons.forEach(b=>{b.disabled=true;});
+  try{
+    const change={type:item.change.type,...(item.change.from?{from:item.change.from}:{}),...(item.change.to&&item.change.from?{to:item.change.to}:{}),...(option?{option:option.id,...(option.to?{to:option.to}:{})}:{})};
+    const log=[...trainingImprovements(),{...change,answer:option?"accepted":"declined",at:todayStr()}];
+    let result;
+    if(option&&option.days)result=await saveTrainingDays(option.days,log);
+    else{
+      const routine=option&&routineSessionsWithChange(change);
+      result=await saveProfilePrefs({...profile.prefs,trainingImprovements:log,...(routine?{weeklyRoutine:weeklyRoutineWith(routine.sessions)}:{})},{skipPlanVersion:true});
+    }
+    if(owner!==uid())return;
+    if(result&&result.error)throw new Error("save");
+    box.innerHTML=`<p role="status">${!option?"Listo. No te lo volvemos a proponer por ahora.":option.days?"Listo. Tu semana nueva empieza mañana.":"Listo. Ya está en tus próximos entrenos."}</p>`;
+    render();
+  }catch(_){
+    if(owner===uid()){buttons.forEach(b=>{b.disabled=false;});toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});}
+  }finally{trainingImproving=false;}
+}
+// Los días nuevos valen desde mañana; lo ya registrado conserva su plan.
+async function saveTrainingDays(days,log){
+  const prefs=prefsWithTrainingDays(days);if(!prefs)return {error:new Error("days")};
+  const rebuilt=prefs.weeklyRoutine&&prefs.weeklyRoutine.source==="history";
+  const result=await saveProfilePrefs({...prefs,trainingImprovements:log,...(rebuilt?{weeklyRoutine:null}:{})},
+    {validFrom:addDays(todayStr(),1),reason:"días de entreno"});
+  if(result&&result.error)return result;
+  Object.keys(S.days).filter(ds=>ds>todayStr()&&ds<=END&&workoutContentCanUpdate(ds)).forEach(ds=>{
+    delete S.days[ds].planVersionId;delete S.days[ds].workoutOverride;
+    const version=resolvePlanVersionIdForDate(ds);if(version)S.days[ds].planVersionId=version;
+    commitDay(ds);
+  });
+  // El reparto cambia: los ejercicios que ya había fijado vuelven a su sitio.
+  if(rebuilt)for(const change of log.filter(item=>item.answer==="accepted"&&item.from)){
+    const routine=routineSessionsWithChange(change);
+    if(routine)await saveProfilePrefs({...profile.prefs,weeklyRoutine:weeklyRoutineWith(routine.sessions)},{skipPlanVersion:true});
+  }
+  return result;
+}
+// En un plan nuevo, la rutina que se conserva ya lleva los cambios aceptados.
+function improvedRoutineIds(ids){
+  return trainingImprovements().filter(item=>item.answer==="accepted"&&item.from).reduce((list,item)=>{
+    if(!list.includes(item.from))return list;
+    if(item.to)return list.includes(item.to)?list:list.map(id=>id===item.from?item.to:id);
+    return list.length>2?list.filter(id=>id!==item.from):list;
+  },ids);
+}
 async function removeWeeklyRoutine(){
   if(routineSaving||!profile||!profile.prefs.weeklyRoutine)return;
   if(!confirm("¿Volver al plan sugerido para las sesiones pendientes? Lo ya registrado se conserva."))return;
   if(!navigator.onLine){toast("Conéctate para cambiar tu rutina.");return;}
   const owner=uid();routineSaving=true;
   try{
-    const result=await saveProfilePrefs({...profile.prefs,weeklyRoutine:null},{skipPlanVersion:true});
+    const result=await saveProfilePrefs({...profile.prefs,weeklyRoutine:null,
+      trainingImprovements:trainingImprovements().map(item=>item.from?{...item,answer:"declined"}:item)},{skipPlanVersion:true});
     if(owner!==uid())return;
     if(result.error){toast("No se pudo cambiar la rutina. Intenta de nuevo.");return;}
     render();toast("Vuelves al plan sugerido");
@@ -8426,7 +8695,7 @@ function submitRoutineConversation(){
   if(!routine&&!keep&&!preserve.length){document.getElementById('rc_error').textContent="Cuéntame qué haces o qué quieres cambiar para preparar tu propuesta.";return;}
   const brief={requiredStyle:style,preserve};
   const question=`Quiero ajustar mi rutina semanal. Prefiero: ${FITBUD_TRAINING_ROUTINE.STYLES[style]}.\nMi rutina actual: ${routine||'Quiero partir de mi plan actual.'}\nQuiero conservar o cambiar: ${keep||'Conservar los ejercicios seleccionados.'}\nEjercicios que elegí conservar: ${preserve.map(id=>exerciseBySlug(id).name).join(', ')||'Sin selección adicional'}.\nPrepara una propuesta que pueda revisar y aplicar a mis próximos entrenamientos.`;
-  closeModal();setView('hoy');sendCoachMessage(question,brief);
+  closeModal();setView('coach');sendCoachMessage(question,brief);
 }
 function routineProposalDecision(msg){
   if(msg._routineBase&&msg._routineBase!==routineBaseKey())return {ok:false,reason:"Tu perfil o rutina cambió. Pide una propuesta actualizada."};
@@ -10213,7 +10482,10 @@ Esta acción es la excepción al alcance de hoy: se repite en los días elegidos
   }finally{
     endCoachAction(actionKey);
   }
-  if(owner===uid()){renderCoach();scrollCoachToBottom();}
+  if(owner===uid()){
+    if(view!=="coach"&&!chatModeActive())toast("Tu coach respondió. Míralo en Coach.");
+    renderCoach();scrollCoachToBottom();
+  }
 }
 
 // Aplica la acción propuesta por el coach tras confirmación del usuario.
@@ -10247,7 +10519,7 @@ function applyCoachAction(msgId){
   }else if(a.tipo==="cambiar_plato"){
     const ms=mealState(ds,decision.meal.id);
     const prev=ms.ovr?ms.ovr.name:null;
-    ms.ovr={name:decision.dish.name,dishName:decision.dish.name,userSet:true};
+    ms.ovr=keepSuggestedMeal(ms.ovr,{name:decision.dish.name,dishName:decision.dish.name,userSet:true});
     addContingencyEntry(ds,{type:"coach_meal_change",id:decision.meal.id,reason:"coach_action",chosen:decision.dish.name,prev});
     commitDay(ds);
     toast("Comida actualizada");
@@ -10275,6 +10547,7 @@ function applyCoachAction(msgId){
 function scrollCoachToBottom(){
   // REQ-216: en modo conversación el hilo vive en la columna (#app), no en una caja propia.
   if(chatModeActive()){requestAnimationFrame(()=>{const app=$("#app");if(app)app.scrollTop=app.scrollHeight;});return;}
+  if(view!=="coach")return; // REQ-424: no mover otras pantallas
   requestAnimationFrame(()=>{
     const el=document.getElementById("coachMsgs");
     if(el)el.scrollTop=el.scrollHeight;
@@ -10457,7 +10730,7 @@ function coachSendFromInput(){
   sendCoachMessage(txt);
 }
 
-// renderCoach() is now an alias — coach is integrated in renderHoy() (REQ-42)
+// REQ-424: renderCoach() repinta la pestaña Coach o el modo conversación.
 
 /* ---------- PERFIL: preferencias (mixto) + cuenta + admin ---------- */
 function profileMarkDirty(){
@@ -12638,7 +12911,7 @@ function applyReplace(ds,id,i,reason){
   const{options}=window._replaceOpts;const o=options[i];const ms=mealState(ds,id);
   const prev=ms.ovr?ms.ovr.name:null;
   delete ms.menuUnavailable;
-  ms.ovr={name:o.name,dishName:o.dishName||null,userSet:true};
+  ms.ovr=keepSuggestedMeal(ms.ovr,{name:o.name,dishName:o.dishName||null,userSet:true});
   if(reason)ms.ovr.contingencyReason=reason;
   addContingencyEntry(ds,{type:"meal_replace",id,reason:reason||null,chosen:o.name,prev});
   const scope=(document.querySelector("input[name='replScope']:checked")||{}).value||"day";
@@ -12652,6 +12925,11 @@ function addContingencyEntry(ds,entry){
   st.contingencyLog.push(Object.assign({at:new Date().toISOString()},entry));
 }
 function revertMeal(ds,id){
+  const revertedSlots=revertMealState(ds,id);
+  commitDay(ds);render();toast("Comida restaurada al plan"+(revertedSlots.length?` · ${revertedSlots.length} comida${revertedSlots.length>1?"s":""} restablecida${revertedSlots.length>1?"s":""}`:""));
+}
+// Vuelve la comida al plan y deshace los rebalanceos de su último reemplazo (sin guardar).
+function revertMealState(ds,id){
   const ms=mealState(ds,id);const prev=ms.ovr?ms.ovr.name:null;
   delete ms.ovr;delete ms.subst;
   // Deshacer rebalanceos asociados al último meal_replace de este slot (REQ-83)
@@ -12672,13 +12950,13 @@ function revertMeal(ds,id){
     });
   }
   addContingencyEntry(ds,{type:"meal_revert",id,prev,revertedSlots});
-  commitDay(ds);render();toast("Comida restaurada al plan"+(revertedSlots.length?` · ${revertedSlots.length} comida${revertedSlots.length>1?"s":""} restablecida${revertedSlots.length>1?"s":""}`:""));
+  return revertedSlots;
 }
 function propagateMealOverride(ds,id,ovr){
   const w=weekOf(ds,planPrefsForDate(ds))||weekOf(ds)||(WEEKS&&WEEKS[0]);if(!w)return;
   weekDays(w).filter(d=>d>ds).forEach(d=>{
     const day=buildDay(d);if(!day.meals.find(m=>m.id===id))return;
-    const ms=mealState(d,id);if(!ms.done){ms.ovr=Object.assign({},ovr);commitDay(d);}
+    const ms=mealState(d,id);if(!ms.done){const{suggested,...next}=ovr;ms.ovr=keepSuggestedMeal(ms.ovr,next);commitDay(d);}
   });
 }
 function openMealContingency(ds,id){
@@ -12970,7 +13248,7 @@ function applyChangeMeal(i){
     }
   }
   delete ms.menuUnavailable;
-  ms.ovr=newOvr;
+  ms.ovr=keepSuggestedMeal(ms.ovr,newOvr);
   // Rebalanceo de comidas futuras (REQ-83) — conectado a finalizeNutritionDay()
   // (REQ-142): la comida cambiada y todo lo demás quedan lockedMeals, las
   // futuras candidatas entran como proposal (conservan plato) y
@@ -12992,7 +13270,7 @@ function applyChangeMeal(i){
     ];
     const futureProposal=[...futureCurrent.values()];
     const finalized=nd.finalizeNutritionDay&&DB.loaded
-      ?finalizeDayWithGate(ds,day,target,prefs,futureProposal,{lockedMeals})
+      ?finalizeDayWithGate(ds,day,target,prefs,futureProposal,{lockedMeals,keepPaused:true})
       :null;
     if(finalized&&Array.isArray(finalized.comidas)){
       ranked_item.futureMeals.forEach(fm=>{
@@ -13048,7 +13326,8 @@ function openMealMore(ds,id){
     <button class="opt" onclick="closeModal();openEditor('meal','${ds}','${id}')">✎ Editar valores / comida personalizada</button>
     ${mealHasContent(v)?`<button class="opt" onclick="closeModal();openCopyMeals('${ds}','meal:${id}')">⧉ Copiar a otro día</button>`:""}
     ${v.name?`<button class="opt" onclick="blockCurrentMealDish('${ds}','${id}')">🚫 No me gusta este plato — no lo sugieras más</button>`:""}
-    ${!ms.done?`<button class="opt" onclick="skipMeal('${ds}','${id}')">⏭ Saltar esta comida — no la haré hoy</button>`:""}
+    ${!ms.done?`<button class="opt" onclick="skipMeal('${ds}','${id}')">⏭ Saltar esta comida — no la haré hoy</button>`
+      :`<button class="opt" onclick="openDeleteMealRecord('${ds}','${id}')">🗑 Eliminar registro<div class="o-meta">Deja de contar en tu día.</div></button>`}
     ${reorder?`<div class="row meal-order" style="gap:8px"><button class="btn" style="flex:1" ${pos>0?"":"disabled"} onclick="closeModal();moveDayItem('${ds}','${key}',-1)">↑ Subir</button><button class="btn" style="flex:1" ${pos<order.length-1?"":"disabled"} onclick="closeModal();moveDayItem('${ds}','${key}',1)">↓ Bajar</button></div>`:""}
     <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Cerrar</button>`);
 }
@@ -14133,8 +14412,8 @@ function applyMealSubstitution(ds,id,v,eaten){
   const before=mealValue(b,ms);
   const prev={ovr:ms.ovr?JSON.parse(JSON.stringify(ms.ovr)):null,done:!!ms.done,skipped:!!ms.skipped};
   delete ms.menuUnavailable;
-  ms.ovr=Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},
-    v.macrosUnknown?{macrosUnknown:true}:{},v.nutritionMeta?{nutritionMeta:v.nutritionMeta}:{},v.components?{components:v.components}:{});
+  ms.ovr=keepSuggestedMeal(ms.ovr,Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},
+    v.macrosUnknown?{macrosUnknown:true}:{},v.nutritionMeta?{nutritionMeta:v.nutritionMeta}:{},v.components?{components:v.components}:{}));
   ms.done=!!eaten;delete ms.skipped;
   ms.subst={at:new Date().toISOString(),prev,sig:substSignature(ms)};
   addContingencyEntry(ds,{type:"meal_replace",id,reason:"logged_instead",prev:{name:before.name||null,kcal:mealHasContent(before)?before.kcal:null},chosen:{name:v.name,kcal:v.kcal},rebalanced:[]});
@@ -14326,7 +14605,7 @@ function saveEditor(){
     commitDay(e.ds);closeModal();render();toast("Comida reemplazada · puedes deshacerlo en la comida");
     return;
   }
-  if(e.kind==="meal"){const ms=mealState(e.ds,e.id);delete ms.menuUnavailable;ms.ovr=Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},portion!==1?{portion}:{},v.macrosUnknown?{macrosUnknown:true}:{},meta?{nutritionMeta:meta}:{},components.length?{components}:{});}
+  if(e.kind==="meal"){const ms=mealState(e.ds,e.id);delete ms.menuUnavailable;ms.ovr=keepSuggestedMeal(ms.ovr,Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},portion!==1?{portion}:{},v.macrosUnknown?{macrosUnknown:true}:{},meta?{nutritionMeta:meta}:{},components.length?{components}:{}));}
   else if(e.kind==="extra"){const d=dayState(e.ds);if(e.extraIdx!=null){const x=Object.assign(d.extras[e.extraIdx],v);if(portion===1)delete x.portion;if(!v.macrosUnknown)delete x.macrosUnknown;if(!components.length)delete x.components;}else d.extras.push(Object.assign({done:true,oid:nextExtraOid(d)},v));}
   commitDay(e.ds);closeModal();render();toast("Guardado");
 }
@@ -14434,7 +14713,7 @@ function coachHardRestrictions(){
 // Bump a 11 — referencia de platos rotada por usuario y regla de variedad de cocina.
 // REQ-254: bump a 12 — el prompt incluye el nivel de cocina y los platos se filtran por cooking_level.
 // REQ-360: hábitos; REQ-377: variedad; REQ-378: consejos simples en conversación.
-const COACH_PROMPT_VERSION=16;
+const COACH_PROMPT_VERSION=17;
 function coachCompatibilityContext(action){
   const p=migrateProfilePrefs((profile&&profile.prefs)||{});
   const target=effectiveDayTarget(p);
@@ -14451,6 +14730,7 @@ function coachCompatibilityContext(action){
       blockedDishes:(Array.isArray(p.blockedDishes)?p.blockedDishes:[]).map(b=>b&&b.key).sort(),
       // REQ-360: un hábito nuevo o distinto no debe reutilizar un menú preparado sin él.
       habitualMeals:Object.entries(habitualMealsForGeneration().bySlot||{}).map(([slot,h])=>slot+":"+(h.dishSlug||coachKey(h.nombre))).sort(),
+      pausedMeals:Object.entries(pausedMealsForGeneration()).map(([slot,keys])=>slot+":"+keys.join(",")).sort(),
     },
     training:{
       primarySport:p.primarySport,plannedPrimarySport:effectiveTrainingPrimarySport(p),
@@ -14600,9 +14880,22 @@ function recentDishSlugs(ds,daysBack){
   }
   return used;
 }
-// REQ-360: comidas habituales aprendidas de los días (antes de hoy) que llegaron a la
-// meta. Tras una semana con registros, el menú nuevo repite el plato que el usuario
-// suele comer en cada franja esos días. Privado: se calcula en el dispositivo desde
+// REQ-412: al reemplazar una comida se conserva qué se había sugerido, para saber qué
+// platos no se cumplen. Volver al mismo plato o ajustar su porción no es un reemplazo.
+function keepSuggestedMeal(prev,next){
+  const from=prev&&(prev.userSet?prev.suggested:prev.name?{name:prev.name,...(prev.dishSlug?{dishSlug:prev.dishSlug}:{})}:null);
+  return from&&coachKey(from.name)!==coachKey(next.name)?{...next,suggested:from}:next;
+}
+// Lo sugerido en una franja antes de que el usuario la cambiara (menú aplicado o plan).
+function suggestedMealOf(b,ms){
+  const o=ms&&ms.ovr;
+  if(o&&!o.userSet)return o.name?{name:o.name,dishSlug:habitualMealSlug(b,ms,mealValue(b,ms))}:null;
+  if(o&&o.suggested)return{name:o.suggested.name,dishSlug:o.suggested.dishSlug||habitualMealSlug({},null,o.suggested)};
+  return b.name?{name:b.name,dishSlug:b.dishSlug||habitualMealSlug({},null,b)}:null;
+}
+// REQ-360/412: comidas habituales aprendidas de lo registrado en los 28 días antes de
+// hoy, y platos sugeridos que no se cumplen (en pausa para esa franja). El menú nuevo
+// repite lo primero y evita lo segundo. Privado: se calcula en el dispositivo desde
 // day_log y no se guarda ni se envía a analytics.
 let _habitCache={key:"",value:null};
 function habitualMealSlug(b,ms,v){
@@ -14622,19 +14915,47 @@ function habitualMealsHistory(windowDays){
   const today=todayStr(),rows=[];
   for(let i=1;i<=windowDays;i++){
     const ds=addDays(today,-i),st=S.days&&S.days[ds];
-    if(!st||!st.meals||!Object.values(st.meals).some(m=>m&&m.done))continue;
+    if(!st||!st.meals||!Object.values(st.meals).some(m=>m&&(m.done||m.skipped||m.ovr&&m.ovr.userSet)))continue;
     try{
-      const day=buildDay(ds),meals=[];
+      const day=buildDay(ds),meals=[],missed=[],chosen=[];
       day.meals.forEach(b=>{
-        const ms=st.meals[b.id];if(!ms||!ms.done)return;
-        const v=mealValue(b,ms);if(!mealHasContent(v)||!v.name)return;
+        const ms=st.meals[b.id];if(!ms)return;
+        const v=mealValue(b,ms),userSet=!!(ms.ovr&&ms.ovr.userSet),suggested=suggestedMealOf(b,ms);
+        const replaced=userSet&&!!v.name&&!!suggested&&coachKey(suggested.name)!==coachKey(v.name);
+        if(suggested&&(replaced||ms.skipped&&!userSet))missed.push({slot_id:b.id,nombre:suggested.name,dishSlug:suggested.dishSlug});
+        if(userSet&&v.name&&!ms.skipped)chosen.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v)});
+        if(!ms.done||!mealHasContent(v)||!v.name)return;
         const own=ms.ovr&&normalizeComponents(ms.ovr.components).length?componentLinesForHabits(ms.ovr.components):[];
-        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own});
+        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own,...(replaced?{replaced:true}:{})});
       });
-      if(meals.length)rows.push({date:ds,meals,totals:dayTotals(ds).t,target:day.target});
+      if(meals.length||missed.length||chosen.length)rows.push({date:ds,meals,missed,chosen,totals:dayTotals(ds).t,target:day.target});
     }catch(_){/* un día ilegible no impide aprender del resto */}
   }
   return rows;
+}
+// Platos puestos a mano para hoy o los próximos días: levantan la pausa enseguida.
+function upcomingChosenMeals(){
+  const today=todayStr(),rows=[];
+  for(let i=0;i<14;i++){
+    const ds=addDays(today,i),st=S.days&&S.days[ds];
+    const chosen=Object.entries((st&&st.meals)||{}).filter(([,ms])=>ms&&!ms.skipped&&ms.ovr&&ms.ovr.userSet&&ms.ovr.name)
+      .map(([slot,ms])=>({slot_id:slot,nombre:ms.ovr.name,dishSlug:habitualMealSlug({},ms,ms.ovr)}));
+    if(chosen.length)rows.push({date:ds,chosen});
+  }
+  return rows;
+}
+// REQ-412: {franja:[clave]} de lo sugerido que se salta o se reemplaza.
+function pausedMealsForGeneration(){
+  const learned=learnedMealsFromLog();
+  return learned?learned.paused:{};
+}
+function pausedMealNames(){
+  const out={};
+  Object.entries(pausedMealsForGeneration()).forEach(([slot,keys])=>{
+    const names=keys.map(key=>{const dish=(DB.dishes||[]).find(d=>dishBlockKey(d)===key);return dish&&dish.name;}).filter(Boolean);
+    if(names.length)out[slot]=names;
+  });
+  return out;
 }
 // REQ-406: hasta aplicar el primer menú tras «Tus primeros días», los hábitos
 // salen de los días completos del periodo (modo intake) y los cambios aceptados
@@ -14650,29 +14971,36 @@ function intakeFirstMenuHabits(){
   const s=nutritionIntakeState(),today=todayStr();
   const last=addDays(s.startedAt,INTAKE_RULES.maxDays-1);
   let end=s.endedAt&&s.endedAt<last?s.endedAt:last;if(end>today)end=today;
-  const days=intakeCompleteDaysBetween(s.startedAt,end);
+  // REQ-411: desde el historial, la ventana son siempre los últimos 28 días.
+  const days=s.source==="history"?intakeCompleteDaysBetween(addDays(today,-INTAKE_HISTORY_DAYS),today):intakeCompleteDaysBetween(s.startedAt,end);
   if(!days.length)return null;
-  const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake"});
+  const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake",paused:pausedMealsForGeneration()});
   return {...nd.applyIntakeChanges(learned,s.accepted),loggedDays:learned.loggedDays,qualifiedDays:learned.qualifiedDays,intake:true};
 }
-function intakeAdjustments(){const h=intakeFirstMenuHabits();return h?h.adjust:[];}
+function intakeAdjustments(){return habitualMealsForGeneration().adjust||[];}
 function withIntakeAdjustments(comidas){
   const nd=window.FITBUD_NUTRITION_DOMAIN,adjust=intakeAdjustments();
   return adjust.length&&nd&&nd.applyIntakeAdjustments?nd.applyIntakeAdjustments(comidas,adjust):comidas;
 }
 function habitualMealsForGeneration(){
+  const intake=intakeFirstMenuHabits();if(intake)return intake;
+  const learned=learnedMealsFromLog()||{ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
+  // REQ-413: lo aceptado en el check-in sigue en los menús siguientes.
+  const accepted=activeMealImprovements("accepted");
+  return accepted.length?{...learned,...window.FITBUD_NUTRITION_DOMAIN.applyIntakeChanges(learned,accepted)}:learned;
+}
+function learnedMealsFromLog(){
   const nd=window.FITBUD_NUTRITION_DOMAIN;
-  const empty={ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
-  const intake=intakeFirstMenuHabits();
-  if(intake)return intake;
-  if(!nd||!nd.learnHabitualMeals||!S||!S.days)return empty;
+  if(!nd||!nd.learnHabitualMeals||!S||!S.days)return null;
   const windowDays=(nd.HABIT_RULES&&nd.HABIT_RULES.windowDays)||28;
   const today=todayStr();
   const sig=[];
   for(let i=1;i<=windowDays;i++){const st=S.days[addDays(today,-i)];if(st&&st.meals)sig.push(stableJson(st.meals));}
+  const upcoming=upcomingChosenMeals();sig.push(stableJson(upcoming));
   const key=[uid()||"",today,DB.loaded?(DB.dishes||[]).length:0,stableJson(effectiveDayTarget()),hashText(sig.join("|"))].join(":");
   if(_habitCache.key===key&&_habitCache.value)return _habitCache.value;
-  const value=nd.learnHabitualMeals(habitualMealsHistory(windowDays));
+  const history=habitualMealsHistory(windowDays),paused=nd.pausedSuggestions([...history,...upcoming]);
+  const value={...nd.learnHabitualMeals(history,{paused}),paused};
   _habitCache={key,value};
   return value;
 }
@@ -14755,8 +15083,9 @@ function finalizeDayWithGate(ds,day,target,prefs,proposalComidas,extra){
     workoutContext:opts.workoutContext,
     prevDayUsed:opts.prevDayUsed||recentDishSlugs(ds,1),
     recentUsed:opts.recentUsed||recentDishSlugs(ds,3),
-    // REQ-360: los días futuros repiten lo que el usuario come en cada franja cuando cumple su meta.
+    // REQ-360/412: los días futuros repiten lo que el usuario come en cada franja y evitan lo que no cumple.
     habitualBySlot:withHabits?habitualBySlotForPrefs(prefs):null,
+    pausedBySlot:ds>=todayStr()&&!opts.keepPaused?pausedMealsForGeneration():null,
   };
   return nd.finalizeNutritionDay(ctx);
 }
@@ -15036,8 +15365,9 @@ function carriedStrengthRoutine(expectedWeeks){
   specs.forEach((spec,role)=>{
     const old=previous.get(role);if(!old)return;
     const allowed=spec.allowedExerciseIds||[],allowedSet=new Set(allowed);
-    const reserved=new Set(old.ids.filter(id=>allowedSet.has(id))),used=new Set(),ids=[];
-    old.ids.forEach(id=>{
+    const oldIds=improvedRoutineIds(old.ids);
+    const reserved=new Set(oldIds.filter(id=>allowedSet.has(id))),used=new Set(),ids=[];
+    oldIds.forEach(id=>{
       if(allowedSet.has(id)&&!used.has(id)){ids.push(id);used.add(id);return;}
       const source=exerciseBySlug(id,true);
       const muscle=source&&EXERCISE_SUBSTITUTION.primaryMuscle(source);
@@ -15063,6 +15393,7 @@ function routineCarryNoticeHtml(){
   return `<section class="alert violet routine-carry" aria-labelledby="routineCarryTitle">
     <p id="routineCarryTitle"><b>Mantienes tu rutina</b> del plan anterior. Las cargas sugeridas siguen desde lo que registraste.</p>
     ${list}
+    ${trainingInsightsHtml("carryTrainingTitle")}
     <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm" onclick="changeCarriedRoutine()">Cambiar ejercicios</button><button type="button" class="btn btn-sm" onclick="setRoutineCarryStatus('ack')">Entendido</button></div>
   </section>`;
 }
@@ -15693,13 +16024,15 @@ async function generateOneDay(ds,coachRequest){
   const slotArchetypesLine=slotArchetypePromptLines(slotTargets);
   // REQ-131: referencia filtrada por slot, no lista mezclada de cualquier momento.
   const dishList=slotDishReferenceLines(slotTargets,prefs,ds);
-  // REQ-360: lo que el usuario come en cada franja los días que llega a su meta se
+  // REQ-360/412: lo que el usuario come de verdad en cada franja se
   // pide como base del menú, y deja de figurar entre las comidas a no repetir.
   const habits=habitualBySlotForPrefs(prefs);
   const habitNames=new Set(habits?Object.values(habits).map(h=>coachKey(h.nombre)):[]);
   const recent=[...recentMealNames(ds,5),...((coachRequest&&coachRequest.draftDays)||[]).flatMap(d=>(d.comidas||[]).map(c=>c.nombre))].filter(n=>!habitNames.has(coachKey(n)));
   const habitList=habits?Object.entries(habits).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,h])=>`${slot}: ${h.nombre}`):[];
-  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?"en sus primeros días registrados":"en los días que cumplió su meta"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?(nutritionIntakeState().source==="history"?"en sus últimos días registrados":"en sus primeros días registrados"):"en las últimas semanas"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const pausedList=Object.entries(pausedMealNames()).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,names])=>`${slot}: ${names.join(", ")}`);
+  const pausedLine=pausedList.length?`\nNo sugieras estos platos en su franja, el usuario los salta o los cambia: ${pausedList.join(" | ")}.`:"";
   const lp=(profile&&profile.prefs&&profile.prefs.learnedPatterns)||null;
   const learnedLine=lp&&lp.topIngredients&&lp.topIngredients.length?`\nEl usuario suele disfrutar ingredientes como: ${lp.topIngredients.join(", ")}. Incorpóralos cuando encajen con las metas.`:"";
   const likesLine=coachLikesLine(prefs);
@@ -15732,7 +16065,7 @@ ${slotArchetypesLine}
 ${cookCtx}${hardResLine}${vegLine}${animalLine}${fruitLine}${highProtLine}${likesLine}${blockedLine}
 Referencia de platos compatibles por slot (elige ideas del slot correspondiente; no uses platos listados en otro slot):
 ${dishList}.
-Comidas de días recientes a NO repetir: ${recent.join(" | ")||"(ninguna)"}${learnedLine}.${habitLine}
+Comidas de días recientes a NO repetir: ${recent.join(" | ")||"(ninguna)"}${learnedLine}.${habitLine}${pausedLine}
 Ajusta los gramos para que cada comida quede cerca del presupuesto de su slot (arriba) y la suma del día quede a ±50 kcal de ${target.kcal} kcal. El sistema recalcula los macros con su base de alimentos y hace el ajuste fino de porciones, pero parte de tus gramos: no entregues un día muy por debajo o por encima de la meta.
 Cada comida lleva ingredientes reales con gramos razonables para esa composición.
 PROHIBIDO inventar nombres genéricos o ficticios como "Desayuno práctica", "Alimento compatible", "Bowl práctico" o similares. Cada comida debe tener un nombre descriptivo real (ej. "Avena proteica con frutos rojos") y cada ingrediente debe ser un alimento real (ej. "Avena", "Proteína en polvo", "Tofu firme").
@@ -15863,7 +16196,7 @@ function generateDeterministicWeek(w,days){
   const target=effectiveDayTarget();
   const prefs=migrateProfilePrefs((profile&&profile.prefs)||{});
   const history=weekDraftVariety(days[0],window._genWeek&&window._genWeek.daysData);
-  const result=nd.planNutritionWeek({prefs,dayTarget:target,catalog:DB,numDays:days.length,startDate:days[0],varietySeed:uid()||"",habitualBySlot:habitualBySlotForPrefs(prefs),recentUsed:history.recentUsed});
+  const result=nd.planNutritionWeek({prefs,dayTarget:target,catalog:DB,numDays:days.length,startDate:days[0],varietySeed:uid()||"",habitualBySlot:habitualBySlotForPrefs(prefs),pausedBySlot:pausedMealsForGeneration(),recentUsed:history.recentUsed});
   if(!result||!result.days||!result.days.length)return null;
   // Mapear días del plan a fechas reales de la semana y cerrar cada día por
   // finalizeNutritionDay() (REQ-138) para aplicar el cierre global de macros.
@@ -17392,26 +17725,55 @@ function restartNudgeDue(){
   const snoozed=Date.parse(p.restartNudgeDismissedAt||"");
   return !(Number.isFinite(snoozed)&&Date.now()-snoozed<RESTART_NUDGE_SNOOZE_DAYS*86400000);
 }
+// REQ-425: el aviso dice qué pasó y tiene una sola acción principal: volver a
+// entrenar hoy. Reiniciar el ciclo queda como opción secundaria, con su efecto.
 function restartNudgeCard(){
   if(!restartNudgeDue())return "";
   const since=[lastTrainingDate(),START].filter(Boolean).sort().pop();
   const weeks=Math.floor(daysBetween(since,todayStr())/7);
-  return `<section class="agenda-card agenda-state" style="margin:0 0 14px">
+  return `<section class="agenda-card agenda-state restart-nudge" aria-label="Volver a entrenar" style="margin:0 0 14px">
     <div class="agenda-head"><div>
-      <div class="agenda-kicker">Tu plan</div>
-      <h2 class="agenda-title">Hace ${weeks} semana${weeks===1?"":"s"} que no entrenas</h2>
-      <div class="agenda-sub">¿Retomamos donde ibas o prefieres empezar de nuevo desde la semana 1? Tu historial se conserva.</div>
+      <div class="agenda-kicker">Entreno</div>
+      <h2 class="agenda-title">Llevas ${weeks} semana${weeks===1?"":"s"} sin entrenar</h2>
+      <div class="agenda-sub">Tu plan sigue donde lo dejaste. Vuelve hoy con el entreno que toca.</div>
     </div></div>
-    <div class="agenda-actions row" style="gap:8px">
-      <button class="btn" style="flex:1" onclick="dismissRestartNudge()">Retomar</button>
-      <button class="btn" style="flex:1" onclick="openRestartPlan()">Empezar de nuevo</button>
+    <div class="agenda-actions"><button type="button" class="btn btn-accent" onclick="restartNudgeTrainToday()">Entrenar hoy</button></div>
+    <div class="restart-nudge-links">
+      <button type="button" onclick="openRestartPlan()">Reiniciar el plan desde la semana 1</button>
+      <button type="button" onclick="dismissRestartNudge()">Ahora no</button>
     </div>
+    <p class="restart-nudge-note">Si reinicias, tu historial se conserva y el ciclo actual queda guardado.</p>
   </section>`;
 }
+function restartNudgeSnoozedPrefs(){
+  return {...((profile&&profile.prefs)||{}),restartNudgeDismissedAt:new Date().toISOString()};
+}
 async function dismissRestartNudge(){
-  const prefs={...((profile&&profile.prefs)||{}),restartNudgeDismissedAt:new Date().toISOString()};
+  const prefs=restartNudgeSnoozedPrefs();
   profile.prefs=prefs;render();
-  toast("Vamos: tu plan sigue donde ibas");
+  if($("#noticesBody"))refreshNotices();
+  toast("Te lo recordamos en una semana");
+  await saveProfilePrefs(prefs);
+}
+// Próximo día del plan con entreno (hoy incluido); null si no queda ninguno.
+function nextTrainingDay(from){
+  for(let ds=from;ds<=END;ds=addDays(ds,1)){
+    if(workoutPrescription(ds).sessionType!=="rest")return ds;
+  }
+  return null;
+}
+async function restartNudgeTrainToday(){
+  const prefs=restartNudgeSnoozedPrefs();
+  profile.prefs=prefs;
+  const today=todayStr();
+  if(trainingSafetyHold()){
+    toast("Antes de entrenar, revisa tu evaluación de seguridad");
+    setView("perfil");
+  }else{
+    const next=nextTrainingDay(today)||today;
+    setView("entreno");
+    if(next!==today){current=next;render();scrollAppTop();toast(`Hoy toca descanso. Tu próximo entreno es el ${prettyDate(next)}.`);}
+  }
   await saveProfilePrefs(prefs);
 }
 /* ---------- REQ-284: tarjeta de regreso en Hoy ---------- */
@@ -17766,80 +18128,34 @@ async function backfillDayVersions(){
 
 /* ---- Registro de consumo en la DB (tabla day_log) ---- */
 // Sube el estado del día (comidas marcadas, extras, entreno) a Supabase.
+// Sin red o con error queda en la cola (js/sync-queue.js).
 async function pushDay(ds){
-  if(!supa||!ds||!uid())return;
-  const state={...(S.days[ds]||{})};
-  prepareDayStateForSync(state);
-  const planVersionId=state.planVersionId||resolvePlanVersionIdForDate(ds);
-  if(planVersionId)state.planVersionId=planVersionId;
-  const payload={user_id:uid(),log_date:ds,state,plan_version_id:planVersionId||null,updated_at:new Date().toISOString()};
-  if(!navigator.onLine){enqueueMutation("day_log",ds,payload);return;}
-  try{
-    const result=await supa.from("day_log").upsert(payload,{onConflict:"user_id,log_date"});
-    if(result.error&&String((result.error&&result.error.message)||result.error).match(/plan_version_id|column/i)){
-      const{plan_version_id:_,...compat}=payload;
-      await supa.from("day_log").upsert(compat,{onConflict:"user_id,log_date"});
-    }else if(result.error)throw result.error;
-    // REQ-186: no reemplazar S.days[ds] con la copia enviada: si el día cambió
-    // mientras viajaba (p. ej. serie hecha → descanso), esa copia es vieja y
-    // borraría el cambio más nuevo. commitDay() ya normalizó el estado local.
-    if(planVersionId&&S.days[ds]&&!S.days[ds].planVersionId){S.days[ds].planVersionId=planVersionId;save();}
-    _rememberRemoteVersion("day_log",ds,payload.updated_at,payload);
-    _dequeueMutation("day_log",ds);
-  }catch(e){enqueueMutation("day_log",ds,payload);}
+  if(!supa)return;
+  await SYNCQ.pushDay(ds,S.days[ds]);
 }
 // Baja el estado de un día desde Supabase. Si hay mutaciones pendientes en la cola,
 // el estado local es la autoridad y no se sobreescribe con el estado del servidor.
 async function pullDay(ds){
-  if(!supa||!ds||!uid())return false;
-  if(_hasPendingDay(ds))return true; // estado local autoridad mientras pendiente
+  if(!supa)return false;
   const seq=_dayCommitSeq[ds]||0;
-  try{
-    let r=await supa.from("day_log").select("state,plan_version_id,updated_at").eq("user_id",uid()).eq("log_date",ds).maybeSingle();
-    if((_dayCommitSeq[ds]||0)!==seq)return true; // cambió mientras leíamos: manda lo local
-    if(r.error&&String((r.error&&r.error.message)||r.error).match(/plan_version_id|column/i))r=await supa.from("day_log").select("state,updated_at").eq("user_id",uid()).eq("log_date",ds).maybeSingle();
-    if(!r.error&&r.data&&r.data.state&&typeof r.data.state==="object"){
-      const state={...r.data.state};
-      prepareDayStateForSync(state);
-      const planVersionId=r.data.plan_version_id||state.planVersionId||resolvePlanVersionIdForDate(ds)||null;
-      if(planVersionId&&!state.planVersionId)state.planVersionId=planVersionId;
-      S.days[ds]=state;save();
-      _rememberRemoteVersion("day_log",ds,r.data.updated_at,{user_id:uid(),log_date:ds,state,plan_version_id:planVersionId,updated_at:r.data.updated_at});
-      if(!r.data.plan_version_id&&planVersionId)backfillDayVersions();
-      return true;
-    }
-  }catch(e){}
-  return false;
+  const r=await SYNCQ.pullDay(ds,{isStale:()=>(_dayCommitSeq[ds]||0)!==seq}); // cambió mientras leíamos: manda lo local
+  if(r.state){
+    S.days[ds]=r.state;save();
+    if(r.needsBackfill)backfillDayVersions();
+  }
+  return r.ok;
 }
 // Baja TODOS los días del usuario. Días con mutaciones pendientes en la cola se omiten
 // para preservar los cambios offline hechos en este dispositivo.
 async function pullAllDays(){
   if(!supa||!uid())return false;
-  const owner=uid();
   const seqs={..._dayCommitSeq};
-  try{
-    let r=await supa.from("day_log").select("log_date,state,plan_version_id,updated_at").eq("user_id",uid()).gte("log_date",START).lte("log_date",END);
-    if(r.error&&String((r.error&&r.error.message)||r.error).match(/plan_version_id|column/i))r=await supa.from("day_log").select("log_date,state,updated_at").eq("user_id",uid()).gte("log_date",START).lte("log_date",END);
-    if(owner!==uid())return false;
-    if(!r.error&&Array.isArray(r.data)){
-      r.data.forEach(row=>{
-        if(_hasPendingDay(row.log_date))return; // preservar cambios offline pendientes
-        if((_dayCommitSeq[row.log_date]||0)!==(seqs[row.log_date]||0))return; // REQ-186
-        if(row.state&&typeof row.state==="object"){
-          const state={...row.state};
-          prepareDayStateForSync(state);
-          const planVersionId=row.plan_version_id||state.planVersionId||resolvePlanVersionIdForDate(row.log_date)||null;
-          if(planVersionId&&!state.planVersionId)state.planVersionId=planVersionId;
-          S.days[row.log_date]=state;
-          _rememberRemoteVersion("day_log",row.log_date,row.updated_at,{user_id:uid(),log_date:row.log_date,state,plan_version_id:planVersionId,updated_at:row.updated_at});
-        }
-      });
-      save();
-      await backfillDayVersions();
-      return true;
-    }
-  }catch(e){}
-  return false;
+  const r=await SYNCQ.pullAllDays({from:START,to:END},{isStale:ds=>(_dayCommitSeq[ds]||0)!==(seqs[ds]||0)}); // REQ-186
+  if(!r.ok)return false;
+  Object.assign(S.days,r.days);
+  save();
+  await backfillDayVersions();
+  return true;
 }
 // REQ-186: cuenta los cambios locales por día; una lectura remota que empezó
 // antes de un cambio no debe pisarlo al llegar.
@@ -17872,40 +18188,14 @@ function syncDay(ds){if(supa)pullDay(ds).then(ok=>{if(ok&&(view==="hoy"||view===
 // kg es NOT NULL: sin peso no hay fila (el % grasa acompaña al peso).
 // Las inserciones de peso se encolan cuando no hay red; las eliminaciones son last-write-wins.
 async function pushWeight(week,kg,bf){
-  if(!supa||!uid())return;
-  const payload={user_id:uid(),cycle_start:START,week,kg:(kg==null?null:kg),bf_pct:(bf==null?null:bf),updated_at:new Date().toISOString()};
-  if(!navigator.onLine){if(kg!=null)enqueueMutation("weight_log","w"+week,payload);return;}
-  try{
-    const result=kg==null
-      ?await supa.from("weight_log").delete().eq("user_id",uid()).eq("cycle_start",START).eq("week",week)
-      :await supa.from("weight_log").upsert(payload,{onConflict:"user_id,cycle_start,week"});
-    if(result.error&&cycleNumber()===1){
-      if(kg==null)await supa.from("weight_log").delete().eq("user_id",uid()).eq("week",week);
-      else await supa.from("weight_log").upsert({user_id:uid(),week,kg,bf_pct:(bf==null?null:bf),updated_at:payload.updated_at},{onConflict:"user_id,week"});
-    }else if(result.error)throw result.error;
-    if(kg!=null)_rememberRemoteVersion("weight_log","w"+week,payload.updated_at,payload);
-    _dequeueMutation("weight_log","w"+week);
-  }catch(e){if(kg!=null)enqueueMutation("weight_log","w"+week,payload);}
+  if(!supa)return;
+  await SYNCQ.pushWeight(week,kg,bf);
 }
 async function pullWeights(){
   if(!supa||!uid())return false;
-  try{
-    let r=await supa.from("weight_log").select("week,kg,bf_pct,updated_at,cycle_start").eq("user_id",uid()).eq("cycle_start",START);
-    if(r.error&&cycleNumber()===1)r=await supa.from("weight_log").select("week,kg,bf_pct,updated_at").eq("user_id",uid());
-    if(!r.error&&Array.isArray(r.data)){
-      const w={...(S.weights||{})};
-      const remoteWeeks=new Set();
-      r.data.forEach(x=>{
-        remoteWeeks.add(String(x.week));
-        if(_hasPendingWeight(x.week))return;
-        w[x.week]={kg:Number(x.kg),bf:(x.bf_pct==null?null:Number(x.bf_pct))};
-        _rememberRemoteVersion("weight_log","w"+x.week,x.updated_at,{user_id:uid(),cycle_start:x.cycle_start||START,week:x.week,kg:x.kg,bf_pct:x.bf_pct,updated_at:x.updated_at});
-      });
-      Object.keys(w).forEach(week=>{if(!remoteWeeks.has(String(week))&&!_hasPendingWeight(week))delete w[week];});
-      S.weights=w;save();return true;
-    }
-  }catch(e){}
-  return false;
+  const r=await SYNCQ.pullWeights(()=>S.weights);
+  if(!r.ok)return false;
+  S.weights=r.weights;save();return true;
 }
 function syncWeights(){if(supa)pullWeights().then(ok=>{if(ok&&view==="progreso")renderProgress();});}
 
@@ -19197,6 +19487,8 @@ function openWeeklyCheckin(){
   window._ciDue=due;
   modal(`<h3>Check-in · Semana ${due.num}</h3>
     <p class="muted small">${prettyDate(due.start)} – ${prettyDate(due.end)}<br>${stats.sessionsDone} de ${stats.sessionsPlanned} sesiones registradas esta semana</p>
+    ${weeklyFoodHtml()}
+    ${trainingInsightsHtml("ciTrainingTitle")}
     <div class="section-h" style="margin:12px 0 4px">Peso esta semana (opcional)</div>
     <div class="row" style="gap:8px">
       <div class="field" style="flex:1;margin:4px 0"><input id="ci_kg" type="number" step="0.1" inputmode="decimal" placeholder="kg" value="${stats.currentWeight||''}"></div>
@@ -19707,6 +19999,7 @@ function tourSteps(){
     {sel:'[data-tab="nutricion"]',title:"Nutrición",body:"Tus comidas del día con calorías y macros. Registra, reemplaza por otra opción o agrega un extra.",placement:"top"},
     {sel:'[data-tab="entreno"]',title:"Entreno",body:"Tu entreno guiado paso a paso: calentamiento, series e intervalos con temporizador y demostraciones.",placement:"top"},
     {sel:'[data-tab="progreso"]',title:"Progreso",body:"Registra tu peso semanal y mira tu evolución, racha y adherencia.",placement:"top"},
+    {sel:'[data-tab="coach"]',title:"Coach",body:"Conversa con tu coach sobre tus comidas, tu entreno o cómo ajustar tu semana.",placement:"top"},
     {sel:"#noticesBtn",title:"Avisos",body:"Check-in, semana del plan y recordatorios te esperan aquí. El número dice cuántos hay.",placement:"bottom"},
     {sel:"#profileBtn",title:"Perfil",body:"Ajusta metas, comidas, entrenamiento y privacidad. Cada 4 semanas te proponemos revisar.",placement:"bottom"}
   ];

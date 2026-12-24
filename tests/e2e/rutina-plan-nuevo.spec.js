@@ -142,3 +142,23 @@ test("REQ-410: el primer plan y un plan sin historial no traen rutina", async ({
   expect(await page.evaluate(() => [carriedStrengthRoutine(trainingExpectedWeeks(profile.prefs)), routineCarryNoticeHtml()])).toEqual([null, ""]);
   expect(errors).toEqual([]);
 });
+
+test("REQ-414: la rutina que pasa al plan nuevo lleva los cambios que la persona aceptó", async ({ page, context }) => {
+  await boot(page, context, basePrefs({ planCycleNumber: 2 }));
+  const previous = await seedPreviousPlan(page);
+  const out = await page.evaluate((routine) => {
+    const role = Object.keys(routine)[0], ids = routine[role];
+    const spec = trainingExpectedWeeks(migrateProfilePrefs(profile.prefs)).flatMap((w) => w.sessions).find((s) => s.role === role);
+    const to = spec.allowedExerciseIds.find((id) => !ids.includes(id));
+    const carried = () => carriedStrengthRoutine(trainingExpectedWeeks(migrateProfilePrefs(profile.prefs)));
+    const change = { type: "swap", from: ids[0], to, at: addDays(todayStr(), -60) };
+    profile.prefs.trainingImprovements = [{ ...change, answer: "declined" }];
+    const declined = carried().base.get(role).ids;
+    profile.prefs.trainingImprovements = [{ ...change, answer: "accepted" }];
+    const accepted = carried();
+    return { ids, to, declined, accepted: accepted.base.get(role).ids, changes: accepted.changes };
+  }, previous);
+  expect(out.declined).toEqual(out.ids);
+  expect(out.accepted).toEqual([out.to, ...out.ids.slice(1)]);
+  expect(out.changes).toEqual([]);
+});

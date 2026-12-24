@@ -10,6 +10,7 @@ Requiere Node 22.14 o posterior y npm. Desde este directorio ejecutar
 
 ```sh
 npm ci
+cp .env.example .env   # y definir EXPO_PUBLIC_API_BASE_URL
 npm start
 ```
 
@@ -45,6 +46,16 @@ npx eas-cli@27.9.0 project:info
 `native/.env.example` documenta los overrides públicos `EAS_PROJECT_ID` y `EXPO_OWNER` para un proyecto aislado de QA; configurar ambos al cambiar de cuenta. Un UUID inválido o un owner vacío detiene la configuración. No guardar credenciales en esos archivos.
 
 El bundle id y package `club.evolvapp.app` quedó confirmado en NAT-H2 (2026-12-03); `IOS_BUNDLE_IDENTIFIER` y `ANDROID_PACKAGE_NAME` solo lo sustituyen para un proyecto aislado. Las cuentas de tienda (NAT-H2) y las credenciales push (NAT-H5) siguen pendientes, pero no hacen falta para probar en dispositivo.
+
+## Configuración por entorno (NAT-78)
+
+`EXPO_PUBLIC_API_BASE_URL` es obligatoria: sin ella `app.config.ts` falla y no se genera ningún build, exportación ni actualización. Es solo un origen, sin ruta ni barra final: `https`, o `http://localhost`, `http://127.0.0.1` o `http://10.0.2.2` (emulador de Android) en desarrollo. El perfil `production` exige `https://evolvapp.club`; se reconoce por `APP_ENV=production` o `EAS_BUILD_PROFILE=production`.
+
+- **Local:** en `native/.env` (ver `.env.example`). Expo lo carga al arrancar.
+- **EAS:** `production` la fija en `eas.json`. `development` y `preview` la leen de las variables de entorno de EAS de su entorno (`eas env:create --environment preview --name EXPO_PUBLIC_API_BASE_URL ...`). Hasta que exista el entorno de pruebas (NAT-H11), crearla a mano antes del primer build de esos perfiles.
+- **CI:** la prueba de arranque usa un origen local inalcanzable; nunca toca producción.
+
+`src/config/env.ts` es la única fuente de la URL, el cliente (`ios`/`android`), la versión y el id de la actualización OTA; `apiHeaders()` arma `X-Evolv-Client` y `X-Evolv-App-Version`. `src/config/remote-config.ts` lee `GET /api/config` con red, almacenamiento y reloj inyectados, guarda solo `supabase.url` y `supabase.publishableKey`, y sin red o ante una respuesta mal formada usa la última copia válida.
 
 ## Prueba en dispositivo (NAT-72)
 

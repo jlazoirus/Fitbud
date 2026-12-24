@@ -1,4 +1,6 @@
-# Nutrición: comidas habituales de los días en meta — REQ-360
+# Nutrición: comidas habituales — REQ-360 y REQ-412
+
+> **Desde REQ-412 (2026-12-24)** no hace falta que el día quede en meta ni una semana de registros: bastan 2 repeticiones en la franja y la mitad de sus días. Lo sugerido que se salta o reemplaza queda en pausa en esa franja. Reglas vigentes en `docs/plan-from-history.md` §2; lo de abajo sobre «día en meta», «una semana de dieta» y los 3 días es histórico.
 
 Solicitud de Jonathan del 7 de noviembre de 2026: «La generación de dieta después de una semana de dieta se debe hacer en base a lo que se comió antes en los días que llegaron a los macros. Si siempre desayunas lo mismo, sugieres lo mismo».
 

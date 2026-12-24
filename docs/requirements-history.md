@@ -14359,6 +14359,77 @@ Contenido de Perfil (REQ-421), consola de administración (sus pestañas no camb
 ### Verificación
 `tests/e2e/navegacion.spec.js`, `perfil.spec.js`, `accesibilidad.spec.js`, `tactil.spec.js`.
 
+## REQ-424 - Coach en su propia pestaña, con conversación
+
+**Estado: implementado (2026-12-20). Cliente: web.**
+
+Pedido explícito de Jonathan sobre la PWA. Hoy pierde «Pregúntale a tu coach» y su caja de texto. La barra inferior suma «Coach» (quinta pestaña, `renderCoachView()`): cabecera «Coach», hilo a pantalla completa con saludo, tres preguntas sugeridas mientras está vacío (respuestas locales, sin llamadas), «Limpiar conversación» y caja de texto fija abajo. Mismo hilo, cuotas y validaciones de `sendCoachMessage()`. La bienvenida del coach en Hoy, «Escribir otra pregunta» y la conversación de rutina de Entreno llevan a la pestaña. Si la respuesta llega en otra pestaña, no la mueve: aviso «Tu coach respondió». El modo conversación (REQ-216) no cambia. PWA v280. ✓ `coach-pestana.spec.js`, `navegacion.spec.js`, `home.spec.js`, `coach-welcome.spec.js`, `coach-rutina.spec.js`.
+
+### Origen
+Jonathan, 2026-12-20, con captura de Hoy en iPhone: quitar «Pregúntale a tu coach» de Hoy y tener «Coach» en la barra inferior para conversar.
+### Problema
+La conversación vivía al final de Hoy, bajo el plan, la semana y los avisos: había que bajar toda la pantalla para escribir y el hilo competía con el día.
+### Causa raíz
+REQ-42 integró el coach en `renderHoy()`; `setView("coach")` redirigía a Hoy.
+### Objetivo
+Un lugar propio para conversar con el coach, a un toque desde cualquier pestaña.
+### Alcance
+Quitar la sección de `renderHoy()`; pestaña `coach` en `renderTabs()`/`MAIN_VIEWS`/`render()`; vista con hilo, sugerencias, aviso si falta consentimiento o la cuenta no está activa, y caja de texto. `renderCoach()` solo repinta Coach o el modo conversación; `scrollCoachToBottom()` no mueve otras pantallas. Paso del recorrido guiado para la pestaña.
+### Fuera de alcance
+App nativa (su coach llega con el track NAT); historial persistente entre sesiones; cambios de cuotas o del servicio.
+### Riesgos
+Cinco pestañas en 320 px: probado sin desborde. Respuestas que llegan fuera de la pestaña: aviso en lugar de mover.
+### Criterios de aceptación
+Hoy no muestra la caja del coach. La barra tiene Hoy, Nutrición, Entreno, Progreso y Coach. En Coach se escribe, llega la respuesta y el hilo se conserva al cambiar de pestaña. Las sugerencias responden sin llamadas pagadas. Sin vocabulario técnico (REQ-31).
+### Verificación sugerida
+`tests/e2e/coach-pestana.spec.js` a 320/390/1280 px y release gate.
+
+## REQ-425 - Hoy: aviso claro tras semanas sin entrenar
+
+**Estado: implementado (2026-12-21). Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
+
+### Origen
+Jonathan y Claudia, 2026-12-20, con captura de Hoy: la franja «Tu plan» es poco intuitiva.
+### Problema
+Tras 14 días sin entrenar, Hoy muestra «TU PLAN · Hace 2 semanas que no entrenas» con «Retomar» y «Empezar de nuevo», del mismo peso. «Tu plan» no dice de qué trata; «Retomar» solo oculta la tarjeta 7 días; el impacto de reiniciar no se ve. Verificado con mocks.
+### Causa raíz
+`restartNudgeCard()` (`app/index.html:17281`, REQ-214): kicker genérico y dos `.btn` sin acción principal; `dismissRestartNudge()` (`:17297`) no navega.
+### Objetivo
+Entender en un vistazo qué pasó y qué hacer.
+### Alcance
+Misma regla (14 días, posponer 7). «Entreno» · «Llevas N semanas sin entrenar». Acción lima «Entrenar hoy»: pospone y abre el entreno de hoy (o el próximo; con pausa de seguridad, la evaluación). Secundaria: «Reiniciar el plan desde la semana 1», diciendo que el historial se conserva. «Ahora no» pospone.
+### Fuera de alcance
+Umbral, `openRestartPlan()` y tarjetas de REQ-284.
+### Riesgos
+Llevar a un entreno bloqueado; cubierto por la pausa de seguridad.
+### Criterios de aceptación
+Con 14+ días sin entrenar: una acción lima que abre Entreno y oculta el aviso 7 días; reinicio secundario con su consecuencia. REQ-31. Sin desborde a 320 px.
+### Verificación sugerida
+Spec E2E nuevo a 320/390/1280 px, `home.spec.js`, release gate.
+
+## REQ-426 - Nutrición: eliminar una comida ya registrada
+
+**Estado: implementado (2026-12-21). Cliente: web.** Pedido directo sobre la PWA; el nativo lo replica.
+
+### Origen
+Jonathan y Claudia, 2026-12-20: una comida registrada no se puede eliminar, solo marcar o desmarcar.
+### Problema
+Registrada, la tarjeta solo ofrece «✓ Registrada»; «···» no tiene «Eliminar» y oculta «Saltar». Desmarcar deja lo registrado a mano como comida pendiente. Los extras sí se eliminan (`delExtra()`). Verificado con mocks.
+### Causa raíz
+`openMealMore()` (`app/index.html:12920`) ofrece «Saltar» solo con `!ms.done` y `skipMeal()` (`:3141`) rechaza registradas; no hay acción que quite registro y contenido.
+### Objetivo
+Deshacer por completo un registro hecho por error.
+### Alcance
+«Eliminar registro» en «···» con confirmación: quita `done` y lo registrado a mano (como `revertMeal()`); opción «No la haré hoy» para saltarla. Totales, Hoy y «Esta semana» se recalculan; sincroniza por `day_log`. Aviso con «Deshacer».
+### Fuera de alcance
+Días futuros; días fuera de la ventana de corrección (REQ-23).
+### Riesgos
+Borrar por error: confirmación y «Deshacer».
+### Criterios de aceptación
+Almuerzo registrado y eliminado: sin registrar, con el plato del plan y sin sus kcal en el día. Registro a mano eliminado: vuelve al plan. «No la haré hoy»: saltada. «Deshacer» restaura.
+### Verificación sugerida
+`comida-tarjeta.spec.js` ampliado, `hoy-semana.spec.js`, release gate.
+
 ### REQ-385 - Onboarding: entrenar sin fuerza es una opción más
 
 **Estado: implementado.** Detalle: `docs/onboarding/2026-11-11-feedback.md`.
@@ -15107,3 +15178,125 @@ Detalle historico: `docs/requirements-history.md` (buscar `## REQ-245`).
 **Estado: implementado.** "Sustituir" solo propone ejercicios con el mismo músculo principal (`FITBUD_EXERCISE_SUBSTITUTION`, `exercise-catalog.js`): sustitutos directos primero y luego el resto del catálogo; el modal dice qué músculo conserva. Prueba: `scripts/validate-exercises.mjs`, `tests/e2e/entreno.spec.js`.
 
 Detalle historico: `docs/requirements-history.md` (buscar `## REQ-247`).
+
+## REQ-411 - Nutrición: cuentas con historial ven «Así comes» sin periodo
+
+**Estado: implementado (2026-12-24).** Serie REQ-411→413, tras REQ-407. Diseño: `docs/plan-from-history.md`.
+
+### Origen
+Jonathan, 2026-11-16: las cuentas existentes no pasan por el periodo, pero su dieta también debe salir de lo que comen.
+### Problema
+Quien ya tiene historial sigue recibiendo un menú de catálogo y nunca ve su resumen.
+### Causa raíz
+REQ-404..407 solo se activan con `nutritionIntake` de una cuenta nueva.
+### Objetivo
+Con historial suficiente, ofrecer el resumen y preparar el menú desde lo que ya come.
+### Alcance
+Cuenta sin periodo y con 3 días completos en los últimos 28: tarjeta única en Nutrición que abre «Así comes» (REQ-405) con esos días. Al aceptar, el menú siguiente usa el modo `intake` sobre 28 días. «Ahora no» la oculta 28 días.
+### Fuera de alcance
+Forzar el periodo; cambiar el menú vigente sin que el usuario prepare otro.
+### Riesgos
+Historial viejo o parcial que no representa cómo come hoy.
+### Criterios de aceptación
+Cuenta existente con 3 días completos: ve la tarjeta una vez; al aceptar, el menú nuevo trae sus platos repetidos. Con menos historial no cambia nada. El menú vigente no se toca.
+### Verificación sugerida
+`comidas-habituales.spec.js`, `nutricion-continuidad.spec.js` y release gate.
+### Implementación
+`app/index.html`: `intakeHistoryDays()` devuelve los días completos de los últimos 28 solo si la cuenta no tiene periodo o lo saltó; `intakeHistoryCardHtml()` pinta la tarjeta sobre la semana de Nutrición, solo en el día de hoy. `openNutritionIntakeReview()` usa esos días sin pasar por el estado `review`, así que mirar el resumen no apaga el menú ni la preparación automática. «Preparar mi menú» guarda `nutritionIntake:{status:"done",source:"history"}` y abre la revisión de la semana; hasta aplicarla, los hábitos salen de la ventana móvil de 28 días con los cambios aceptados encima, y después vuelve a mandar REQ-360. Un ciclo nuevo de estas cuentas no abre el periodo de primeros días. PWA v283.
+### Verificación
+`tests/e2e/comidas-habituales.spec.js`: tarjeta y menú a 320/390/1280 px, periodo saltado, «Ahora no» (27 y 28 días), historial corto o viejo y cuentas con periodo. Regresiones: `primeros-dias`, `primer-menu-habitos`, `nutricion-continuidad`.
+
+## REQ-412 - Nutrición: el menú aprende de lo que cumples
+
+**Estado: implementado (2026-12-24).** Depende de REQ-411. Reglas: `docs/plan-from-history.md`.
+
+### Origen
+Jonathan, 2026-11-16: generar en base al histórico de lo que come y puede cumplir.
+### Problema
+Un plato que el usuario salta o reemplaza siempre vuelve a sugerirse; lo que come en su lugar no se aprende si el día no quedó en meta.
+### Causa raíz
+`learnHabitualMeals()` solo usa días en meta (`js/nutrition-domain.js:783`) y `habitualMealsHistory()` (`app/index.html:13444`) ignora `ms.skipped` y `ms.ovr.userSet`.
+### Objetivo
+Cada menú nuevo repite lo cumplido y deja de sugerir lo que no se cumple.
+### Alcance
+Ventana de 28 días. Plato hecho 2 veces y en la mitad de los días de su franja: habitual aunque el día no esté en meta, con porción ajustada. Plato saltado o reemplazado 2 veces y cumplido menos de la mitad: en pausa 28 días en esa franja. El reemplazo repetido toma la franja.
+### Fuera de alcance
+Vetos explícitos, metas de macros, guardar la pausa en el perfil.
+### Riesgos
+Menús monótonos; pausar un plato por una mala semana. Elegirlo a mano levanta la pausa.
+### Criterios de aceptación
+Avena saltada 3 de 4 desayunos no vuelve la semana siguiente; el pan con huevo que la reemplazó sí. Elegir la avena a mano la devuelve. Ningún plato vetado reaparece.
+### Verificación sugerida
+`scripts/validate-habitual-meals.mjs`, `comidas-habituales.spec.js`.
+### Implementación
+`js/nutrition-domain.js`: `HABIT_RULES` ya no exige días en meta ni una semana de registros; `pausedSuggestions(history)` devuelve `{franja:[clave]}` desde `day.missed`, `day.meals` y `day.chosen`, y solo cuenta lo ocurrido desde la última vez que se eligió el plato a mano. `learnHabitualMeals()` descarta lo pausado y deja que un reemplazo repetido tome la franja. `planDeterministicNutritionDay()` y `finalizeNutritionDay()` aceptan `pausedBySlot`: lo pausado sale de los candidatos y de las propuestas (`suggestion_paused`), salvo que no quede otra opción para la franja. `app/index.html`: `keepSuggestedMeal()` conserva en `ovr.suggested` el plato del menú que el usuario reemplaza (antes se perdía); `habitualMealsHistory()` añade lo saltado, reemplazado y elegido; `pausedMealsForGeneration()` lo entrega a todas las rutas, salvo el reajuste de porciones tras cambiar una comida. El pedido al coach lista lo pausado (`COACH_PROMPT_VERSION=17`). Sin datos nuevos en el perfil. PWA v284.
+### Límites
+Los reemplazos anteriores a esta versión sobre un menú aplicado no guardaron qué se había sugerido: no cuentan para la pausa, pero sí para los hábitos.
+### Verificación
+`scripts/validate-habitual-meals.mjs` (umbrales, reemplazo, pausa levantada, franja sin otra opción) y `tests/e2e/comidas-habituales.spec.js` a 320/390/1280 px con motor local y coach simulado, `ovr.suggested`, elegir a mano y plato vetado.
+
+## REQ-413 - Nutrición: sugerencias de mejora en el check-in semanal
+
+**Estado: implementado (2026-12-24).** Depende de REQ-412. Reglas: `docs/plan-from-history.md`.
+
+### Origen
+Jonathan, 2026-11-16: el historial debe traer sugerencias de mejoras.
+### Problema
+Tras el primer resumen, nadie vuelve a proponer cambios sobre lo que la persona come.
+### Causa raíz
+El check-in (`openWeeklyCheckin()`) solo ajusta metas; no lee las comidas registradas.
+### Objetivo
+Cada semana, hasta dos mejoras concretas sobre sus comidas, que acepta o descarta.
+### Alcance
+Bloque «Tu comida esta semana»: `analyzeIntakeDays()` sobre 14 días con 3 completos. Tipos de REQ-405 más `drop` (franja saltada la mitad de los días: repartirla). Aceptar cambia lo pendiente; «Ahora no» dura 28 días. Siempre una línea de lo que va bien.
+### Fuera de alcance
+Cambiar metas, avisos push, redacción del coach.
+### Riesgos
+Alargar el check-in; insistir con lo descartado.
+### Criterios de aceptación
+Con proteína baja 14 días aparece un `add` sobre una comida suya; aceptarlo cambia las comidas pendientes. Lo descartado no vuelve en 28 días. Con días en meta no hay sugerencias.
+### Verificación sugerida
+Spec E2E nuevo del check-in, script de `analyzeIntakeDays` y release gate.
+### Implementación
+`js/nutrition-domain.js`: `analyzeIntakeDays()` acepta `{drop,skip,max}`; `drop` solo cuenta días en que la franja existía, pide más de 2 comidas y nunca convive con un `fill` de la misma franja; `improveMealEntry()` aplica `add` y `portion` a una comida pendiente del mismo plato. Un suplemento en polvo ya no se propone sobre un almuerzo o una cena (también en «Así comes»). `js/nutrition-pure.js`: `mealSlotTemplate(prefs)` respeta `mealSlotIds`, las franjas que quedan tras repartir una; si no calza con `mealCount`, vale la plantilla. `app/index.html`: `weeklyFoodSummary()`, `weeklyFoodHtml()`, `answerFoodImprovement()` y `applyFoodImprovement()`, que fija la comida cambiada, conserva los demás platos y ajusta sus porciones con `finalizeDayWithGate()`. No toca lo registrado, saltado o elegido a mano. Lo aceptado también entra en la generación siguiente. `drop` guarda el perfil con vigencia desde mañana y vuelve a anclar los días futuros. PWA v285.
+### Decisiones
+- La clave de lo respondido es tipo y franja: descartar «suma X al almuerzo» también calla otras sumas al almuerzo durante 28 días.
+- Si ningún menú pendiente trae el plato, se dice que se tendrá en cuenta en el próximo.
+### Límites
+Una suma sobre una comida propia sin plato del catálogo cambia lo pendiente, pero en menús posteriores manda el promedio de lo que se registre.
+### Verificación
+`scripts/validate-intake-analysis.mjs` y `tests/e2e/checkin-mejoras.spec.js`: 320/390/1280 px, aceptar, descartar (27 y 28 días), repartir la cena, en meta y con pocos días.
+
+## REQ-414 - Entreno: la rutina se ajusta a lo que cumples
+
+**Estado: implementado (2026-12-24).** Depende de REQ-410. Tabla de señales: `docs/plan-from-history.md`.
+
+### Origen
+Jonathan, 2026-11-16: las rutinas también se generan desde el histórico y lo que la persona puede cumplir.
+### Problema
+El plan sale de lo declarado. Si entrena 3 de 5 días, siempre sustituye un ejercicio u omite otro, el plan siguiente repite lo mismo.
+### Causa raíz
+`trainingExpectedWeeks()` (`app/index.html:13701`) solo lee preferencias; `originalExerciseSlug`, `status:"skipped"` y `weeklyCheckinStats()` (`:17879`) no alimentan nada.
+### Objetivo
+Proponer hasta tres ajustes de rutina según lo hecho en las últimas 4 semanas.
+### Alcance
+`analyzeTrainingHistory()` pura: sustitución repetida → dejarla fija; ejercicio omitido → cambiarlo o quitarlo; menos del 70 % de sesiones dos semanas → menos días; sesiones parciales o largas → acortar; 90 % y series completas 3 semanas → sumar. En el check-in y en la revisión del plan nuevo. Se aplica a lo pendiente con `weeklyRoutine` o los días del perfil.
+### Fuera de alcance
+Cargas (REQ-409), deporte, historial.
+### Riesgos
+Recortar tras una semana atípica; sumar en modo suave (no se ofrece).
+### Criterios de aceptación
+Sentadilla cambiada por prensa 2 de 3 veces: se propone dejar la prensa y, al aceptar, queda en las sesiones pendientes y en el plan nuevo. 3 de 5 días dos semanas: se propone rutina de 3 días. Nada cambia sin aceptar; lo descartado no vuelve en 28 días.
+### Verificación sugerida
+Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.spec.js`.
+### Implementación
+`js/training-routine.js`: `analyzeTrainingHistory()`, `improvementKey()` y `HISTORY_RULES`. `app/index.html`: `trainingHistoryDays()` arma ventanas de 7 días hasta ayer; `routineSessionsWithChange()` calcula la sesión con el cambio y la pasa por `FITBUD_TRAINING_ROUTINE.validate()`, así que una propuesta que no cabe en recursos, limitaciones o tiempo no se muestra; `trainingProposals()`, `trainingInsightsHtml()` y `answerTrainingImprovement()`. Solo los días cambiados entran en `weeklyRoutine`. Los días del perfil cambian con `saveTrainingDays()`, con versión del plan desde mañana. `improvedRoutineIds()` lleva los cambios aceptados a `carriedStrengthRoutine()` (REQ-410). PWA v286.
+### Decisiones
+- «3 de 5» cuenta las sesiones previstas, no los días elegidos en Perfil: hay repartos con un día de descanso entre los elegidos.
+- `weeklyRoutine.source: "history"` marca la rutina armada solo con estas sugerencias. Al cambiar los días, esa se rehace; una acordada con el coach se conserva.
+- «Volver al plan sugerido» deshace también los ejercicios aceptados.
+- Sumar un ejercicio lo pone en una sola sesión, la más corta.
+### Límites
+Una sesión ajustada usa la dosis base de `weeklyRoutine`: no cambia de esfuerzo por fase, igual que la rutina acordada con el coach. Los cambios hechos antes de empezar (editar la rutina del día) no cuentan como sustitución.
+### Verificación
+`scripts/validate-training-history.mjs` (cada señal, mínimos, modo suave, mejora frente a recorte), `tests/e2e/checkin-rutina.spec.js` (320/390/1280 px, aceptar, descartar, 3 de 5 días, sumar, error al guardar, plan nuevo) y `rutina-plan-nuevo.spec.js`.

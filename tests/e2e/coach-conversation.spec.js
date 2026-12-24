@@ -7,7 +7,9 @@ for (const width of [390, 1280]) test(`chat espera dentro del hilo y respeta el 
   await seedLoggedInUser(page);
   await autoDismissNudges(page);
   await gotoApp(page);
+  // REQ-424: el hilo vive en la pestaña Coach (o en el modo conversación).
   if(width===1280)await page.evaluate(() => { profile.prefs.labs={conversational:true}; profile.prefs.uiMode="chat"; renderCoach(); });
+  else await page.evaluate(() => setView('coach'));
   let release;
   const ready = new Promise(resolve => { release = resolve; });
   let requestBody;
@@ -63,6 +65,7 @@ test('el límite de espera incluye la lectura del cuerpo de la respuesta', async
   await autoDismissNudges(page);
   await gotoApp(page);
   await page.clock.install();
+  await page.evaluate(() => setView('coach'));
   await page.evaluate(() => {
     const original = window.fetch;
     window.fetch = async (url,opts) => {

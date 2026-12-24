@@ -61,8 +61,6 @@ for (const [width, offlineCoach] of [[320, true], [390, false], [1280, true]]) t
   expect(learned.intake).toBe(true);
   expect(learned.bySlot.desayuno.nombre).toBe("Avena con palta");
   expect(learned.bySlot.almuerzo.nombre).toBe("Pollo con arroz y brócoli");
-  // Fuera del periodo, REQ-360 no aprendería nada de 3 días lejos de la meta.
-  expect(await page.evaluate(() => FITBUD_NUTRITION_DOMAIN.learnHabitualMeals(habitualMealsHistory(28)).ready)).toBe(false);
 
   const week = await prepareWeek(page);
   expect(week.length).toBeGreaterThan(0);
@@ -102,11 +100,12 @@ test("un plato vetado no vuelve aunque lo comieras", async ({ page, context }) =
   expect(errors).toEqual([]);
 });
 
-test("sin periodo, nada cambia", async ({ page, context }) => {
+test("sin periodo, el modo intake no se activa", async ({ page, context }) => {
   const { errors } = await boot(page, context, {});
   const learned = await page.evaluate(() => habitualMealsForGeneration());
   expect(learned.intake).toBeFalsy();
-  expect(learned.ready).toBe(false);
+  // REQ-412: sin periodo aprende igual de lo registrado, fuera del modo intake.
+  expect(learned.ready).toBe(true);
   // Con el primer menú ya aplicado, tampoco.
   await page.evaluate(() => { profile.prefs.nutritionIntake = { version: 1, status: "done", startedAt: addDays(todayStr(), -3), endedAt: todayStr(), cycle: 1, firstMenuAt: todayStr() }; });
   expect(await page.evaluate(() => habitualMealsForGeneration().intake)).toBeFalsy();

@@ -365,10 +365,10 @@
         "scripts/validate-sync-safe-merge.mjs"
       ],
       "exclusiveGroup": "index-html",
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-mac-nat06",
       "claimedAt": "2026-12-04T19:13:37.527Z",
-      "doneAt": null,
+      "doneAt": "2026-12-04",
       "note": ""
     },
     {
@@ -631,10 +631,10 @@
         "native/assets/fonts/**",
         "native/app/dev/**"
       ],
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-mac-nat22",
       "claimedAt": "2026-12-04T19:13:21.715Z",
-      "doneAt": null,
+      "doneAt": "2026-12-04",
       "note": ""
     },
     {
@@ -656,9 +656,9 @@
         "native/src/data/supabase.ts",
         "native/src/data/session/**"
       ],
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-nat23",
+      "claimedAt": "2026-12-24T13:38:18.924Z",
       "doneAt": null,
       "note": ""
     },
@@ -1610,10 +1610,10 @@
         "docs/native-migration/device-smoke.md"
       ],
       "exclusiveGroup": "native-config",
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-mac-20261204",
       "claimedAt": "2026-12-04T19:10:35.910Z",
-      "doneAt": null,
+      "doneAt": "2026-12-04",
       "note": ""
     },
     {

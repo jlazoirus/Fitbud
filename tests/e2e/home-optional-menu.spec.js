@@ -37,7 +37,7 @@ for(const width of [320,390,1280]) test(`Hoy prioriza registro, entreno y coach 
   await expect(app).not.toContainText("Aún falta preparar");
   await expect(app).not.toContainText("Afina tu plan");
   const layout=await page.evaluate(()=>{
-    const selectors=[".home-primary",".coach-welcome","#coachInput"];
+    const selectors=[".home-primary",".coach-welcome"];
     const boxes=selectors.map(s=>document.querySelector(s).getBoundingClientRect());
     return {ordered:boxes.every((b,i)=>!i||b.top>=boxes[i-1].bottom),overflow:document.documentElement.scrollWidth>innerWidth,
       controls:[...document.querySelectorAll(".home-primary button,.menu-suggestion button")].map(b=>b.getBoundingClientRect().height)};

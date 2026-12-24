@@ -193,3 +193,58 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Evidencia: Android corrida 47226668399 e iOS corrida 47398186328 (`workflow_dispatch`, `ios`), ambas con `bienvenida.png` y Maestro sin fallos.
 - Sin operación manual pendiente. Desbloquea parte de NAT-23/24 (siguen otras dependencias).
 - Aprendizaje: los runners macOS arm64 de GitHub pueden no asignarse (cancelado a los 15 min sin pasos); relanzar con `gh run rerun --failed`.
+
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-78
+- Pedido por Jonathan («continua») tras cerrar NAT-21. Reclamo `4111ad3` en `main` (`claude-mac-20261204`); ampliación documental de `paths` en `e61173e` (workflow de arranque y `device-smoke.md`). Rama `native/NAT-78-env-config`.
+- `app.config.ts` exige `EXPO_PUBLIC_API_BASE_URL` (origen https, loopback http solo en desarrollo, `https://evolvapp.club` en `production`); `eas.json` la fija en `production`; `src/config/env.ts` y `remote-config.ts` con pruebas. `npx expo config` verificado en los tres casos.
+- Pendiente manual: crear `EXPO_PUBLIC_API_BASE_URL` en las variables de EAS de `development` y `preview` antes del primer build de esos perfiles (NAT-H11 definirá el origen de pruebas).
+- Aprendizaje: el cargador de `app.config.ts` no resuelve imports de TS sin extensión; con `.ts` exige `allowImportingTsExtensions`. Las reglas viven en el propio `app.config.ts`.
+
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-22
+- Pedido desde la sesión de coordinación de la migración. Reclamo `9a66dc5` en `main` (`claude-mac-nat22`); trabajo en `native/NAT-22-design-system`.
+- `native/src/ui`: tokens derivados de `:root` de `app/index.html` (una prueba los compara con la web), Unbounded 700/800 y Manrope 400–800 (OFL) cargadas con `expo-font` en `UIProvider`, y `Screen`, `ScreenHeader`, `Text`, `Button`, `Card`, `Sheet`, `ListRow`, `Field`, `PasswordField`, `MacroRing`, `MacroMeter`, `ProgressBar`, `Toast`, `Chip`, `EmptyState`, `Icon` y `BrandMark`. Catálogo en `/dev` (solo `__DEV__` o `EXPO_PUBLIC_DEV_CATALOG=1`). 15 snapshots y pruebas de AA, 44 pt y áreas seguras.
+- Decisiones: el texto de error usa `#f87171` porque `--bad` da 4,43:1 sobre `surface2`; `expo-system-ui` sí hace falta (anotado en ADR-001), va en una tarea `native-config`. Sin hápticos: `VIBRATE` sigue bloqueado.
+- Pendiente manual: `UIProvider` en `app/_layout.tsx` (NAT-25); capturas del catálogo en iOS/Android cuando el flujo de Maestro pueda abrir `/dev` (este Mac no tiene Xcode ni emulador). Verificado en el build web exportado.
+- Aprendizaje: en RN 0.88 `StyleSheet.absoluteFillObject` ya no existe (usar `absoluteFill` o el objeto explícito), y el relleno de `SafeAreaView` es nativo: en Jest se prueba la prop `edges`, no el estilo.
+
+### 2026-12-04T20:30Z · nativo · Claude Code (Mac) · NAT-06
+- Lanzado desde otra sesión de Claude Code. Reclamo `c561423` en `main` (`claude-mac-nat06`); el lock del desarrollador estaba vencido (REQ-410, PID muerto, worktree borrado). Rama `native/NAT-06-sync-queue`.
+- `js/sync-queue.js` (`FITBUD_SYNC_QUEUE`): cola `fitbud_syncq_v1`, metadatos, `drain`, `pushDay`/`pullDay`/`pullAllDays`/`pushWeight`/`pullWeights` sobre los puertos `storage` y `remote`. La web conserva adaptadores (localStorage, supabase-js, `S`, badge y modal); SW v278. Puente nativo con fachada tipada y prueba con storage asíncrono.
+- Alcance ampliado en `5986bd0`: `validate-sync-safe-merge.mjs` (REQ-280) extraía funciones de `app/index.html`; ahora prueba el módulo con las mismas aserciones.
+- Verificación: `validate-sync-queue.mjs` (síncrono y asíncrono), release gate con `E2E_PORT=8941` (8923 lo ocupaba otro checkout) y `native` typecheck/lint/test. `home-optional-menu.spec.js` falla igual en `main` (espera «Torso A», hoy toca «Pierna A»: depende del día).
+- Sin operación manual pendiente. Desbloquea NAT-74 (simulación de dos clientes) junto a NAT-24.
+- Aprendizaje: un storage síncrono que el motor recorre con generadores mantiene síncronas las operaciones de cola en la web (E2E llaman `enqueueMutation`/`_getSyncQ` sin `await`); AsyncStorage recibe promesas del mismo código. `--claim` ya hace su propio commit; el gate corta la suite E2E a los 15 min (`E2E_TIMEOUT_MS`), así que en un Mac cargado conviene subirlo.
+
+### 2026-12-20T17:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-424
+- Pedido directo de Jonathan con captura de Hoy: quitar «Pregúntale a tu coach» y llevar la conversación a una pestaña «Coach». Sin selector ni lock: sesión en la nube sobre la rama `claude/clever-hamilton-4db6ip` (no `main`), un commit.
+- `renderCoachView()` en `app/index.html`; quinta pestaña; `renderCoach()` solo repinta Coach o el modo conversación; `scrollCoachToBottom()` no mueve otras pantallas; aviso «Tu coach respondió» si la respuesta llega fuera. Bienvenida, «Escribir otra pregunta» y la conversación de rutina de Entreno llevan a Coach. SW v280.
+- Verificación: `coach-pestana.spec.js` (nuevo), `navegacion`, `home`, `coach-welcome`, `coach-rutina`; detector impeccable limpio. `home-optional-menu.spec.js` sigue fallando igual sin estos cambios (depende del día).
+- Pendiente: merge a `main`. Las skills del repo (impeccable, ux-heuristics, evolv-redes) ya vienen en `.claude/skills`; no hubo nada que instalar.
+
+### 2026-12-21T10:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-425
+- Pedido directo de Jonathan: implementar REQ-425 y REQ-426, un commit y un push cada uno, en la rama de sesión `claude/clever-hamilton-4db6ip` (sin lock: no es `main`).
+- `restartNudgeCard()` con una sola acción lima «Entrenar hoy» (`restartNudgeTrainToday()`, `nextTrainingDay()`); reinicio y «Ahora no» como enlaces. SW v281.
+- Verificación: `ciclo-nuevo.spec.js` (nuevos casos a 320/390/1280, «Ahora no», reinicio y pausa de seguridad), `home`, `avisos`, `plan-weeks`, `racha`, `rutina-plan-nuevo`; detector impeccable limpio.
+- Aprendizaje: con la pausa de seguridad, Hoy puede priorizar otro mensaje; el aviso sigue en Avisos.
+
+### 2026-12-21T10:40Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-426
+- Segundo commit del pedido (REQ-425 fue `5890a24`). «Eliminar registro» en «···» de una comida registrada, con confirmación, «Eliminar y no la haré hoy» y «Deshacer» en el aviso (`toast()` admite `action`). `revertMealState()` sale de `revertMeal()` sin cambiar su comportamiento. SW v282.
+- Verificación: `comida-tarjeta.spec.js` (2 casos nuevos), `nutricion`, `hoy-semana`, `sustitucion`, `textos`; detector impeccable y `validate-css-tokens` limpios.
+- Aprendizaje: `registro-extra-visible.spec.js` escribe en `/Users/jonathan/.fitbros/qa-archive/req-330` y falla fuera del Mac (ENOENT), no por la app.
+
+### 2026-12-24T14:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-411
+- Pedido directo de Jonathan: implementar la serie REQ-411..414, un commit por REQ, en `main` con lock. Antes: PR #150 fusionado y `main` local alineado (el commit local paralelo de REQ-410 quedó en `respaldo/req-410-local`).
+- «Ya sabemos cómo comes» en Nutrición; `nutritionIntake.source:"history"` no activa el periodo. SW v283.
+- Aprendizaje: `render` crea días vacíos en `S.days`; para probar que el menú no cambió hay que comparar solo comidas con `ovr` o `done`.
+
+### 2026-12-24T15:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-412
+- El menú repite lo que se cumple y pausa por franja lo que se salta o reemplaza. SW v284, `COACH_PROMPT_VERSION=17`.
+- Aprendizaje: reemplazar una comida del menú aplicado borraba qué se había sugerido; ahora queda en `ovr.suggested`. Cualquier ruta nueva que escriba `userSet:true` debe pasar por `keepSuggestedMeal()`.
+
+### 2026-12-24T16:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-413
+- Mejoras de comida en el check-in semanal; `prefs.mealImprovements` y `prefs.mealSlotIds`. SW v285.
+- Aprendizaje: las franjas salían solo de `mealCount`, así que no se podía quitar la cena; usar `mealSlotTemplate(prefs)`. Los días futuros quedan anclados a su `planVersionId`: un cambio de franjas exige soltarlo.
+
+### 2026-12-24T17:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-414
+- Ajustes de rutina según lo cumplido, en el check-in y en el aviso del plan nuevo; `prefs.trainingImprovements`. SW v286. Cierra la serie REQ-410..414.
+- Aprendizaje: en los E2E, `profiles` no guarda estado por sí solo; añadir la ruta de `coach-rutina.spec.js`. Con 5 días elegidos en Perfil puede haber 4 sesiones previstas.

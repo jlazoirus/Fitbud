@@ -19,8 +19,10 @@ test.describe("Home — un mensaje a la vez (REQ-392)", () => {
     // Fuera de Avisos solo cabe un mensaje contextual.
     await expect(app.locator(`:is(${contextual})`)).toHaveCount(1);
     await expect(app.locator(".coach-chip")).toHaveCount(0);
-    await expect(app.locator(".coach-home-title")).toHaveText("Pregúntale a tu coach");
-    await expect(app.locator("#coachInput")).toBeVisible();
+    // REQ-424: Hoy ya no tiene la caja del coach; vive en su pestaña.
+    await expect(app).not.toContainText("Pregúntale a tu coach");
+    await expect(app.locator("#coachInput")).toHaveCount(0);
+    await expect(page.locator('[data-tab="coach"]')).toBeVisible();
     await expect(app.getByRole("button", { name: "Cuéntame cómo entrenas", exact: true })).toHaveCount(0);
     // REQ-422: el check-in espera en Avisos, la ventana que abre la campana.
     await expect(page.locator("#noticesBtn")).toHaveAttribute("aria-label", /^Avisos: \d+ nuevos?$/);
