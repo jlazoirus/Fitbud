@@ -183,6 +183,11 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Pendiente manual: cerrar NAT-21 con evidencia de iOS (lanzar el workflow con `ios` tras fusionar) y la de Android de esta corrida.
 - Aprendizaje: Maestro 2.12 guarda `takeScreenshot` dentro de `--test-output-dir`; el script del emulator-runner corre cada línea por separado, así que los `cd` no se heredan.
 
+### 2026-12-04T18:39:55Z · documentación · Codex · índice unificado del backlog
+- Corte `main` `8ce36c6`; inventario documental sin selector de trabajo ni lock. Un commit en `docs/backlog-index` para revisión.
+- Verificación: tres self-tests, `native-next-task.mjs --validate` y cruce de 499 IDs. REQ-411 a REQ-414 siguen pendientes al corte.
+- Seguimiento humano: NAT-H10 espera el cierre formal tras NAT-71. El orden de envío y cierre de NAT-H12 difiere entre D-8 y el backlog.
+
 ### 2026-12-04T19:30Z · nativo · Claude Code (Mac) · NAT-21 cerrada
 - Pedido por Jonathan («Sí, ciérrala») tras fusionar NAT-72 (#140, `8ce36c6`). Commit directo en `main` desde un worktree limpio.
 - Evidencia: Android corrida 47226668399 e iOS corrida 47398186328 (`workflow_dispatch`, `ios`), ambas con `bienvenida.png` y Maestro sin fallos.
