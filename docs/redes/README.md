@@ -18,6 +18,7 @@ Para el trabajo de producto y código, el punto de entrada sigue siendo `AGENTS.
 | Calendario y métricas de redes | Metricool, brandId `7991494`, zona America/Lima | TikTok, Instagram, YouTube (Facebook sin publicaciones desde el 7 dic 2026) |
 | Historial por publicación | Google Sheets `1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0` | Una fila por publicación, columna `decision` |
 | Estrategia de redes | `docs/redes/estrategia-redes-q4-2026.md` | **Versión viva.** Desde el 19 dic 2026 la estrategia se edita aquí, no en el Claude Doc de Jonathan (ese queda como histórico; Claudia no puede editarlo). |
+| Lineamientos y backlog de piezas | `docs/redes/backlog-piezas.md` | Lo corrige la persona revisora; solo se generan piezas en estado Aprobada. Reemplaza al Claude Doc del 21 dic. |
 | Inscripciones desde redes | Supabase: `community_signups`, `beta_recruitment_submissions` (columna `source`) | |
 | Compras por campaña | Supabase: `billing_events.payload.campana` | |
 | Anuncios | Meta (solo Lima) y TikTok, vía Adspirer | Tope total de la campaña de lanzamiento: USD 100 |

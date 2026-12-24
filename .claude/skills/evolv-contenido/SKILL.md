@@ -11,7 +11,7 @@ Produce piezas cortas para @evolv (Instagram, TikTok, YouTube Shorts), las revis
 
 | Qué | Dónde |
 |---|---|
-| Lineamientos y backlog de piezas (lo corrige la persona revisora) | https://claude.ai/artifact/WvpNnTieoBvhfEuFRcNJNL |
+| Lineamientos y backlog de piezas (lo corrige la persona revisora) | `docs/redes/backlog-piezas.md` |
 | Hoja de historial de métricas | [Google Sheets](https://docs.google.com/spreadsheets/d/1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0/edit), ID `1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0`, pestaña `Untitled` |
 | Estrategia (pilares, series, metas, "Medición y ajuste") | `docs/redes/estrategia-redes-q4-2026.md` (versión viva desde el 19 dic 2026) |
 | Metricool | brandId `7991494`, zona `America/Lima` |
@@ -23,9 +23,9 @@ Columnas de la hoja (A–Q): `semana_inicio, red, pieza, fecha_publicacion, pila
 
 ## 0. Antes de generar: lineamientos y backlog
 
-El documento [Lineamientos y backlog de piezas](https://claude.ai/artifact/WvpNnTieoBvhfEuFRcNJNL) manda sobre este archivo. Léelo completo, con sus comentarios, antes de generar o programar cualquier pieza (herramientas de Claude Docs: `read` del documento y luego de su pestaña).
+`docs/redes/backlog-piezas.md` manda sobre este archivo. Haz `git pull` y léelo completo antes de generar o programar cualquier pieza. Los cambios de estado que hagas en el backlog se guardan con commit y push de ese archivo (solo de archivos dentro de `docs/redes/`).
 
-- Si la tarea "Revisión de lineamientos cerrada" no está marcada, **no generes piezas nuevas**: dile al usuario qué está pendiente de revisión y detente.
+- Si la línea "Revisión de lineamientos cerrada" sigue en `[ ]`, **no generes piezas nuevas**: dile al usuario qué está pendiente de revisión y detente.
 - Solo se generan las filas en estado **Aprobada**. Las de **Cambios pedidos** se rehacen siguiendo sus notas. **Propuesta** y **Descartada** no se tocan.
 - Si un lineamiento del documento contradice una regla de este archivo, gana el documento.
 - Al programar una pieza, cambia su estado a **Programada** y anota fecha y hora en la fila. Una pieza nueva que propongas entra como **Propuesta**, nunca como Aprobada.
