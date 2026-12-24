@@ -16,7 +16,7 @@ describe('enlaces de correo', () => {
 
   it('acepta invitación y recuperación desde el dominio verificado', () => {
     expect(parseAuthLink(`https://evolvapp.club/app/?auth=invite#${tokens}&type=invite`)).toEqual({
-      kind: 'tokens',
+      kind: 'session',
       mode: 'invite',
       accessToken: 'a',
       refreshToken: 'r',

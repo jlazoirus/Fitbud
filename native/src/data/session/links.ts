@@ -12,7 +12,7 @@ export type PasswordMode = 'recovery' | 'invite';
 
 export type AuthLink =
   | { kind: 'code'; mode: 'recovery'; code: string }
-  | { kind: 'tokens'; mode: PasswordMode; accessToken: string; refreshToken: string }
+  | { kind: 'session'; mode: PasswordMode; accessToken: string; refreshToken: string }
   | { kind: 'error'; mode: PasswordMode };
 
 export const RECOVERY_REDIRECT = 'evolv://crear-contrasena';
@@ -44,6 +44,6 @@ export function parseAuthLink(raw: string): AuthLink | null {
   const accessToken = fragment.get('access_token');
   const refreshToken = fragment.get('refresh_token');
   return accessToken && refreshToken
-    ? { kind: 'tokens', mode: declared, accessToken, refreshToken }
+    ? { kind: 'session', mode: declared, accessToken, refreshToken }
     : null;
 }
