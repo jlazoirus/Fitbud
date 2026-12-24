@@ -239,3 +239,7 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 ### 2026-12-24T16:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-413
 - Mejoras de comida en el check-in semanal; `prefs.mealImprovements` y `prefs.mealSlotIds`. SW v285.
 - Aprendizaje: las franjas salían solo de `mealCount`, así que no se podía quitar la cena; usar `mealSlotTemplate(prefs)`. Los días futuros quedan anclados a su `planVersionId`: un cambio de franjas exige soltarlo.
+
+### 2026-12-24T17:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-414
+- Ajustes de rutina según lo cumplido, en el check-in y en el aviso del plan nuevo; `prefs.trainingImprovements`. SW v286. Cierra la serie REQ-410..414.
+- Aprendizaje: en los E2E, `profiles` no guarda estado por sí solo; añadir la ruta de `coach-rutina.spec.js`. Con 5 días elegidos en Perfil puede haber 4 sesiones previstas.

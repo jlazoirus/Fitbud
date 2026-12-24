@@ -8455,13 +8455,208 @@ function routineEntryHtml(){
   if(trainingSafetyHold()||!profile||!isActive()||!hasRequiredConsents()||!hasCurrentScreening()||profile.prefs.strengthMode==="none"||todayStr()>END)return "";
   return `<p class="row wrap routine-entry"><button type="button" class="link-btn" onclick="openRoutineConversation()">${profile.prefs.weeklyRoutine?'Revisar mi rutina con el coach':'Cuéntame cómo entrenas'}</button>${profile.prefs.weeklyRoutine?'<button type="button" class="link-btn" onclick="removeWeeklyRoutine()">Volver al plan sugerido</button>':''}</p>`;
 }
+/* ---- REQ-414: la rutina se ajusta a lo que la persona cumple ----
+   analyzeTrainingHistory() mira las últimas 4 semanas; aquí se comprueba que el
+   cambio cabe en sus recursos y limitaciones y se aplica solo si lo acepta: con
+   prefs.weeklyRoutine (ejercicios) o con los días del perfil. */
+const TRAINING_IMPROVEMENT_DAYS=28;
+let trainingImproving=false;
+function trainingImprovements(){
+  const list=profile&&profile.prefs&&profile.prefs.trainingImprovements;
+  const since=addDays(todayStr(),-TRAINING_IMPROVEMENT_DAYS);
+  return (Array.isArray(list)?list:[]).filter(item=>item&&item.type&&(item.answer==="accepted"||item.at>since)).slice(-24);
+}
+function trainingHistoryDays(){
+  const today=todayStr(),recorded=Object.keys(S.days||{}).filter(ds=>ds<today&&workoutHasRecordedActivity(S.days[ds])).sort();
+  if(!recorded.length)return [];
+  const first=recorded[0]<START?recorded[0]:START,out=[];
+  for(let i=1;i<=28;i++){
+    const ds=addDays(today,-i);if(ds<first)break;
+    const st=S.days[ds]||{},ex=st.workoutExecution,outcome=workoutOutcomeForState(st),planned=plannedWorkoutId(ds);
+    const steps=ex&&Array.isArray(ex.steps)&&(!ex.sessionType||ex.sessionType==="strength")
+      ?ex.steps.filter(step=>step&&step.type==="strength"&&!step.added):[];
+    out.push({week:Math.floor((i-1)/7),weekday:parseYmd(ds).getDay(),planned:!!planned&&planned!=="descanso",
+      outcome:["completed","partial"].includes(outcome)?outcome:workoutHasRecordedActivity(st)?"partial":"pending",
+      seconds:Number(ex&&ex.elapsedSeconds)||0,minutes:Number(ex&&ex.estimatedMinutes)||0,
+      exercises:steps.map(step=>{
+        const from=step.originalExerciseSlug||step.exerciseSlug,sets=Array.isArray(step.sets)?step.sets:[];
+        // Una versión más fácil o más difícil no es una sustitución.
+        return {from,to:step.variationFromSlug?from:step.exerciseSlug,skipped:step.status==="skipped",
+          complete:step.status==="done"&&sets.slice(0,step.prescribedSets).every(set=>set&&set.done)};
+      })});
+  }
+  return out;
+}
+// Sesiones de fuerza que quedarían en la semana al aplicar el cambio; null si no cabe.
+function routineSessionsWithChange(change){
+  const prefs=migrateProfilePrefs(profile.prefs),context=routineContext(prefs.trainingStyle),routine=prefs.weeklyRoutine;
+  const kept=routine&&routine.cycle===cycleNumber()&&routine.end===END&&Array.isArray(routine.sessions)?routine.sessions:[];
+  const options=[];
+  context.days.forEach(day=>{
+    let ds=todayStr()<START?START:todayStr();
+    while(ds<=END&&(parseYmd(ds).getDay()!==day.weekday||!workoutContentCanUpdate(ds)||dayTrainingPlace(ds)))ds=addDays(ds,1);
+    if(ds>END)return;
+    const planned=effectiveWorkout(ds).planned;if(!isStrengthWorkout(planned))return;
+    const dose=workoutPlayerContext(ds);
+    const list=exerciseArray(planned.exerciseIds).map(slug=>exerciseBySlug(slug,true)).filter(Boolean);
+    const exercises=buildWorkoutPrescription(planned,list,dose).steps.filter(step=>step.type==="strength")
+      .map(step=>({exerciseId:step.exerciseSlug,sets:step.prescribedSets,reps:String(step.reps),restSeconds:step.restSeconds}));
+    const allowed=day.allowedExerciseIds.filter(slug=>!exercises.some(item=>item.exerciseId===slug));
+    const muscle=slug=>EXERCISE_SUBSTITUTION.primaryMuscle(exerciseBySlug(slug,true));
+    const fresh=(slug,sets)=>{const d=WORKOUT_PLAYER.exerciseDose(exerciseBySlug(slug,true),dose);return {exerciseId:slug,sets,reps:String(d.reps),restSeconds:d.restSeconds};};
+    const at=exercises.findIndex(item=>item.exerciseId===change.from);
+    let next=null,detail=null;
+    if(change.type==="swap"||change.type==="skip"&&change.option==="replace"){
+      if(at<0)return;
+      const to=change.to||EXERCISE_SUBSTITUTION.candidates(exerciseBySlug(change.from,true),allowed.map(slug=>exerciseBySlug(slug,true)).filter(Boolean)).map(ex=>ex.slug)[0];
+      if(!to||!allowed.includes(to))return;
+      next=exercises.map((item,i)=>i===at?fresh(to,item.sets):item);detail=to;
+    }else if(change.type==="skip"){
+      if(at<0||exercises.length<3)return;
+      next=exercises.filter((_,i)=>i!==at);
+    }else if(change.type==="shorten"){
+      if(exercises.length<4)return;
+      next=exercises.slice(0,-1);
+    }else if(change.type==="add"){
+      if(exercises.length>7)return;
+      const worked=exercises.map(item=>muscle(item.exerciseId)).filter(Boolean),count=name=>worked.filter(item=>item===name).length;
+      const to=allowed.filter(slug=>worked.includes(muscle(slug))&&exerciseHasDemo(exerciseBySlug(slug,true)))
+        .sort((a,b)=>count(muscle(a))-count(muscle(b)))[0];
+      if(!to)return;
+      next=[...exercises,fresh(to,2)];detail=to;
+    }
+    if(!next)return;
+    const name=String(planned.name||"Fuerza").replace(/^(Gimnasio|Peso corporal)\s*·\s*/,"").slice(0,80);
+    const checked=FITBUD_TRAINING_ROUTINE.validate({tipo:"actualizar_rutina",style:prefs.trainingStyle,sessions:[{weekday:day.weekday,name,exercises:next}]},context);
+    if(checked.ok)options.push({session:checked.action.sessions[0],detail,size:exercises.length});
+  });
+  // Sumar es de a poco: un ejercicio, en la sesión más corta.
+  const changed=change.type==="add"?options.sort((a,b)=>a.size-b.size).slice(0,1):options;
+  if(!changed.length)return null;
+  const days=changed.map(item=>item.session.weekday);
+  return {sessions:[...kept.filter(item=>!days.includes(item.weekday)),...changed.map(item=>item.session)],to:changed[0].detail,name:changed[0].session.name};
+}
+function prefsWithTrainingDays(days){
+  const base=migrateProfilePrefs(profile.prefs),strength=base.strengthMode!=="none";
+  const defaults=defaultTrainingLocations(base.primarySport,base.strengthMode,days,base.trainingPriority,base.trainingExperience,base.workoutSplit,base.strengthPlace);
+  const kinds=base.trainingDayKinds&&Object.fromEntries(days.map(day=>[day,base.trainingDayKinds[day]||(strength?"strength":"sport")]));
+  if(kinds&&strength&&!Object.values(kinds).includes("strength"))return null;
+  const prefs={...base,trainingDays:days,trainDays:days.length,...(kinds?{trainingDayKinds:kinds}:{}),
+    trainingLocations:Object.fromEntries(days.map(day=>[day,base.trainingLocations[day]||defaults[day]]))};
+  return validateTrainingProfile(prefs)?null:prefs;
+}
+function nextTrainingWeekday(){
+  const days=migrateProfilePrefs(profile.prefs).trainingDays;
+  if(days.length>=MAX_TRAINING_DAYS)return null;
+  const gap=day=>Math.min(...days.map(other=>Math.min((day-other+7)%7,(other-day+7)%7)));
+  return [1,2,3,4,5,6,0].filter(day=>!days.includes(day)).sort((a,b)=>gap(b)-gap(a))[0];
+}
+// Hasta tres propuestas que hoy se pueden aplicar, con su texto y sus respuestas.
+function trainingProposals(){
+  if(!S||!S.days||!profile||!isActive()||trainingSafetyHold()||addDays(todayStr(),1)>END)return [];
+  const prefs=migrateProfilePrefs(profile.prefs),since=addDays(todayStr(),-TRAINING_IMPROVEMENT_DAYS);
+  const found=FITBUD_TRAINING_ROUTINE.analyzeTrainingHistory(trainingHistoryDays(),{minDays:MIN_TRAINING_DAYS,
+    gentle:isGentleTrainingPlan(prefs),skip:trainingImprovements().filter(item=>item.at>since).map(FITBUD_TRAINING_ROUTINE.improvementKey)});
+  const name=slug=>{const ex=exerciseBySlug(slug,true);return ex?ex.name:slug;};
+  return found.map(change=>{
+    const options=[];let text="";
+    if(change.type==="days"){
+      const keep=change.keep.filter(day=>prefs.trainingDays.includes(day));
+      if(keep.length!==change.to||!prefsWithTrainingDays(keep))return null;
+      text=`Entrenas ${change.trained} de ${change.days} días: armemos tu semana en ${change.to} (${keep.map(day=>DOW[day].toLowerCase()).join(", ")}).`;
+      options.push({id:"days",label:"Aceptar",days:keep});
+    }else if(change.type==="skip"){
+      const replace=routineSessionsWithChange({...change,option:"replace"}),remove=routineSessionsWithChange({...change,option:"remove"});
+      if(replace)options.push({id:"replace",label:"Cambiarlo",to:replace.to});
+      if(remove)options.push({id:"remove",label:"Quitarlo"});
+      text=`Sueles saltarte «${name(change.from)}»: ${replace?`¿lo cambiamos por «${name(replace.to)}»${remove?" o lo quitamos":""}?`:"¿lo quitamos?"}`;
+    }else if(change.type==="add"){
+      const more=routineSessionsWithChange(change),day=nextTrainingWeekday();
+      const days=day==null?null:[...prefs.trainingDays,day].sort((a,b)=>a-b);
+      if(more)options.push({id:"exercise",label:"Un ejercicio",to:more.to});
+      if(days&&prefsWithTrainingDays(days))options.push({id:"day",label:"Un día",days});
+      const parts=[more&&`«${name(more.to)}» a ${more.name}`,options.some(item=>item.id==="day")&&`el ${DOW[day].toLowerCase()} a tu semana`].filter(Boolean);
+      text=`Tres semanas completas: ¿sumamos ${parts.join(" o ")}?`;
+    }else if(routineSessionsWithChange(change)){
+      options.push({id:change.type,label:"Aceptar"});
+      text=change.type==="swap"?`Siempre cambias «${name(change.from)}» por «${name(change.to)}»: lo dejamos en tu rutina.`
+        :`${change.long>change.partial?"Tus sesiones se alargan":"La mitad de tus sesiones quedan a medias"}: quitamos el último ejercicio de cada una.`;
+    }
+    return options.length?{key:FITBUD_TRAINING_ROUTINE.improvementKey(change),change,text,options}:null;
+  }).filter(Boolean).slice(0,FITBUD_TRAINING_ROUTINE.HISTORY_RULES.max);
+}
+function trainingInsightsHtml(id){
+  const list=trainingProposals();if(!list.length)return "";
+  return `<section class="ci-insights" aria-labelledby="${id}"><h4 class="section-h" id="${id}" style="margin:12px 0 4px">Lo que vimos en tus entrenos</h4>
+    ${list.map(item=>`<div class="ci-insight"><p>${esc(item.text)}</p><div class="menu-suggestion-actions">${[...item.options,{id:"",label:"Ahora no"}]
+      .map(option=>`<button type="button" class="btn" onclick="answerTrainingImprovement(this,'${esc(item.key)}','${option.id}')">${option.label}</button>`).join("")}</div></div>`).join("")}</section>`;
+}
+function weeklyRoutineWith(sessions){
+  const previous=profile.prefs.weeklyRoutine,same=previous&&previous.cycle===cycleNumber()&&previous.end===END;
+  // source "history": la armaron solo estas sugerencias, no una rutina acordada con el coach.
+  const own=same&&previous.source!=="history"?{}:{source:"history"};
+  return {version:1,cycle:cycleNumber(),start:same?previous.start:todayStr()<START?START:todayStr(),end:END,sessions,...own};
+}
+async function answerTrainingImprovement(button,key,optionId){
+  const box=button.closest(".ci-insight"),owner=uid();
+  if(!box||trainingImproving||routineSaving)return;
+  if(!navigator.onLine){toast("Conéctate para cambiar tu rutina.");return;}
+  const item=trainingProposals().find(entry=>entry.key===key),option=item&&item.options.find(entry=>entry.id===optionId);
+  if(!item||optionId&&!option){box.innerHTML='<p role="status">Tu rutina cambió y esta propuesta ya no aplica.</p>';return;}
+  trainingImproving=true;
+  const buttons=box.querySelectorAll("button");buttons.forEach(b=>{b.disabled=true;});
+  try{
+    const change={type:item.change.type,...(item.change.from?{from:item.change.from}:{}),...(item.change.to&&item.change.from?{to:item.change.to}:{}),...(option?{option:option.id,...(option.to?{to:option.to}:{})}:{})};
+    const log=[...trainingImprovements(),{...change,answer:option?"accepted":"declined",at:todayStr()}];
+    let result;
+    if(option&&option.days)result=await saveTrainingDays(option.days,log);
+    else{
+      const routine=option&&routineSessionsWithChange(change);
+      result=await saveProfilePrefs({...profile.prefs,trainingImprovements:log,...(routine?{weeklyRoutine:weeklyRoutineWith(routine.sessions)}:{})},{skipPlanVersion:true});
+    }
+    if(owner!==uid())return;
+    if(result&&result.error)throw new Error("save");
+    box.innerHTML=`<p role="status">${!option?"Listo. No te lo volvemos a proponer por ahora.":option.days?"Listo. Tu semana nueva empieza mañana.":"Listo. Ya está en tus próximos entrenos."}</p>`;
+    render();
+  }catch(_){
+    if(owner===uid()){buttons.forEach(b=>{b.disabled=false;});toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});}
+  }finally{trainingImproving=false;}
+}
+// Los días nuevos valen desde mañana; lo ya registrado conserva su plan.
+async function saveTrainingDays(days,log){
+  const prefs=prefsWithTrainingDays(days);if(!prefs)return {error:new Error("days")};
+  const rebuilt=prefs.weeklyRoutine&&prefs.weeklyRoutine.source==="history";
+  const result=await saveProfilePrefs({...prefs,trainingImprovements:log,...(rebuilt?{weeklyRoutine:null}:{})},
+    {validFrom:addDays(todayStr(),1),reason:"días de entreno"});
+  if(result&&result.error)return result;
+  Object.keys(S.days).filter(ds=>ds>todayStr()&&ds<=END&&workoutContentCanUpdate(ds)).forEach(ds=>{
+    delete S.days[ds].planVersionId;delete S.days[ds].workoutOverride;
+    const version=resolvePlanVersionIdForDate(ds);if(version)S.days[ds].planVersionId=version;
+    commitDay(ds);
+  });
+  // El reparto cambia: los ejercicios que ya había fijado vuelven a su sitio.
+  if(rebuilt)for(const change of log.filter(item=>item.answer==="accepted"&&item.from)){
+    const routine=routineSessionsWithChange(change);
+    if(routine)await saveProfilePrefs({...profile.prefs,weeklyRoutine:weeklyRoutineWith(routine.sessions)},{skipPlanVersion:true});
+  }
+  return result;
+}
+// En un plan nuevo, la rutina que se conserva ya lleva los cambios aceptados.
+function improvedRoutineIds(ids){
+  return trainingImprovements().filter(item=>item.answer==="accepted"&&item.from).reduce((list,item)=>{
+    if(!list.includes(item.from))return list;
+    if(item.to)return list.includes(item.to)?list:list.map(id=>id===item.from?item.to:id);
+    return list.length>2?list.filter(id=>id!==item.from):list;
+  },ids);
+}
 async function removeWeeklyRoutine(){
   if(routineSaving||!profile||!profile.prefs.weeklyRoutine)return;
   if(!confirm("¿Volver al plan sugerido para las sesiones pendientes? Lo ya registrado se conserva."))return;
   if(!navigator.onLine){toast("Conéctate para cambiar tu rutina.");return;}
   const owner=uid();routineSaving=true;
   try{
-    const result=await saveProfilePrefs({...profile.prefs,weeklyRoutine:null},{skipPlanVersion:true});
+    const result=await saveProfilePrefs({...profile.prefs,weeklyRoutine:null,
+      trainingImprovements:trainingImprovements().map(item=>item.from?{...item,answer:"declined"}:item)},{skipPlanVersion:true});
     if(owner!==uid())return;
     if(result.error){toast("No se pudo cambiar la rutina. Intenta de nuevo.");return;}
     render();toast("Vuelves al plan sugerido");
@@ -15170,8 +15365,9 @@ function carriedStrengthRoutine(expectedWeeks){
   specs.forEach((spec,role)=>{
     const old=previous.get(role);if(!old)return;
     const allowed=spec.allowedExerciseIds||[],allowedSet=new Set(allowed);
-    const reserved=new Set(old.ids.filter(id=>allowedSet.has(id))),used=new Set(),ids=[];
-    old.ids.forEach(id=>{
+    const oldIds=improvedRoutineIds(old.ids);
+    const reserved=new Set(oldIds.filter(id=>allowedSet.has(id))),used=new Set(),ids=[];
+    oldIds.forEach(id=>{
       if(allowedSet.has(id)&&!used.has(id)){ids.push(id);used.add(id);return;}
       const source=exerciseBySlug(id,true);
       const muscle=source&&EXERCISE_SUBSTITUTION.primaryMuscle(source);
@@ -15197,6 +15393,7 @@ function routineCarryNoticeHtml(){
   return `<section class="alert violet routine-carry" aria-labelledby="routineCarryTitle">
     <p id="routineCarryTitle"><b>Mantienes tu rutina</b> del plan anterior. Las cargas sugeridas siguen desde lo que registraste.</p>
     ${list}
+    ${trainingInsightsHtml("carryTrainingTitle")}
     <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm" onclick="changeCarriedRoutine()">Cambiar ejercicios</button><button type="button" class="btn btn-sm" onclick="setRoutineCarryStatus('ack')">Entendido</button></div>
   </section>`;
 }
@@ -19291,6 +19488,7 @@ function openWeeklyCheckin(){
   modal(`<h3>Check-in · Semana ${due.num}</h3>
     <p class="muted small">${prettyDate(due.start)} – ${prettyDate(due.end)}<br>${stats.sessionsDone} de ${stats.sessionsPlanned} sesiones registradas esta semana</p>
     ${weeklyFoodHtml()}
+    ${trainingInsightsHtml("ciTrainingTitle")}
     <div class="section-h" style="margin:12px 0 4px">Peso esta semana (opcional)</div>
     <div class="row" style="gap:8px">
       <div class="field" style="flex:1;margin:4px 0"><input id="ci_kg" type="number" step="0.1" inputmode="decimal" placeholder="kg" value="${stats.currentWeight||''}"></div>

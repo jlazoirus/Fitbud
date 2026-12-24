@@ -15266,3 +15266,37 @@ Spec E2E nuevo del check-in, script de `analyzeIntakeDays` y release gate.
 Una suma sobre una comida propia sin plato del catálogo cambia lo pendiente, pero en menús posteriores manda el promedio de lo que se registre.
 ### Verificación
 `scripts/validate-intake-analysis.mjs` y `tests/e2e/checkin-mejoras.spec.js`: 320/390/1280 px, aceptar, descartar (27 y 28 días), repartir la cena, en meta y con pocos días.
+
+## REQ-414 - Entreno: la rutina se ajusta a lo que cumples
+
+**Estado: implementado (2026-12-24).** Depende de REQ-410. Tabla de señales: `docs/plan-from-history.md`.
+
+### Origen
+Jonathan, 2026-11-16: las rutinas también se generan desde el histórico y lo que la persona puede cumplir.
+### Problema
+El plan sale de lo declarado. Si entrena 3 de 5 días, siempre sustituye un ejercicio u omite otro, el plan siguiente repite lo mismo.
+### Causa raíz
+`trainingExpectedWeeks()` (`app/index.html:13701`) solo lee preferencias; `originalExerciseSlug`, `status:"skipped"` y `weeklyCheckinStats()` (`:17879`) no alimentan nada.
+### Objetivo
+Proponer hasta tres ajustes de rutina según lo hecho en las últimas 4 semanas.
+### Alcance
+`analyzeTrainingHistory()` pura: sustitución repetida → dejarla fija; ejercicio omitido → cambiarlo o quitarlo; menos del 70 % de sesiones dos semanas → menos días; sesiones parciales o largas → acortar; 90 % y series completas 3 semanas → sumar. En el check-in y en la revisión del plan nuevo. Se aplica a lo pendiente con `weeklyRoutine` o los días del perfil.
+### Fuera de alcance
+Cargas (REQ-409), deporte, historial.
+### Riesgos
+Recortar tras una semana atípica; sumar en modo suave (no se ofrece).
+### Criterios de aceptación
+Sentadilla cambiada por prensa 2 de 3 veces: se propone dejar la prensa y, al aceptar, queda en las sesiones pendientes y en el plan nuevo. 3 de 5 días dos semanas: se propone rutina de 3 días. Nada cambia sin aceptar; lo descartado no vuelve en 28 días.
+### Verificación sugerida
+Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.spec.js`.
+### Implementación
+`js/training-routine.js`: `analyzeTrainingHistory()`, `improvementKey()` y `HISTORY_RULES`. `app/index.html`: `trainingHistoryDays()` arma ventanas de 7 días hasta ayer; `routineSessionsWithChange()` calcula la sesión con el cambio y la pasa por `FITBUD_TRAINING_ROUTINE.validate()`, así que una propuesta que no cabe en recursos, limitaciones o tiempo no se muestra; `trainingProposals()`, `trainingInsightsHtml()` y `answerTrainingImprovement()`. Solo los días cambiados entran en `weeklyRoutine`. Los días del perfil cambian con `saveTrainingDays()`, con versión del plan desde mañana. `improvedRoutineIds()` lleva los cambios aceptados a `carriedStrengthRoutine()` (REQ-410). PWA v286.
+### Decisiones
+- «3 de 5» cuenta las sesiones previstas, no los días elegidos en Perfil: hay repartos con un día de descanso entre los elegidos.
+- `weeklyRoutine.source: "history"` marca la rutina armada solo con estas sugerencias. Al cambiar los días, esa se rehace; una acordada con el coach se conserva.
+- «Volver al plan sugerido» deshace también los ejercicios aceptados.
+- Sumar un ejercicio lo pone en una sola sesión, la más corta.
+### Límites
+Una sesión ajustada usa la dosis base de `weeklyRoutine`: no cambia de esfuerzo por fase, igual que la rutina acordada con el coach. Los cambios hechos antes de empezar (editar la rutina del día) no cuentan como sustitución.
+### Verificación
+`scripts/validate-training-history.mjs` (cada señal, mínimos, modo suave, mejora frente a recorte), `tests/e2e/checkin-rutina.spec.js` (320/390/1280 px, aceptar, descartar, 3 de 5 días, sumar, error al guardar, plan nuevo) y `rutina-plan-nuevo.spec.js`.

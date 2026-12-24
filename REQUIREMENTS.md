@@ -2347,26 +2347,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-414 - Entreno: la rutina se ajusta a lo que cumples
 
-**Estado: pendiente.** Depende de REQ-410. Tabla de señales: `docs/plan-from-history.md`.
-
-### Origen
-Jonathan, 2026-11-16: las rutinas también se generan desde el histórico y lo que la persona puede cumplir.
-### Problema
-El plan sale de lo declarado. Si entrena 3 de 5 días, siempre sustituye un ejercicio u omite otro, el plan siguiente repite lo mismo.
-### Causa raíz
-`trainingExpectedWeeks()` (`app/index.html:13701`) solo lee preferencias; `originalExerciseSlug`, `status:"skipped"` y `weeklyCheckinStats()` (`:17879`) no alimentan nada.
-### Objetivo
-Proponer hasta tres ajustes de rutina según lo hecho en las últimas 4 semanas.
-### Alcance
-`analyzeTrainingHistory()` pura: sustitución repetida → dejarla fija; ejercicio omitido → cambiarlo o quitarlo; menos del 70 % de sesiones dos semanas → menos días; sesiones parciales o largas → acortar; 90 % y series completas 3 semanas → sumar. En el check-in y en la revisión del plan nuevo. Se aplica a lo pendiente con `weeklyRoutine` o los días del perfil.
-### Fuera de alcance
-Cargas (REQ-409), deporte, historial.
-### Riesgos
-Recortar tras una semana atípica; sumar en modo suave (no se ofrece).
-### Criterios de aceptación
-Sentadilla cambiada por prensa 2 de 3 veces: se propone dejar la prensa y, al aceptar, queda en las sesiones pendientes y en el plan nuevo. 3 de 5 días dos semanas: se propone rutina de 3 días. Nada cambia sin aceptar; lo descartado no vuelve en 28 días.
-### Verificación sugerida
-Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.spec.js`.
+**Estado: implementado.** «Lo que vimos en tus entrenos» (check-in semanal y aviso del plan nuevo) propone hasta 3 ajustes según las últimas 4 semanas: menos días, sesiones más cortas, cambiar o quitar lo que se omite, fijar una sustitución repetida o sumar un ejercicio o un día. `analyzeTrainingHistory()` es pura; se aplica al aceptar con `weeklyRoutine` o los días del perfil (desde mañana), respetando recursos, limitaciones y modo suave. Lo respondido no vuelve en 28 días (`trainingImprovements`) y lo aceptado pasa al plan nuevo. PWA v286. ✓ `validate-training-history.mjs`, `checkin-rutina.spec.js`, `rutina-plan-nuevo.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-415 - Hoy: «Plan de hoy» como lista con avance del día
 
