@@ -2,7 +2,7 @@
 // repetición. Con historial, cada ejercicio muestra y precarga lo que toca hoy;
 // sin historial no se inventa un número; en descarga no sube.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, completeTimedBlock } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, startGuidedSession, completeTimedBlock } from "./helpers.js";
 
 // La sesión de hoy depende del día de la semana (y algunos días no hay fuerza):
 // se fija un lunes, que en el plan por defecto abre con press de banca 6-10.
@@ -10,7 +10,8 @@ const MONDAY = new Date(2026, 11, 7, 10, 0, 0);
 
 async function boot(page, context, history) {
   await page.clock.setFixedTime(MONDAY);
-  await installMocks(context);
+  // Plan y días de entreno se anclan a ese lunes: por defecto salen de la fecha real.
+  await installMocks(context, { prefs: completePrefs({ planStartDate: "2026-12-07", planEndDate: "2027-02-14", trainingDays: [1, 2, 4, 5] }) });
   await seedLoggedInUser(page);
   await autoDismissNudges(page);
   const errors = collectConsoleErrors(page);

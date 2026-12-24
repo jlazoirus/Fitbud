@@ -4714,7 +4714,7 @@ async function saveOnboarding(){
   const calendarChanged=durationChanged||previous.planStartDate!==planStartDate||previous.planEndDate!==planEndDate;
   // REQ-404: el primer onboarding empieza registrando lo que come, sin menú.
   // Un ciclo nuevo solo repite el periodo si no hay 3 días completos en los últimos 28.
-  const intakeStarts=firstCycle||(newCycle&&!!nutritionIntakeState(previous)
+  const intakeStarts=firstCycle||(newCycle&&!!nutritionIntakeState(previous)&&nutritionIntakeState(previous).source!=="history"
     &&intakeCompleteDaysBetween(addDays(todayStr(),-28),todayStr()).length<INTAKE_RULES.minDays);
   const prefs={...previous,
     profileSchemaVersion:PROFILE_SCHEMA_VERSION,
@@ -5449,8 +5449,35 @@ function nutritionIntakeProgress(prefs){
   else if(capped)stage=complete?"ready":"empty";
   return {state:s,days,complete,todayComplete,goal,dayNum,capped,stage,label:`Día ${dayNum} de ${goal}`};
 }
+// REQ-411: una cuenta sin periodo (existente, o que prefirió un menú ya) usa sus
+// últimos 28 días como resumen. No abre un periodo ni bloquea el menú vigente.
+const INTAKE_HISTORY_DAYS=28;
+function intakeHistoryDays(){
+  const s=nutritionIntakeState();
+  if(!S||!S.days||s&&s.status!=="skipped")return [];
+  return intakeCompleteDaysBetween(addDays(todayStr(),-INTAKE_HISTORY_DAYS),todayStr());
+}
+function intakeHistoryOffered(){
+  const snoozed=profile&&profile.prefs&&profile.prefs.intakeHistorySnoozedAt;
+  if(validYmd(snoozed)&&todayStr()<addDays(snoozed,INTAKE_HISTORY_DAYS))return false;
+  return intakeHistoryDays().length>=INTAKE_RULES.minDays;
+}
+function intakeHistoryCardHtml(ds){
+  if(ds!==todayStr()||!intakeHistoryOffered())return "";
+  return `<section class="nutrition-week nutrition-history" aria-labelledby="nutritionHistoryTitle">
+    <h2 id="nutritionHistoryTitle">Ya sabemos cómo comes</h2>
+    <p>Mira tu resumen y arma tu menú con lo que ya haces.</p>
+    <div class="menu-suggestion-actions"><button type="button" class="btn" onclick="openNutritionIntakeReview()">Ver mi resumen</button><button type="button" class="btn" onclick="snoozeIntakeHistory()">Ahora no</button></div>
+  </section>`;
+}
+async function snoozeIntakeHistory(){
+  const result=await saveProfilePrefs({...profile.prefs,intakeHistorySnoozedAt:todayStr()},{skipPlanVersion:true});
+  if(result&&result.error){toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return;}
+  trackEvent("nutrition_intake",{action:"skipped",source:"history"});
+  render();
+}
 async function saveNutritionIntake(patch){
-  const s=nutritionIntakeState();if(!s)return false;
+  const s=nutritionIntakeState()||(patch.source==="history"?{version:1,cycle:cycleNumber()}:null);if(!s)return false;
   const result=await saveProfilePrefs({...profile.prefs,nutritionIntake:{...s,...patch}},{skipPlanVersion:true});
   if(result&&result.error){toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return false;}
   return true;
@@ -5525,9 +5552,11 @@ function intakeChangeText(change,slot){
   return `En «${dish}», ${grams>0||factor>1?"suma":"reduce"} ${amount} (${delta.kcal>0?"+":""}${delta.kcal} kcal).`;
 }
 async function openNutritionIntakeReview(){
-  const pr=nutritionIntakeProgress();if(!pr||!pr.complete)return;
+  const history=intakeHistoryDays();
+  const fromHistory=history.length>=INTAKE_RULES.minDays;
+  const pr=fromHistory?{state:{},days:history,complete:history.length}:nutritionIntakeProgress();if(!pr||!pr.complete)return;
   const owner=uid();
-  if(pr.state.status!=="review"&&!await saveNutritionIntake({status:"review"}))return;
+  if(!fromHistory&&pr.state.status!=="review"&&!await saveNutritionIntake({status:"review"}))return;
   if(uid()!==owner)return;
   const prefs=profile.prefs,target=effectiveDayTarget(),slots=mealSlotsForPrefs(prefs);
   const summary=FITBUD_NUTRITION_DOMAIN.analyzeIntakeDays(nutritionIntakeHistory(pr.days),target,slots,{prefs,catalog:DB});
@@ -5537,7 +5566,7 @@ async function openNutritionIntakeReview(){
   const sameChange=(a,b)=>a&&["slot","type","dish","ingredient","grams","factor","replacement"].every(key=>a[key]===b[key]);
   trackEvent("nutrition_intake",{action:"review",count:pr.complete});
   modal(`<h3>Así comes</h3>
-    <p class="muted">Promedio de ${pr.complete} día${pr.complete===1?"":"s"} de registros.</p>
+    <p class="muted">Promedio de ${pr.complete} día${pr.complete===1?"":"s"} de registros${fromHistory?" en las últimas 4 semanas":""}.</p>
     <ul>${Object.keys(labels).map(key=>`<li>${labels[key]}: <b>${summary.average[key]} ${unit(key)}</b> · meta ${Math.round(target[key])} ${unit(key)}</li>`).join("")}</ul>
     <h4>Por comida</h4>
     <ul>${summary.bySlot.map(slot=>`<li><b>${esc(slot.label)}</b>: ${slot.average.kcal} kcal · ${slot.average.p} g de proteína
@@ -5556,7 +5585,7 @@ async function openNutritionIntakeReview(){
     if(uid()!==owner)return;
     button.disabled=true;
     const selected=summary.changes.filter((_,i)=>$(`input[name="intake-change-${i}"]:checked`)?.value==="accept");
-    await finishNutritionIntake("done",selected);
+    await finishNutritionIntake("done",selected,fromHistory?pr.complete:0);
     button.disabled=false;
   });
   render();
@@ -5567,12 +5596,13 @@ function askSkipNutritionIntake(){
     <button class="btn btn-accent" style="width:100%" onclick="finishNutritionIntake('skipped')">Sí, prepararlo</button>
     <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Seguir registrando</button>`);
 }
-async function finishNutritionIntake(status,accepted){
+async function finishNutritionIntake(status,accepted,historyCount){
   const pr=nutritionIntakeProgress();
   const owner=uid();
-  if(!await saveNutritionIntake({status,endedAt:todayStr(),...(accepted?{accepted}:{})})||uid()!==owner)return;
+  const fromHistory=historyCount>0?{source:"history",startedAt:addDays(todayStr(),-INTAKE_HISTORY_DAYS),firstMenuAt:null}:{};
+  if(!await saveNutritionIntake({status,endedAt:todayStr(),...fromHistory,...(accepted?{accepted}:{})})||uid()!==owner)return;
   closeModal();
-  trackEvent("nutrition_intake",{action:status,count:pr?pr.complete:0});
+  trackEvent("nutrition_intake",{action:status,count:historyCount||(pr?pr.complete:0)});
   current=clampDate(todayStr());
   render();
   await aiGenerateWeek();
@@ -6501,6 +6531,7 @@ function renderNutrition(){
   ${dayHeaderNav(ds)}
   ${section("nut.macros","Macros del día",heroDash(ds,{compact:"always"})+`<div class="muted small">${dbStatusNote()}</div>`)}
   ${nutritionUpdateHtml()}
+  ${intakeHistoryCardHtml(ds)}
   ${nutritionWeekHtml(ds)}
   ${registerHtml}
   ${section("nut.plan","Comidas del día",
@@ -14582,7 +14613,8 @@ function intakeFirstMenuHabits(){
   const s=nutritionIntakeState(),today=todayStr();
   const last=addDays(s.startedAt,INTAKE_RULES.maxDays-1);
   let end=s.endedAt&&s.endedAt<last?s.endedAt:last;if(end>today)end=today;
-  const days=intakeCompleteDaysBetween(s.startedAt,end);
+  // REQ-411: desde el historial, la ventana son siempre los últimos 28 días.
+  const days=s.source==="history"?intakeCompleteDaysBetween(addDays(today,-INTAKE_HISTORY_DAYS),today):intakeCompleteDaysBetween(s.startedAt,end);
   if(!days.length)return null;
   const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake"});
   return {...nd.applyIntakeChanges(learned,s.accepted),loggedDays:learned.loggedDays,qualifiedDays:learned.qualifiedDays,intake:true};
@@ -15631,7 +15663,7 @@ async function generateOneDay(ds,coachRequest){
   const habitNames=new Set(habits?Object.values(habits).map(h=>coachKey(h.nombre)):[]);
   const recent=[...recentMealNames(ds,5),...((coachRequest&&coachRequest.draftDays)||[]).flatMap(d=>(d.comidas||[]).map(c=>c.nombre))].filter(n=>!habitNames.has(coachKey(n)));
   const habitList=habits?Object.entries(habits).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,h])=>`${slot}: ${h.nombre}`):[];
-  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?"en sus primeros días registrados":"en los días que cumplió su meta"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?(nutritionIntakeState().source==="history"?"en sus últimos días registrados":"en sus primeros días registrados"):"en los días que cumplió su meta"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
   const lp=(profile&&profile.prefs&&profile.prefs.learnedPatterns)||null;
   const learnedLine=lp&&lp.topIngredients&&lp.topIngredients.length?`\nEl usuario suele disfrutar ingredientes como: ${lp.topIngredients.join(", ")}. Incorpóralos cuando encajen con las metas.`:"";
   const likesLine=coachLikesLine(prefs);

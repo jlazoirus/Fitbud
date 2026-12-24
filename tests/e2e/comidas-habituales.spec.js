@@ -35,12 +35,12 @@ async function boot(page,context,opts={}){
   const prompts=[],errors=collectConsoleErrors(page);
   page.on("request",r=>{if(r.url().includes("/api/claude")){try{prompts.push(JSON.stringify(r.postDataJSON()));}catch(_){prompts.push("");}}});
   const prefs=completePrefs({planStartDate:daysFromToday(-8),planDurationWeeks:4,planEndDate:daysFromToday(19),diet:["omnivoro"],...opts.prefs});
-  await installMocks(context,{prefs,tables:{dishes:{rows:dishes},dish_ingredients:{rows:lines},day_log:{rows:opts.days||[]},plan_versions:{rows:[]}}});
+  const mocks=await installMocks(context,{prefs,tables:{dishes:{rows:dishes},dish_ingredients:{rows:lines},day_log:{rows:opts.days||[]},plan_versions:{rows:[]}}});
   await seedLoggedInUser(page);await autoDismissNudges(page);await gotoApp(page);
   await expect.poll(()=>page.evaluate(()=>nutritionReadyUser===uid()&&!_authBusy&&DB.loaded)).toBe(true);
   // Sin coach: la semana sale del motor local del catálogo.
   if(opts.offlineCoach)await page.evaluate(()=>{window.aiAvailable=()=>false;});
-  return{prompts,errors};
+  return{...mocks,prompts,errors};
 }
 async function prepareWeek(page){
   await page.locator('[data-tab="nutricion"]').click();
@@ -105,4 +105,72 @@ test("una restricción nueva manda sobre el desayuno habitual",async({page,conte
   expect(await page.evaluate(()=>window._genWeek.daysData.every(d=>!(d.comidas.find(c=>c.slot_id==="desayuno")||{}).habit))).toBe(true);
   expect(await page.evaluate(()=>window._genWeek.daysData.every(d=>(d.comidas.find(c=>c.slot_id==="cena")||{}).nombre==="Pollo con arroz y brócoli"))).toBe(true);
   expect(prompts).toEqual([]);expect(errors).toEqual([]);
+});
+
+// ── REQ-411: cuentas con historial ven «Así comes» sin pasar por el periodo ──
+const lastPrefs=calls=>{const row=calls.filter(c=>c.table==="profiles"&&c.method==="POST").at(-1).payload;return(Array.isArray(row)?row[0]:row).prefs;};
+// Tres días completos (2 comidas, ≥40 % de la meta) lejos de la meta de macros.
+// Menú y registros guardados (los días vacíos que crea la vista no cuentan).
+const menuOf=()=>JSON.stringify(Object.entries(S.days).map(([d,st])=>[d,Object.entries(st.meals||{}).filter(([,m])=>m.ovr||m.done)]).filter(([,m])=>m.length));
+const threeDays=()=>[0,1,2].map(i=>row(daysFromToday(-(i+2)),{desayuno:eaten(i<2?106:101,500,15,60,15),almuerzo:eaten(103,700,40,80,20)}));
+
+for(const [width,skipped] of [[320,false],[390,true],[1280,false]])test(`REQ-411: con 3 días completos ofrece el resumen y arma el menú desde ellos (${width}px${skipped?", periodo saltado":""})`,async({page,context})=>{
+  await page.setViewportSize({width,height:900});
+  const prefs=skipped?{nutritionIntake:{version:1,status:"skipped",startedAt:daysFromToday(-8),endedAt:daysFromToday(-8),cycle:1}}:{};
+  const {calls,prompts,errors}=await boot(page,context,{days:threeDays(),prefs,offlineCoach:true});
+  await page.locator('[data-tab="nutricion"]').click();
+  const card=page.locator(".nutrition-history");
+  await expect(card).toContainText("Ya sabemos cómo comes");
+  // No abre un periodo ni quita el menú vigente ni su acción.
+  expect(await page.evaluate(()=>nutritionIntakeActive())).toBe(false);
+  await expect(page.locator(".nutrition-week").getByRole("button",{name:"Preparar mi semana",exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const before=await page.evaluate(menuOf);
+  await card.getByRole("button",{name:"Ver mi resumen"}).click();
+  const review=page.getByRole("dialog",{name:"Así comes"});
+  await expect(review).toContainText("Promedio de 3 días de registros en las últimas 4 semanas");
+  await expect(review).toContainText("Avena con palta");
+  // Mirar el resumen no cambia nada: ni estado ni menú.
+  expect(await page.evaluate(()=>nutritionIntakeActive())).toBe(false);
+  await review.getByRole("button",{name:"Preparar mi menú"}).click();
+  await expect(page.locator('#genwOut button[onclick="applyWeekPlan()"]')).toBeVisible();
+  expect(lastPrefs(calls).nutritionIntake).toMatchObject({version:1,status:"done",source:"history",firstMenuAt:null});
+  expect(await page.evaluate(menuOf)).toBe(before);
+  const week=await page.evaluate(()=>window._genWeek.daysData.map(d=>Object.fromEntries(d.comidas.map(c=>[c.slot_id,c.nombre]))));
+  expect(week.length).toBeGreaterThan(0);
+  expect(new Set(week.map(d=>d.desayuno))).toEqual(new Set(["Avena con palta"]));
+  expect(new Set(week.map(d=>d.almuerzo))).toEqual(new Set(["Pollo con arroz y brócoli"]));
+  await page.locator('#genwOut button[onclick="applyWeekPlan()"]').click();
+  await expect.poll(()=>lastPrefs(calls).nutritionIntake.firstMenuAt).toBe(daysFromToday(0));
+  await expect(card).toHaveCount(0);
+  expect(prompts).toEqual([]);expect(errors).toEqual([]);
+});
+
+test("REQ-411: «Ahora no» oculta la tarjeta 28 días",async({page,context})=>{
+  const {calls,errors}=await boot(page,context,{days:threeDays()});
+  await page.locator('[data-tab="nutricion"]').click();
+  const card=page.locator(".nutrition-history");
+  await card.getByRole("button",{name:"Ahora no"}).click();
+  await expect(card).toHaveCount(0);
+  expect(lastPrefs(calls).intakeHistorySnoozedAt).toBe(daysFromToday(0));
+  expect(lastPrefs(calls).nutritionIntake).toBeUndefined();
+  const offeredAfter=n=>page.evaluate(d=>{profile.prefs.intakeHistorySnoozedAt=addDays(todayStr(),-d);return intakeHistoryOffered();},n);
+  expect(await offeredAfter(27)).toBe(false);
+  expect(await offeredAfter(28)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("REQ-411: sin historial suficiente, viejo o con un periodo propio no se ofrece",async({page,context})=>{
+  const {errors}=await boot(page,context,{days:[...threeDays().slice(0,2),row(daysFromToday(-30),{desayuno:eaten(106,500,15,60,15),almuerzo:eaten(103,700,40,80,20)})]});
+  await page.locator('[data-tab="nutricion"]').click();
+  await expect(page.locator(".nutrition-week").getByRole("button",{name:"Preparar mi semana",exact:true})).toBeVisible();
+  await expect(page.locator(".nutrition-history")).toHaveCount(0);
+  const offered=await page.evaluate(()=>{
+    S.days[addDays(todayStr(),-1)]=structuredClone(S.days[addDays(todayStr(),-2)]);
+    const out=[intakeHistoryOffered()];
+    for(const status of ["observing","review","done"]){profile.prefs.nutritionIntake={version:1,status,startedAt:addDays(todayStr(),-3),cycle:1};out.push(intakeHistoryOffered());}
+    return out;
+  });
+  expect(offered).toEqual([true,false,false,false]);
+  expect(errors).toEqual([]);
 });

@@ -2,7 +2,7 @@
 
 Solicitud de Jonathan del 16 de noviembre de 2026, al cerrar las decisiones de REQ-404: «Las cuentas existentes no pasan por el periodo, pero necesitamos que las dietas y rutinas también se generen en base al histórico de lo que come y que puede cumplir, con sugerencias de mejoras».
 
-Estado: requerimientos pendientes. Orden: REQ-411 → 412 → 413 en nutrición (después de REQ-407) y REQ-414 en entreno (después de REQ-410).
+Estado: REQ-411 implementado (2026-12-24); REQ-412 a REQ-414 pendientes. Orden: REQ-411 → 412 → 413 en nutrición (después de REQ-407) y REQ-414 en entreno (después de REQ-410).
 
 ## Idea
 

@@ -15178,3 +15178,30 @@ Detalle historico: `docs/requirements-history.md` (buscar `## REQ-245`).
 **Estado: implementado.** "Sustituir" solo propone ejercicios con el mismo músculo principal (`FITBUD_EXERCISE_SUBSTITUTION`, `exercise-catalog.js`): sustitutos directos primero y luego el resto del catálogo; el modal dice qué músculo conserva. Prueba: `scripts/validate-exercises.mjs`, `tests/e2e/entreno.spec.js`.
 
 Detalle historico: `docs/requirements-history.md` (buscar `## REQ-247`).
+
+## REQ-411 - Nutrición: cuentas con historial ven «Así comes» sin periodo
+
+**Estado: implementado (2026-12-24).** Serie REQ-411→413, tras REQ-407. Diseño: `docs/plan-from-history.md`.
+
+### Origen
+Jonathan, 2026-11-16: las cuentas existentes no pasan por el periodo, pero su dieta también debe salir de lo que comen.
+### Problema
+Quien ya tiene historial sigue recibiendo un menú de catálogo y nunca ve su resumen.
+### Causa raíz
+REQ-404..407 solo se activan con `nutritionIntake` de una cuenta nueva.
+### Objetivo
+Con historial suficiente, ofrecer el resumen y preparar el menú desde lo que ya come.
+### Alcance
+Cuenta sin periodo y con 3 días completos en los últimos 28: tarjeta única en Nutrición que abre «Así comes» (REQ-405) con esos días. Al aceptar, el menú siguiente usa el modo `intake` sobre 28 días. «Ahora no» la oculta 28 días.
+### Fuera de alcance
+Forzar el periodo; cambiar el menú vigente sin que el usuario prepare otro.
+### Riesgos
+Historial viejo o parcial que no representa cómo come hoy.
+### Criterios de aceptación
+Cuenta existente con 3 días completos: ve la tarjeta una vez; al aceptar, el menú nuevo trae sus platos repetidos. Con menos historial no cambia nada. El menú vigente no se toca.
+### Verificación sugerida
+`comidas-habituales.spec.js`, `nutricion-continuidad.spec.js` y release gate.
+### Implementación
+`app/index.html`: `intakeHistoryDays()` devuelve los días completos de los últimos 28 solo si la cuenta no tiene periodo o lo saltó; `intakeHistoryCardHtml()` pinta la tarjeta sobre la semana de Nutrición, solo en el día de hoy. `openNutritionIntakeReview()` usa esos días sin pasar por el estado `review`, así que mirar el resumen no apaga el menú ni la preparación automática. «Preparar mi menú» guarda `nutritionIntake:{status:"done",source:"history"}` y abre la revisión de la semana; hasta aplicarla, los hábitos salen de la ventana móvil de 28 días con los cambios aceptados encima, y después vuelve a mandar REQ-360. Un ciclo nuevo de estas cuentas no abre el periodo de primeros días. PWA v283.
+### Verificación
+`tests/e2e/comidas-habituales.spec.js`: tarjeta y menú a 320/390/1280 px, periodo saltado, «Ahora no» (27 y 28 días), historial corto o viejo y cuentas con periodo. Regresiones: `primeros-dias`, `primer-menu-habitos`, `nutricion-continuidad`.

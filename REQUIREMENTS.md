@@ -2335,26 +2335,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-411 - Nutrición: cuentas con historial ven «Así comes» sin periodo
 
-**Estado: pendiente.** Serie REQ-411→413, tras REQ-407. Diseño: `docs/plan-from-history.md`.
-
-### Origen
-Jonathan, 2026-11-16: las cuentas existentes no pasan por el periodo, pero su dieta también debe salir de lo que comen.
-### Problema
-Quien ya tiene historial sigue recibiendo un menú de catálogo y nunca ve su resumen.
-### Causa raíz
-REQ-404..407 solo se activan con `nutritionIntake` de una cuenta nueva.
-### Objetivo
-Con historial suficiente, ofrecer el resumen y preparar el menú desde lo que ya come.
-### Alcance
-Cuenta sin periodo y con 3 días completos en los últimos 28: tarjeta única en Nutrición que abre «Así comes» (REQ-405) con esos días. Al aceptar, el menú siguiente usa el modo `intake` sobre 28 días. «Ahora no» la oculta 28 días.
-### Fuera de alcance
-Forzar el periodo; cambiar el menú vigente sin que el usuario prepare otro.
-### Riesgos
-Historial viejo o parcial que no representa cómo come hoy.
-### Criterios de aceptación
-Cuenta existente con 3 días completos: ve la tarjeta una vez; al aceptar, el menú nuevo trae sus platos repetidos. Con menos historial no cambia nada. El menú vigente no se toca.
-### Verificación sugerida
-`comidas-habituales.spec.js`, `nutricion-continuidad.spec.js` y release gate.
+**Estado: implementado.** Una cuenta sin periodo (existente, o que prefirió un menú ya) con 3 días completos en los últimos 28 ve en Nutrición «Ya sabemos cómo comes»: abre «Así comes» con esos días y, al aceptar, el menú siguiente sale en modo `intake` con ventana de 28 días (`nutritionIntake.source:"history"`). No abre periodo ni toca el menú vigente; «Ahora no» la oculta 28 días (`intakeHistorySnoozedAt`). PWA v283. ✓ `comidas-habituales.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-412 - Nutrición: el menú aprende de lo que cumples
 

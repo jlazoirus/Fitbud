@@ -226,3 +226,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Segundo commit del pedido (REQ-425 fue `5890a24`). «Eliminar registro» en «···» de una comida registrada, con confirmación, «Eliminar y no la haré hoy» y «Deshacer» en el aviso (`toast()` admite `action`). `revertMealState()` sale de `revertMeal()` sin cambiar su comportamiento. SW v282.
 - Verificación: `comida-tarjeta.spec.js` (2 casos nuevos), `nutricion`, `hoy-semana`, `sustitucion`, `textos`; detector impeccable y `validate-css-tokens` limpios.
 - Aprendizaje: `registro-extra-visible.spec.js` escribe en `/Users/jonathan/.fitbros/qa-archive/req-330` y falla fuera del Mac (ENOENT), no por la app.
+
+### 2026-12-24T14:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-411
+- Pedido directo de Jonathan: implementar la serie REQ-411..414, un commit por REQ, en `main` con lock. Antes: PR #150 fusionado y `main` local alineado (el commit local paralelo de REQ-410 quedó en `respaldo/req-410-local`).
+- «Ya sabemos cómo comes» en Nutrición; `nutritionIntake.source:"history"` no activa el periodo. SW v283.
+- Aprendizaje: `render` crea días vacíos en `S.days`; para probar que el menú no cambió hay que comparar solo comidas con `ovr` o `done`.
