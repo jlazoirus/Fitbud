@@ -15234,3 +15234,35 @@ Avena saltada 3 de 4 desayunos no vuelve la semana siguiente; el pan con huevo q
 Los reemplazos anteriores a esta versión sobre un menú aplicado no guardaron qué se había sugerido: no cuentan para la pausa, pero sí para los hábitos.
 ### Verificación
 `scripts/validate-habitual-meals.mjs` (umbrales, reemplazo, pausa levantada, franja sin otra opción) y `tests/e2e/comidas-habituales.spec.js` a 320/390/1280 px con motor local y coach simulado, `ovr.suggested`, elegir a mano y plato vetado.
+
+## REQ-413 - Nutrición: sugerencias de mejora en el check-in semanal
+
+**Estado: implementado (2026-12-24).** Depende de REQ-412. Reglas: `docs/plan-from-history.md`.
+
+### Origen
+Jonathan, 2026-11-16: el historial debe traer sugerencias de mejoras.
+### Problema
+Tras el primer resumen, nadie vuelve a proponer cambios sobre lo que la persona come.
+### Causa raíz
+El check-in (`openWeeklyCheckin()`) solo ajusta metas; no lee las comidas registradas.
+### Objetivo
+Cada semana, hasta dos mejoras concretas sobre sus comidas, que acepta o descarta.
+### Alcance
+Bloque «Tu comida esta semana»: `analyzeIntakeDays()` sobre 14 días con 3 completos. Tipos de REQ-405 más `drop` (franja saltada la mitad de los días: repartirla). Aceptar cambia lo pendiente; «Ahora no» dura 28 días. Siempre una línea de lo que va bien.
+### Fuera de alcance
+Cambiar metas, avisos push, redacción del coach.
+### Riesgos
+Alargar el check-in; insistir con lo descartado.
+### Criterios de aceptación
+Con proteína baja 14 días aparece un `add` sobre una comida suya; aceptarlo cambia las comidas pendientes. Lo descartado no vuelve en 28 días. Con días en meta no hay sugerencias.
+### Verificación sugerida
+Spec E2E nuevo del check-in, script de `analyzeIntakeDays` y release gate.
+### Implementación
+`js/nutrition-domain.js`: `analyzeIntakeDays()` acepta `{drop,skip,max}`; `drop` solo cuenta días en que la franja existía, pide más de 2 comidas y nunca convive con un `fill` de la misma franja; `improveMealEntry()` aplica `add` y `portion` a una comida pendiente del mismo plato. Un suplemento en polvo ya no se propone sobre un almuerzo o una cena (también en «Así comes»). `js/nutrition-pure.js`: `mealSlotTemplate(prefs)` respeta `mealSlotIds`, las franjas que quedan tras repartir una; si no calza con `mealCount`, vale la plantilla. `app/index.html`: `weeklyFoodSummary()`, `weeklyFoodHtml()`, `answerFoodImprovement()` y `applyFoodImprovement()`, que fija la comida cambiada, conserva los demás platos y ajusta sus porciones con `finalizeDayWithGate()`. No toca lo registrado, saltado o elegido a mano. Lo aceptado también entra en la generación siguiente. `drop` guarda el perfil con vigencia desde mañana y vuelve a anclar los días futuros. PWA v285.
+### Decisiones
+- La clave de lo respondido es tipo y franja: descartar «suma X al almuerzo» también calla otras sumas al almuerzo durante 28 días.
+- Si ningún menú pendiente trae el plato, se dice que se tendrá en cuenta en el próximo.
+### Límites
+Una suma sobre una comida propia sin plato del catálogo cambia lo pendiente, pero en menús posteriores manda el promedio de lo que se registre.
+### Verificación
+`scripts/validate-intake-analysis.mjs` y `tests/e2e/checkin-mejoras.spec.js`: 320/390/1280 px, aceptar, descartar (27 y 28 días), repartir la cena, en meta y con pocos días.

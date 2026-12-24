@@ -235,3 +235,7 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 ### 2026-12-24T15:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-412
 - El menú repite lo que se cumple y pausa por franja lo que se salta o reemplaza. SW v284, `COACH_PROMPT_VERSION=17`.
 - Aprendizaje: reemplazar una comida del menú aplicado borraba qué se había sugerido; ahora queda en `ovr.suggested`. Cualquier ruta nueva que escriba `userSet:true` debe pasar por `keepSuggestedMeal()`.
+
+### 2026-12-24T16:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-413
+- Mejoras de comida en el check-in semanal; `prefs.mealImprovements` y `prefs.mealSlotIds`. SW v285.
+- Aprendizaje: las franjas salían solo de `mealCount`, así que no se podía quitar la cena; usar `mealSlotTemplate(prefs)`. Los días futuros quedan anclados a su `planVersionId`: un cambio de franjas exige soltarlo.

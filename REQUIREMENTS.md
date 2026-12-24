@@ -2343,26 +2343,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-413 - Nutrición: sugerencias de mejora en el check-in semanal
 
-**Estado: pendiente.** Depende de REQ-412. Reglas: `docs/plan-from-history.md`.
-
-### Origen
-Jonathan, 2026-11-16: el historial debe traer sugerencias de mejoras.
-### Problema
-Tras el primer resumen, nadie vuelve a proponer cambios sobre lo que la persona come.
-### Causa raíz
-El check-in (`openWeeklyCheckin()`) solo ajusta metas; no lee las comidas registradas.
-### Objetivo
-Cada semana, hasta dos mejoras concretas sobre sus comidas, que acepta o descarta.
-### Alcance
-Bloque «Tu comida esta semana»: `analyzeIntakeDays()` sobre 14 días con 3 completos. Tipos de REQ-405 más `drop` (franja saltada la mitad de los días: repartirla). Aceptar cambia lo pendiente; «Ahora no» dura 28 días. Siempre una línea de lo que va bien.
-### Fuera de alcance
-Cambiar metas, avisos push, redacción del coach.
-### Riesgos
-Alargar el check-in; insistir con lo descartado.
-### Criterios de aceptación
-Con proteína baja 14 días aparece un `add` sobre una comida suya; aceptarlo cambia las comidas pendientes. Lo descartado no vuelve en 28 días. Con días en meta no hay sugerencias.
-### Verificación sugerida
-Spec E2E nuevo del check-in, script de `analyzeIntakeDays` y release gate.
+**Estado: implementado.** El check-in muestra «Tu comida esta semana» con una línea de lo que va bien y hasta 2 mejoras sobre las comidas de los últimos 14 días (3 completos): `add`, `portion`, `swap`, `fill` y `drop` (franja sin registro la mitad de los días). Aceptar cambia lo pendiente y los menús siguientes; `drop` reparte esa comida desde mañana (`mealSlotIds`). Lo respondido no vuelve en 28 días (`mealImprovements`) y en meta no se propone nada. PWA v285. ✓ `validate-intake-analysis.mjs`, `checkin-mejoras.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-414 - Entreno: la rutina se ajusta a lo que cumples
 

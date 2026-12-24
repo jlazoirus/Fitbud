@@ -24,6 +24,15 @@
     5:[["desayuno","Desayuno"],["media_manana","Media mañana"],["almuerzo","Almuerzo"],["merienda","Merienda"],["cena","Cena"]],
     6:[["desayuno","Desayuno"],["media_manana","Media mañana"],["almuerzo","Almuerzo"],["merienda","Merienda"],["cena","Cena"],["recena","Recena"]],
   };
+  const MEAL_SLOT_LABELS=new Map(Object.values(MEAL_SLOT_TEMPLATES).flat());
+  // REQ-413: franjas del perfil. mealSlotIds guarda cuáles quedaron cuando el usuario
+  // repartió una comida que no hace; si no calza con mealCount, vale la plantilla.
+  function mealSlotTemplate(prefs){
+    const p=prefs||{},tpl=MEAL_SLOT_TEMPLATES[Math.min(6,Math.max(2,Number.parseInt(p.mealCount,10)||4))];
+    const ids=Array.isArray(p.mealSlotIds)?p.mealSlotIds:[];
+    if(ids.length!==tpl.length||new Set(ids).size!==ids.length||!ids.every(id=>MEAL_SLOT_LABELS.has(id)))return tpl;
+    return ids.map(id=>[id,MEAL_SLOT_LABELS.get(id)]);
+  }
   const BASE_SLOTS=MEAL_SLOT_TEMPLATES[4].map(([id,slot])=>({id,slot}));
 
   // ── Constantes de perfil ────────────────────────────────────────────────────
@@ -309,7 +318,7 @@
   // ── Namespace del módulo ────────────────────────────────────────────────────
   const FITBUD_NUTRITION_PURE={
     // Constantes
-    CYCLE_MENUS,PLAN_DURATION_OPTIONS,CHALLENGE_LABELS,MEAL_SLOT_TEMPLATES,BASE_SLOTS,
+    CYCLE_MENUS,PLAN_DURATION_OPTIONS,CHALLENGE_LABELS,MEAL_SLOT_TEMPLATES,mealSlotTemplate,BASE_SLOTS,
     SPORT_LABELS,STRENGTH_LABELS,PROFILE_SCHEMA_VERSION,PROFILE_REVIEW_DAYS,PROFILE_REVIEW_MS,
     MIN_TRAINING_DAYS,MAX_TRAINING_DAYS,WEEKDAY_OPTIONS,TRAINING_LOCATION_LABELS,
     TRAINING_PRIORITY_LABELS,TRAINING_EXPERIENCE_LABELS,WORKOUT_SPLIT_LABELS,TRAINING_TIME_LABELS,
@@ -341,6 +350,7 @@
   root.PLAN_DURATION_OPTIONS=PLAN_DURATION_OPTIONS;
   root.CHALLENGE_LABELS=CHALLENGE_LABELS;
   root.MEAL_SLOT_TEMPLATES=MEAL_SLOT_TEMPLATES;
+  root.mealSlotTemplate=mealSlotTemplate;
   root.BASE_SLOTS=BASE_SLOTS;
   root.SPORT_LABELS=SPORT_LABELS;
   root.STRENGTH_LABELS=STRENGTH_LABELS;

@@ -82,6 +82,11 @@
     return tpl.map(([id,slot])=>({id,slot}));
   }
 
+  function mealSlotsForProfile(prefs){
+    if(!root.mealSlotTemplate)return mealSlotsForCount(prefs&&prefs.mealCount);
+    return root.mealSlotTemplate(prefs).map(([id,slot])=>({id,slot}));
+  }
+
   // ── Términos de restricción del perfil ─────────────────────────────────────
   // Pura: toma prefs (objeto), no depende de la variable global `profile`.
   // Equivalente a coachHardRestrictions() de index.html.
@@ -488,7 +493,7 @@
     const p=prefs||{};
     const count=Math.min(6,Math.max(2,Number.parseInt(p.mealCount,10)||4));
     const mainIndex=Math.min(Math.max(1,Number.parseInt(p.mainMealIndex,10)||2),count)-1;
-    const slots=mealSlotsForCount(count);
+    const slots=mealSlotsForProfile(p);
     return slots[mainIndex]&&slots[mainIndex].id;
   }
 
@@ -585,7 +590,7 @@
   function mealSlotTargets(dayTarget,prefs,workoutContext){
     const p=prefs||{};
     const count=Math.min(6,Math.max(2,Number.parseInt(p.mealCount,10)||4));
-    const slots=mealSlotsForCount(count);
+    const slots=mealSlotsForProfile(p);
     const mainIndex=Math.min(Math.max(1,Number.parseInt(p.mainMealIndex,10)||2),count)-1;
     return slots.map((slot,index)=>{
       const target={
@@ -773,7 +778,10 @@
     return true;
   }
 
-  function analyzeIntakeDays(history,target,slots,{prefs={},catalog={}}={}){
+  // REQ-413: {drop:true} propone repartir una franja que casi nunca se registra;
+  // skip trae claves improvementKey() ya aceptadas o descartadas; max, el tope.
+  const improvementKey=change=>`${change&&change.type}:${change&&change.slot}`;
+  function analyzeIntakeDays(history,target,slots,{prefs={},catalog={},drop=false,skip=[],max=3}={}){
     const days=Array.isArray(history)?history:[];
     const average={kcal:0,p:0,c:0,f:0};
     days.forEach(day=>addMacros(average,mealMacrosForTotals(day.totals)));
@@ -810,18 +818,27 @@
     const score=delta=>Math.abs(calorieGap)/Math.max(1,tk)+Math.max(0,proteinGap)/Math.max(1,tp)
       -Math.abs(calorieGap-delta.kcal)/Math.max(1,tk)-Math.max(0,proteinGap-delta.p)/Math.max(1,tp);
     const propose=(type,meal,delta,details)=>{
+      if(skip.includes(improvementKey({type,slot:slotIdForMeal(meal)})))return;
       const impact=score(delta);
       if(impact>0||type==="add")candidates.push({type,slot:slotIdForMeal(meal),dish:meal.nombre,delta:roundMacros(delta),...details,impact});
     };
     const maps=catalogMaps(catalog);
+    const dropped=drop&&slots.length>2?bySlot.map(slot=>{
+      const asked=days.filter(day=>!Array.isArray(day.slots)||day.slots.includes(slot.id));
+      return {...slot,asked:asked.length,empty:asked.filter(day=>!(day.meals||[]).some(meal=>slotIdForMeal(meal)===slot.id)).length};
+    }).filter(slot=>slot.asked>=3&&slot.empty*2>=slot.asked&&!skip.includes(improvementKey({type:"drop",slot:slot.id})))
+      .sort((a,b)=>b.empty/b.asked-a.empty/a.asked)[0]:null;
+    if(dropped)candidates.push({type:"drop",slot:dropped.id,impact:0});
     if(tp>0&&average.p<tp*.9&&compatible.length){
-      const meal=[...compatible].sort((a,b)=>mealMacrosForTotals(b).p-mealMacrosForTotals(a).p)[0];
-      const additions=maps.ingredients.filter(ingredient=>ingredient.name&&dietAllowsText(ingredient.name)
+      const meal=compatible.filter(entry=>!skip.includes(improvementKey({type:"add",slot:slotIdForMeal(entry)}))).sort((a,b)=>mealMacrosForTotals(b).p-mealMacrosForTotals(a).p)[0];
+      // Un suplemento en polvo no va sobre un almuerzo o una cena.
+      const plate=meal&&["almuerzo","cena"].includes(slotIdForMeal(meal));
+      const additions=maps.ingredients.filter(ingredient=>ingredient.name&&!(plate&&/polvo|caseina|whey|suplement/.test(solverKey(ingredient.name)))&&dietAllowsText(ingredient.name)
         &&!mealPreferenceConflict({nombre:ingredient.name},prefs,catalog))
         .map(ingredient=>({ingredient,delta:macrosForIngredient(ingredient,50)}))
         .filter(({delta})=>delta.p>=4&&delta.kcal>0)
         .sort((a,b)=>score(b.delta)-score(a.delta));
-      if(additions.length){
+      if(meal&&additions.length){
         const {ingredient,delta}=additions[0];
         propose("add",meal,delta,{ingredient:ingredient.name,ingredientId:ingredient.id,grams:50});
       }
@@ -850,17 +867,47 @@
         propose("swap",repeated,Object.fromEntries(Object.keys(to).map(key=>[key,to[key]-from[key]])),
           {replacement:meal.nombre,replacementSlug:meal.dishSlug});
       });
-      if(slot.missed>=2&&calorieGap>0)meals.forEach(meal=>propose("fill",meal,mealMacrosForTotals(meal),meal.dishSlug?{dishSlug:meal.dishSlug}:{}));
+      if(slot.missed>=2&&calorieGap>0&&!(dropped&&dropped.id===slot.id))meals.forEach(meal=>propose("fill",meal,mealMacrosForTotals(meal),meal.dishSlug?{dishSlug:meal.dishSlug}:{}));
     });
     const types=new Set();
-    const ranked=candidates.sort((a,b)=>(b.type==="add")-(a.type==="add")||b.impact-a.impact);
+    const rank=change=>change.type==="add"?2:change.type==="drop"?1:0;
+    const ranked=candidates.sort((a,b)=>rank(b)-rank(a)||b.impact-a.impact);
     ranked.filter(change=>{
       if(types.has(change.type))return false;
       types.add(change.type);
       return true;
-    }).slice(0,3)
+    }).slice(0,max)
       .sort((a,b)=>b.impact-a.impact).forEach(({impact,...change})=>changes.push(change));
     return {average:roundMacros(average),bySlot,highlight,changes};
+  }
+
+  // REQ-413: aplica una mejora aceptada (add o portion) a una comida pendiente del
+  // mismo plato. Devuelve la comida nueva, o null si no aplica.
+  function improveMealEntry(entry,change){
+    if(!entry||!change||solverKey(entry.nombre)!==solverKey(change.dish))return null;
+    const next={...entry,ingredientes:(entry.ingredientes||[]).map(line=>({...line}))};
+    const shift=(delta,ratio)=>{
+      [["kcal","kcal"],["proteina_g","p"],["carbohidratos_g","c"],["grasa_g","f"]].forEach(([field,key])=>{
+        next[field]=Math.max(0,Math.round(num(entry[field])+num(delta&&delta[key])*ratio));
+      });
+      return next;
+    };
+    const line=next.ingredientes.find(item=>solverKey(item.nombre||item.name)===solverKey(change.ingredient||""));
+    if(change.type==="add"){
+      if(line)line.gramos=Math.round(num(line.gramos)+num(change.grams));
+      else next.ingredientes.push({nombre:change.ingredient,gramos:Math.round(num(change.grams))});
+      return shift(change.delta,1);
+    }
+    if(change.type!=="portion")return null;
+    if(num(change.factor)>0){
+      next.ingredientes.forEach(item=>{item.gramos=Math.round(num(item.gramos)*change.factor);});
+      return shift({kcal:entry.kcal,p:entry.proteina_g,c:entry.carbohidratos_g,f:entry.grasa_g},change.factor-1);
+    }
+    if(!line||!num(change.grams))return null;
+    // Nunca quita más de la mitad de la línea.
+    const grams=Math.max(num(change.grams),-num(line.gramos)/2);
+    line.gramos=Math.round(num(line.gramos)+grams);
+    return shift(change.delta,grams/num(change.grams));
   }
 
   const habitKey=meal=>String(meal&&meal.dishSlug||"").trim()||solverKey(meal&&(meal.nombre||meal.name)||"");
@@ -2101,6 +2148,8 @@
     analyzeIntakeDays,
     learnHabitualMeals,
     pausedSuggestions,
+    improvementKey,
+    improveMealEntry,
     INTAKE_HABIT_RULES,
     applyIntakeChanges,
     applyIntakeAdjustments,

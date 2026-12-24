@@ -948,6 +948,9 @@
   .ci-scale button{flex:1;height:38px;border-radius:var(--r-sm);background:var(--surf3);border:1px solid var(--border-2);color:var(--muted);font-size:13px;font-weight:600;transition:.15s;line-height:1}
   .ci-scale button.sel{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
   .ci-scale-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted2);margin-top:3px}
+  .ci-insights{margin:12px 0 4px}
+  .ci-insights p{margin:4px 0;font-size:14px;overflow-wrap:anywhere}
+  .ci-insight{border-top:1px solid var(--line);padding:10px 0}
   .ci-delta{background:var(--surf3);border-radius:var(--r-md);padding:12px 14px;margin:10px 0}
   .ci-delta .ci-dlab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
   .ci-delta .ci-drow{display:flex;justify-content:space-between;font-size:14px;margin:3px 0}
@@ -2463,7 +2466,7 @@ function effectiveDayTarget(source,ds){
 // Slots reales del día a partir del perfil: cantidad de comidas + sus horarios.
 function mealSlotsForPrefs(prefs){
   const p=migrateProfilePrefs(prefs||{});
-  const tpl=MEAL_SLOT_TEMPLATES[p.mealCount]||MEAL_SLOT_TEMPLATES[4];
+  const tpl=mealSlotTemplate(p);
   const times=normalizedMealTimes(p.mealTimes,p.mealCount);
   return tpl.map(([id,slot],i)=>({id,slot,time:times[i]||null}));
 }
@@ -2528,6 +2531,7 @@ function planSnapshotFields(prefs){
     diet:[...(p.diet||[])],
     mealCount:p.mealCount,
     mealTimes:[...(p.mealTimes||[])],
+    ...(Array.isArray(p.mealSlotIds)?{mealSlotIds:[...p.mealSlotIds]}:{}),
     eatingWindowStart:p.eatingWindowStart||"",
     eatingWindowEnd:p.eatingWindowEnd||"",
     mainMealIndex:p.mainMealIndex,
@@ -2730,7 +2734,11 @@ function weekOf(ds,prefs){
 // si no existe, devuelve slots vacíos compatibles con el flujo anterior.
 function buildDay(ds,prefsOverride){
   const ctx=planContextForDate(ds,prefsOverride);
-  const nutritionDay=!prefsOverride?activeNutritionPlanDay(ds):null;
+  let nutritionDay=!prefsOverride?activeNutritionPlanDay(ds):null;
+  // REQ-413: un menú preparado antes de repartir una comida ya no muestra esa franja.
+  if(nutritionDay&&Array.isArray(ctx.prefs.mealSlotIds)&&ctx.prefs.mealSlotIds.length===ctx.prefs.mealCount){
+    nutritionDay={...nutritionDay,meals:(nutritionDay.meals||[]).filter(m=>ctx.prefs.mealSlotIds.includes(m.slot||m.id))};
+  }
   return FITBUD_DAY_MODEL.buildDay({
     ds,weekday:parseYmd(ds).getDay(),week:ctx.week,slots:mealSlotsForPrefs(ctx.prefs),nutritionDay,
     target:effectiveDayTarget(null,ds),workout:effectiveWorkout(ds,prefsOverride||null).workout,
@@ -5540,11 +5548,124 @@ function nutritionIntakeHistory(dates){
     (state.extras||[]).filter(extra=>extra.done&&extra.name).forEach(extra=>{
       meals.push({...extra,slot_id:extra.slot_id||"snack_extra",nombre:extra.name,ingredientes:ingredients(extra)});
     });
-    return {date,totals:dayTotals(date).t,meals};
+    return {date,totals:dayTotals(date).t,meals,slots:day.meals.map(meal=>meal.id)};
   });
+}
+// REQ-413: mejoras sobre lo que la persona come, en el check-in semanal. Aceptadas y
+// descartadas se guardan 28 días en el perfil; el historial no cambia.
+const IMPROVEMENT_DAYS=28;
+const SLOT_VERBS={desayuno:"desayunas",almuerzo:"almuerzas",cena:"cenas"};
+function activeMealImprovements(kind){
+  const list=profile&&profile.prefs&&profile.prefs.mealImprovements;
+  return (Array.isArray(list)?list:[]).filter(item=>item&&validYmd(item.at)&&todayStr()<addDays(item.at,IMPROVEMENT_DAYS)&&(!kind||item.answer===kind));
+}
+function weeklyFoodSummary(){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,today=todayStr();
+  if(!nd||!DB.loaded||!S||!S.days||nutritionIntakeActive())return null;
+  const days=intakeCompleteDaysBetween(addDays(today,-14),addDays(today,-1));
+  if(days.length<3)return null;
+  const prefs=migrateProfilePrefs(profile.prefs),target=effectiveDayTarget(),slots=mealSlotsForPrefs(prefs);
+  const summary=nd.analyzeIntakeDays(nutritionIntakeHistory(days),target,slots,
+    {prefs,catalog:DB,drop:true,max:2,skip:activeMealImprovements().map(nd.improvementKey)});
+  return{summary,slots,onGoal:nd.dayMeetsMacroGoal(summary.average,target),count:days.length};
+}
+function weeklyFoodHtml(){
+  const food=weeklyFoodSummary();if(!food)return"";
+  window._ciFood=food.summary.changes;
+  const {highlight}=food.summary;
+  const good=food.onGoal?"Comes cerca de tu objetivo. Sigue así."
+    :highlight?`${highlight.label} aporta en promedio ${highlight.average.p} g de proteína.`
+    :`Registraste ${food.count} días completos en dos semanas.`;
+  return `<section class="ci-insights" aria-labelledby="ciFoodTitle"><h4 class="section-h" id="ciFoodTitle" style="margin:12px 0 4px">Tu comida esta semana</h4>
+    <p>✓ ${esc(good)}</p>
+    ${food.summary.changes.map((change,i)=>{
+      const slot=(food.slots.find(s=>s.id===change.slot)||{}).slot||"esa comida";
+      return `<div class="ci-insight" id="ciFood${i}"><p>${esc(intakeChangeText(change,slot))}</p>
+        <div class="menu-suggestion-actions"><button type="button" class="btn" onclick="answerFoodImprovement(${i},'accepted')">Aceptar</button><button type="button" class="btn" onclick="answerFoodImprovement(${i},'declined')">Ahora no</button></div></div>`;
+    }).join("")}</section>`;
+}
+async function answerFoodImprovement(i,answer){
+  const change=(window._ciFood||[])[i],box=$("#ciFood"+i),owner=uid();
+  if(!change||!box||nutritionUpdating)return;
+  nutritionUpdating=true;
+  box.querySelectorAll("button").forEach(b=>{b.disabled=true;});
+  try{
+    const prefs={...profile.prefs,mealImprovements:[...activeMealImprovements(),{...change,answer,at:todayStr()}]};
+    const drop=answer==="accepted"&&change.type==="drop";
+    if(drop)Object.assign(prefs,prefsWithoutMealSlot(prefs,change.slot));
+    const result=await saveProfilePrefs(prefs,drop?{validFrom:addDays(todayStr(),1),reason:"reparto de comidas"}:{skipPlanVersion:true});
+    if(owner!==uid())return;
+    if(result&&result.error){
+      box.querySelectorAll("button").forEach(b=>{b.disabled=false;});
+      toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return;
+    }
+    const changed=answer==="accepted"?await applyFoodImprovement(change):0;
+    if(owner!==uid())return;
+    trackEvent("nutrition_intake",{action:answer,source:"checkin"});
+    box.innerHTML=`<p role="status">${answer!=="accepted"?"Listo. No te lo volvemos a proponer por ahora."
+      :drop?"Desde mañana repartimos esa comida en las otras."
+      :changed?`Listo. Cambiamos ${changed} comida${changed===1?"":"s"} pendiente${changed===1?"":"s"}.`
+      :"Listo. Lo tendremos en cuenta en tu próximo menú."}</p>`;
+    render();
+  }finally{finishNutritionUpdate();}
+}
+function prefsWithoutMealSlot(prefs,slotId){
+  const slots=mealSlotsForPrefs(prefs),index=slots.findIndex(slot=>slot.id===slotId);
+  if(index<0||slots.length<=2)return{};
+  const main=migrateProfilePrefs(prefs).mainMealIndex,kept=slots.filter((_,i)=>i!==index);
+  return{mealCount:kept.length,mealSlotIds:kept.map(slot=>slot.id),mealTimes:kept.map(slot=>slot.time),
+    mainMealIndex:Math.min(kept.length,main>index+1?main-1:main)};
+}
+// Cambia las comidas pendientes del menú (nunca lo registrado, saltado o elegido a
+// mano) y ajusta la porción de las demás para cerrar el día. Devuelve cuántas cambió.
+async function applyFoodImprovement(change){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,prefs=migrateProfilePrefs(profile.prefs);
+  const drop=change.type==="drop",slug=change.type==="swap"?change.replacementSlug:change.dishSlug;
+  const dish=["swap","fill"].includes(change.type)?(DB.dishes||[]).find(d=>dishBlockKey(d)===slug):null;
+  let changed=0;
+  for(const ds of nutritionFutureDates()){
+    if(drop){
+      if(ds===todayStr())continue;
+      // El día futuro toma la versión del plan con las franjas nuevas.
+      delete dayState(ds).planVersionId;
+    }
+    const day=buildDay(ds),locked=[],pending=[];let edited=null;
+    day.meals.forEach(m=>{
+      const ms=mealState(ds,m.id),entry=nutritionMealEntry(day,m);
+      if(!entry.nombre)return;
+      if(ms.done||ms.skipped||ms.menuUnavailable||ms.ovr&&ms.ovr.userSet)locked.push(entry);
+      else pending.push(entry);
+    });
+    const at=pending.findIndex(entry=>entry.slot_id===change.slot);
+    if(!drop){
+      if(at<0)continue;
+      const entry=pending[at];
+      if(dish){
+        if(change.type==="swap"&&coachKey(entry.nombre)!==coachKey(change.dish))continue;
+        if(coachKey(entry.nombre)===coachKey(dish.name)||[...locked,...pending].some(other=>coachKey(other.nombre)===coachKey(dish.name)))continue;
+        const solved=nd.solveDishPortion(dish,{kcal:entry.kcal,p:entry.proteina_g,c:entry.carbohidratos_g,f:entry.grasa_g},{catalog:DB});
+        if(!solved.ok)continue;
+        edited={slot_id:entry.slot_id,nombre:dish.name,dishSlug:slug,kcal:solved.macros.kcal,proteina_g:solved.macros.p,carbohidratos_g:solved.macros.c,grasa_g:solved.macros.f,
+          ingredientes:solved.ingredients.map(({nombre,gramos})=>({nombre,gramos}))};
+      }else edited=nd.improveMealEntry(entry,change);
+      if(!edited||nd.mealPreferenceConflict(edited,prefs,DB))continue;
+      pending.splice(at,1);
+      mealState(ds,change.slot).ovr=nutritionOverride(edited);changed++;
+    }else if(!pending.length)continue;
+    const closed=finalizeDayWithGate(ds,day,day.target,prefs,pending,{lockedMeals:edited?[...locked,edited]:locked,ignoreHabits:true,keepPaused:true});
+    pending.forEach(entry=>{
+      const next=closed&&closed.comidas.find(c=>c.slot_id===entry.slot_id);
+      if(!next||coachKey(next.nombre)!==coachKey(entry.nombre))return;
+      mealState(ds,entry.slot_id).ovr=nutritionOverride(next);if(drop)changed++;
+    });
+    commitDay(ds);
+  }
+  if(changed)await persistNutritionEdits();
+  return changed;
 }
 function intakeChangeText(change,slot){
   const {type,dish,ingredient,grams,factor,replacement,delta}=change;
+  if(type==="drop")return `${SLOT_VERBS[change.slot]?`Casi nunca ${SLOT_VERBS[change.slot]}`:`Casi nunca registras ${slot.toLowerCase()}`}: ¿repartimos esa comida en las otras?`;
   if(type==="add")return `Suma ${grams} g de ${ingredient} a «${dish}» (+${delta.p} g de proteína).`;
   if(type==="swap")return `En ${slot}, cambia «${dish}» por «${replacement}».`;
   if(type==="fill")return `Incluye «${dish}» en ${slot} cuando te venga bien.`;
@@ -14661,13 +14782,17 @@ function intakeFirstMenuHabits(){
   const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake",paused:pausedMealsForGeneration()});
   return {...nd.applyIntakeChanges(learned,s.accepted),loggedDays:learned.loggedDays,qualifiedDays:learned.qualifiedDays,intake:true};
 }
-function intakeAdjustments(){const h=intakeFirstMenuHabits();return h?h.adjust:[];}
+function intakeAdjustments(){return habitualMealsForGeneration().adjust||[];}
 function withIntakeAdjustments(comidas){
   const nd=window.FITBUD_NUTRITION_DOMAIN,adjust=intakeAdjustments();
   return adjust.length&&nd&&nd.applyIntakeAdjustments?nd.applyIntakeAdjustments(comidas,adjust):comidas;
 }
 function habitualMealsForGeneration(){
-  return intakeFirstMenuHabits()||learnedMealsFromLog()||{ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
+  const intake=intakeFirstMenuHabits();if(intake)return intake;
+  const learned=learnedMealsFromLog()||{ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
+  // REQ-413: lo aceptado en el check-in sigue en los menús siguientes.
+  const accepted=activeMealImprovements("accepted");
+  return accepted.length?{...learned,...window.FITBUD_NUTRITION_DOMAIN.applyIntakeChanges(learned,accepted)}:learned;
 }
 function learnedMealsFromLog(){
   const nd=window.FITBUD_NUTRITION_DOMAIN;
@@ -19165,6 +19290,7 @@ function openWeeklyCheckin(){
   window._ciDue=due;
   modal(`<h3>Check-in · Semana ${due.num}</h3>
     <p class="muted small">${prettyDate(due.start)} – ${prettyDate(due.end)}<br>${stats.sessionsDone} de ${stats.sessionsPlanned} sesiones registradas esta semana</p>
+    ${weeklyFoodHtml()}
     <div class="section-h" style="margin:12px 0 4px">Peso esta semana (opcional)</div>
     <div class="row" style="gap:8px">
       <div class="field" style="flex:1;margin:4px 0"><input id="ci_kg" type="number" step="0.1" inputmode="decimal" placeholder="kg" value="${stats.currentWeight||''}"></div>
