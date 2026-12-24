@@ -1,11 +1,11 @@
 # Índice unificado del backlog
 
-Corte de `main` en `8ce36c6` del 4 de diciembre de 2026.
+Corte de `main` en `7e8585f` del 24 de diciembre de 2026.
 
 | Sección | Hecho | Pendiente | Bloqueado | En curso | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| A. Funcionalidad | 419 | 4 | 0 | 0 | 423 |
-| B. Migración nativa | 15 | 60 | 1 | 0 | 76 |
+| A. Funcionalidad | 426 | 0 | 0 | 0 | 426 |
+| B. Migración nativa | 19 | 56 | 0 | 1 | 76 |
 
 «Hecho» agrupa `implementado` y `hecho`. Una tarea nativa con dependencias abiertas conserva su estado declarado. «—» indica que las fuentes revisadas no declaran un prerrequisito. El estado vigente se consulta en los archivos fuente.
 
@@ -13,7 +13,7 @@ Corte de `main` en `8ce36c6` del 4 de diciembre de 2026.
 
 `web (por defecto)` identifica los REQ sin campo `Cliente`. Las dependencias explícitas incluyen las citadas en el historial y en los diseños de las series. [Loop desarrollador](../AUTONOMOUS_AGENT.md) · [REQUIREMENTS.md](../REQUIREMENTS.md) · [Historial](requirements-history.md).
 
-Pendientes al corte: REQ-411 → REQ-412 → REQ-413 en nutrición y REQ-414 en entrenamiento. [Diseño y criterios](plan-from-history.md).
+Sin pendientes de agente al corte. La serie REQ-410 a REQ-414 está implementada. [Diseño y criterios](plan-from-history.md).
 
 | ID | Título | Estado | Cliente | Dependencias |
 | --- | --- | --- | --- | --- |
@@ -427,10 +427,10 @@ Pendientes al corte: REQ-411 → REQ-412 → REQ-413 en nutrición y REQ-414 en 
 | REQ-408 | Entreno: la misma rutina de fuerza todas las semanas del plan | implementado | web (por defecto) | — |
 | REQ-409 | Entreno: carga y repeticiones sugeridas para hoy | implementado | web (por defecto) | REQ-408 |
 | REQ-410 | Entreno: el plan nuevo conserva tu rutina | implementado | web (por defecto) | REQ-408, REQ-409 |
-| REQ-411 | Nutrición: cuentas con historial ven «Así comes» sin periodo | pendiente | web (por defecto) | REQ-407 |
-| REQ-412 | Nutrición: el menú aprende de lo que cumples | pendiente | web (por defecto) | REQ-411 |
-| REQ-413 | Nutrición: sugerencias de mejora en el check-in semanal | pendiente | web (por defecto) | REQ-412 |
-| REQ-414 | Entreno: la rutina se ajusta a lo que cumples | pendiente | web (por defecto) | REQ-410 |
+| REQ-411 | Nutrición: cuentas con historial ven «Así comes» sin periodo | implementado | web (por defecto) | REQ-407 |
+| REQ-412 | Nutrición: el menú aprende de lo que cumples | implementado | web (por defecto) | REQ-411 |
+| REQ-413 | Nutrición: sugerencias de mejora en el check-in semanal | implementado | web (por defecto) | REQ-412 |
+| REQ-414 | Entreno: la rutina se ajusta a lo que cumples | implementado | web (por defecto) | REQ-410 |
 | REQ-415 | Hoy: «Plan de hoy» como lista con avance del día | implementado | web (por defecto) | — |
 | REQ-416 | Hoy: «Esta semana» con cumplimiento por día | implementado | web (por defecto) | REQ-415 |
 | REQ-417 | Entreno: el reproductor muestra una serie a la vez | implementado | web (por defecto) | — |
@@ -440,6 +440,9 @@ Pendientes al corte: REQ-411 → REQ-412 → REQ-413 en nutrición y REQ-414 en 
 | REQ-421 | Perfil: resumen arriba y cada sección con su estado | implementado | web (por defecto) | — |
 | REQ-422 | Avisos en una ventana emergente | implementado | web (por defecto) | — |
 | REQ-423 | Perfil arriba a la derecha y menú de cuatro pestañas | implementado | web (por defecto) | — |
+| REQ-424 | Coach en su propia pestaña, con conversación | implementado | web | — |
+| REQ-425 | Hoy: aviso claro tras semanas sin entrenar | implementado | web | — |
+| REQ-426 | Nutrición: eliminar una comida ya registrada | implementado | web | — |
 
 ## B. Migración nativa
 
@@ -452,7 +455,7 @@ Al corte, hay 64 tareas de agente, 12 decisiones humanas y ningún REQ etiquetad
 | NAT-03 | Extraer modelo de día a js/day-model.js | hecho | agente | NAT-01, NAT-02 |
 | NAT-04 | Extraer calendario de ciclo y metas a js/plan-calendar.js | pendiente | agente | NAT-01, NAT-02 |
 | NAT-05 | Extraer racha, adherencia y recap a js/progress-metrics.js | pendiente | agente | NAT-01, NAT-02 |
-| NAT-06 | Extraer cola offline y sync de day_log/weight_log a js/sync-queue.js con storage inyectado | pendiente | agente | NAT-01, NAT-02 |
+| NAT-06 | Extraer cola offline y sync de day_log/weight_log a js/sync-queue.js con storage inyectado | hecho | agente | NAT-01, NAT-02 |
 | NAT-07 | Extraer cliente de /api/* a js/api-client.js con baseUrl y token inyectados | hecho | agente | NAT-01, NAT-02 |
 | NAT-08 | Extraer modelo de perfil y onboarding a js/profile-model.js | pendiente | agente | NAT-01, NAT-02 |
 | NAT-09 | Extraer orquestación de preparación de planes a js/plan-orchestrator.js | pendiente | agente | NAT-03, NAT-04, NAT-07, NAT-08 |
@@ -463,9 +466,9 @@ Al corte, hay 64 tareas de agente, 12 decisiones humanas y ningún REQ etiquetad
 | NAT-14 | Compatibilidad del servidor y los datos con versiones anteriores de la app | pendiente | agente | NAT-06, NAT-07, NAT-10, NAT-08 |
 | NAT-15 | Estabilizar los fixtures temporales del gate de recordatorios | hecho | agente | — |
 | NAT-20 | Scaffold de la app Expo en native/ con TS, expo-router, lint, tests y perfiles EAS | hecho | agente | NAT-H1 |
-| NAT-21 | Puente tipado hacia los módulos de dominio de la raíz | bloqueado | agente | NAT-20, NAT-02, NAT-72 |
-| NAT-22 | Design system Evolv nativo: tokens, tipografías y componentes base | pendiente | agente | NAT-20, NAT-70, NAT-73 |
-| NAT-23 | Auth y sesión: login, recuperación, compra/invitación y cierre de sesión | pendiente | agente | NAT-20, NAT-21, NAT-70, NAT-73, NAT-78 |
+| NAT-21 | Puente tipado hacia los módulos de dominio de la raíz | hecho | agente | NAT-20, NAT-02, NAT-72 |
+| NAT-22 | Design system Evolv nativo: tokens, tipografías y componentes base | hecho | agente | NAT-20, NAT-70, NAT-73 |
+| NAT-23 | Auth y sesión: login, recuperación, compra/invitación y cierre de sesión | en curso | agente | NAT-20, NAT-21, NAT-70, NAT-73, NAT-78 |
 | NAT-24 | Capa de datos offline: repositorios, cola de sync y aislamiento por usuario | pendiente | agente | NAT-21, NAT-23, NAT-06, NAT-07, NAT-70, NAT-73 |
 | NAT-25 | Shell de navegación, tabs y gating auth → consentimiento → onboarding → app | pendiente | agente | NAT-22, NAT-23, NAT-70 |
 | NAT-26 | Telemetría y reporte de errores sin datos sensibles | pendiente | agente | NAT-25, NAT-10 |
@@ -508,7 +511,7 @@ Al corte, hay 64 tareas de agente, 12 decisiones humanas y ningún REQ etiquetad
 | NAT-75 | Sync sin pérdida entre clientes: escritura condicional por revisión y relectura al volver | pendiente | agente | NAT-74 |
 | NAT-76 | Acceso sin venta de punta a punta: servidor, cliente compartido, validador y páginas legales | pendiente | agente | — |
 | NAT-77 | Clasificar los módulos de js/ y hacer que el dominio nuevo nazca compartido | pendiente | agente | NAT-02 |
-| NAT-78 | Configuración por entorno en la app: URL de la API por perfil y configuración remota | pendiente | agente | NAT-20, NAT-29 |
+| NAT-78 | Configuración por entorno en la app: URL de la API por perfil y configuración remota | hecho | agente | NAT-20, NAT-29 |
 | NAT-79 | Arnés E2E temprano: API simulada y flujo de inicio de sesión con Maestro | pendiente | agente | NAT-72, NAT-23, NAT-25, NAT-78 |
 | NAT-80 | Build mínimo para validar con las tiendas: contenido, configuración y lista de envío | pendiente | agente | NAT-23, NAT-25, NAT-45, NAT-49, NAT-62, NAT-78, NAT-H9 |
 | NAT-H1 | Aprobar ADR-001: Expo / React Native en native/ | hecho | decisión humana | — |
@@ -534,7 +537,6 @@ Al corte, hay 64 tareas de agente, 12 decisiones humanas y ningún REQ etiquetad
 
 - **NAT-H10.** AGENTS.md y la bitácora de decisiones registran la decisión del 3 de diciembre. El JSON conserva `pendiente` porque el cierre formal depende de NAT-71. El plan todavía presenta la decisión como futura. [AGENTS.md](../AGENTS.md) · [Decisiones](native-migration/decisions.md) · [Plan](native-migration/PLAN.md).
 - **NAT-H12.** La decisión D-8 indica que el primer envío externo se hará con la beta completa. El backlog aún indica enviar el build mínimo de NAT-80 y el grafo exige NAT-H12 antes de NAT-63, que prepara la beta. Falta conciliar cuándo se hace el envío y cuándo se registra su resultado. [Decisiones](native-migration/decisions.md) · [Backlog nativo](native-migration/BACKLOG.md) · [Grafo](../native-migration.json).
-- **NAT-21.** Su nota de bloqueo todavía indica que Expo/EAS no está vinculado. NAT-29 figura `hecho` y NAT-72 aporta una prueba verde de Android. El procedimiento de NAT-21 aún exige evidencia de iOS y revisión de ambas plataformas para el cierre. [Grafo](../native-migration.json) · [Prueba en dispositivo](native-migration/device-smoke.md).
 - **NAT-01 y NAT-15.** Sus títulos difieren entre JSON y Markdown. NAT-01 usa `index.html` en el JSON y `app/index.html` en el backlog. NAT-15 tiene dos redacciones para el mismo alcance. La tabla usa el título del JSON. [Grafo](../native-migration.json) · [Backlog nativo](native-migration/BACKLOG.md).
 - **REQ-60, REQ-127 y REQ-254.** La secuencia activa los enumera como trabajo manual pendiente, pero sus fichas declaran `implementado`. REQ-254 conserva una acción humana para aplicar SQL. [Ledger](../REQUIREMENTS.md) · [Historial](requirements-history.md#req-254).
 
