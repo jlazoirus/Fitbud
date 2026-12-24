@@ -234,3 +234,20 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Para NAT-25: subir `UIProvider` y `SessionProvider` a `app/_layout.tsx`, reemplazar «Ya iniciaste sesión» de `AuthGate` por la redirección y enlazar la bienvenida con `/iniciar-sesion`; hoy nada lleva al acceso.
 - Pendiente manual (NAT-H11): autorizar `evolv://**` en Supabase Auth. Sin eso el correo de recuperación pedido desde la app abre la web con un código que ahí no sirve. Falta la prueba con cuenta QA real.
 - Aprendizaje: `auth.getClaims()` no funciona en la app (`crypto.subtle` solo resume SHA-256); usar `getUser()`. Al desmontar y montar la pila de `(auth)`, expo-router elige otra ruta si falta `unstable_settings.initialRouteName`.
+
+### 2026-12-24T14:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-411
+- Pedido directo de Jonathan: implementar la serie REQ-411..414, un commit por REQ, en `main` con lock. Antes: PR #150 fusionado y `main` local alineado (el commit local paralelo de REQ-410 quedó en `respaldo/req-410-local`).
+- «Ya sabemos cómo comes» en Nutrición; `nutritionIntake.source:"history"` no activa el periodo. SW v283.
+- Aprendizaje: `render` crea días vacíos en `S.days`; para probar que el menú no cambió hay que comparar solo comidas con `ovr` o `done`.
+
+### 2026-12-24T15:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-412
+- El menú repite lo que se cumple y pausa por franja lo que se salta o reemplaza. SW v284, `COACH_PROMPT_VERSION=17`.
+- Aprendizaje: reemplazar una comida del menú aplicado borraba qué se había sugerido; ahora queda en `ovr.suggested`. Cualquier ruta nueva que escriba `userSet:true` debe pasar por `keepSuggestedMeal()`.
+
+### 2026-12-24T16:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-413
+- Mejoras de comida en el check-in semanal; `prefs.mealImprovements` y `prefs.mealSlotIds`. SW v285.
+- Aprendizaje: las franjas salían solo de `mealCount`, así que no se podía quitar la cena; usar `mealSlotTemplate(prefs)`. Los días futuros quedan anclados a su `planVersionId`: un cambio de franjas exige soltarlo.
+
+### 2026-12-24T17:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-414
+- Ajustes de rutina según lo cumplido, en el check-in y en el aviso del plan nuevo; `prefs.trainingImprovements`. SW v286. Cierra la serie REQ-410..414.
+- Aprendizaje: en los E2E, `profiles` no guarda estado por sí solo; añadir la ruta de `coach-rutina.spec.js`. Con 5 días elegidos en Perfil puede haber 4 sesiones previstas.

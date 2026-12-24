@@ -2335,95 +2335,19 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-411 - Nutrición: cuentas con historial ven «Así comes» sin periodo
 
-**Estado: pendiente.** Serie REQ-411→413, tras REQ-407. Diseño: `docs/plan-from-history.md`.
-
-### Origen
-Jonathan, 2026-11-16: las cuentas existentes no pasan por el periodo, pero su dieta también debe salir de lo que comen.
-### Problema
-Quien ya tiene historial sigue recibiendo un menú de catálogo y nunca ve su resumen.
-### Causa raíz
-REQ-404..407 solo se activan con `nutritionIntake` de una cuenta nueva.
-### Objetivo
-Con historial suficiente, ofrecer el resumen y preparar el menú desde lo que ya come.
-### Alcance
-Cuenta sin periodo y con 3 días completos en los últimos 28: tarjeta única en Nutrición que abre «Así comes» (REQ-405) con esos días. Al aceptar, el menú siguiente usa el modo `intake` sobre 28 días. «Ahora no» la oculta 28 días.
-### Fuera de alcance
-Forzar el periodo; cambiar el menú vigente sin que el usuario prepare otro.
-### Riesgos
-Historial viejo o parcial que no representa cómo come hoy.
-### Criterios de aceptación
-Cuenta existente con 3 días completos: ve la tarjeta una vez; al aceptar, el menú nuevo trae sus platos repetidos. Con menos historial no cambia nada. El menú vigente no se toca.
-### Verificación sugerida
-`comidas-habituales.spec.js`, `nutricion-continuidad.spec.js` y release gate.
+**Estado: implementado.** Una cuenta sin periodo (existente, o que prefirió un menú ya) con 3 días completos en los últimos 28 ve en Nutrición «Ya sabemos cómo comes»: abre «Así comes» con esos días y, al aceptar, el menú siguiente sale en modo `intake` con ventana de 28 días (`nutritionIntake.source:"history"`). No abre periodo ni toca el menú vigente; «Ahora no» la oculta 28 días (`intakeHistorySnoozedAt`). PWA v283. ✓ `comidas-habituales.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-412 - Nutrición: el menú aprende de lo que cumples
 
-**Estado: pendiente.** Depende de REQ-411. Reglas: `docs/plan-from-history.md`.
-
-### Origen
-Jonathan, 2026-11-16: generar en base al histórico de lo que come y puede cumplir.
-### Problema
-Un plato que el usuario salta o reemplaza siempre vuelve a sugerirse; lo que come en su lugar no se aprende si el día no quedó en meta.
-### Causa raíz
-`learnHabitualMeals()` solo usa días en meta (`js/nutrition-domain.js:783`) y `habitualMealsHistory()` (`app/index.html:13444`) ignora `ms.skipped` y `ms.ovr.userSet`.
-### Objetivo
-Cada menú nuevo repite lo cumplido y deja de sugerir lo que no se cumple.
-### Alcance
-Ventana de 28 días. Plato hecho 2 veces y en la mitad de los días de su franja: habitual aunque el día no esté en meta, con porción ajustada. Plato saltado o reemplazado 2 veces y cumplido menos de la mitad: en pausa 28 días en esa franja. El reemplazo repetido toma la franja.
-### Fuera de alcance
-Vetos explícitos, metas de macros, guardar la pausa en el perfil.
-### Riesgos
-Menús monótonos; pausar un plato por una mala semana. Elegirlo a mano levanta la pausa.
-### Criterios de aceptación
-Avena saltada 3 de 4 desayunos no vuelve la semana siguiente; el pan con huevo que la reemplazó sí. Elegir la avena a mano la devuelve. Ningún plato vetado reaparece.
-### Verificación sugerida
-`scripts/validate-habitual-meals.mjs`, `comidas-habituales.spec.js`.
+**Estado: implementado.** Un plato comido 2 veces en su franja y en la mitad de sus días es habitual aunque el día no quede en meta. Uno sugerido que se salta o reemplaza 2 veces y se cumple menos de la mitad queda en pausa en esa franja (ventana de 28 días), y el reemplazo repetido la toma. Elegirlo a mano levanta la pausa; mandan las restricciones. Se calcula en el dispositivo; `ovr.suggested` guarda lo sugerido al reemplazar. PWA v284. ✓ `validate-habitual-meals.mjs`, `comidas-habituales.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-413 - Nutrición: sugerencias de mejora en el check-in semanal
 
-**Estado: pendiente.** Depende de REQ-412. Reglas: `docs/plan-from-history.md`.
-
-### Origen
-Jonathan, 2026-11-16: el historial debe traer sugerencias de mejoras.
-### Problema
-Tras el primer resumen, nadie vuelve a proponer cambios sobre lo que la persona come.
-### Causa raíz
-El check-in (`openWeeklyCheckin()`) solo ajusta metas; no lee las comidas registradas.
-### Objetivo
-Cada semana, hasta dos mejoras concretas sobre sus comidas, que acepta o descarta.
-### Alcance
-Bloque «Tu comida esta semana»: `analyzeIntakeDays()` sobre 14 días con 3 completos. Tipos de REQ-405 más `drop` (franja saltada la mitad de los días: repartirla). Aceptar cambia lo pendiente; «Ahora no» dura 28 días. Siempre una línea de lo que va bien.
-### Fuera de alcance
-Cambiar metas, avisos push, redacción del coach.
-### Riesgos
-Alargar el check-in; insistir con lo descartado.
-### Criterios de aceptación
-Con proteína baja 14 días aparece un `add` sobre una comida suya; aceptarlo cambia las comidas pendientes. Lo descartado no vuelve en 28 días. Con días en meta no hay sugerencias.
-### Verificación sugerida
-Spec E2E nuevo del check-in, script de `analyzeIntakeDays` y release gate.
+**Estado: implementado.** El check-in muestra «Tu comida esta semana» con una línea de lo que va bien y hasta 2 mejoras sobre las comidas de los últimos 14 días (3 completos): `add`, `portion`, `swap`, `fill` y `drop` (franja sin registro la mitad de los días). Aceptar cambia lo pendiente y los menús siguientes; `drop` reparte esa comida desde mañana (`mealSlotIds`). Lo respondido no vuelve en 28 días (`mealImprovements`) y en meta no se propone nada. PWA v285. ✓ `validate-intake-analysis.mjs`, `checkin-mejoras.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-414 - Entreno: la rutina se ajusta a lo que cumples
 
-**Estado: pendiente.** Depende de REQ-410. Tabla de señales: `docs/plan-from-history.md`.
-
-### Origen
-Jonathan, 2026-11-16: las rutinas también se generan desde el histórico y lo que la persona puede cumplir.
-### Problema
-El plan sale de lo declarado. Si entrena 3 de 5 días, siempre sustituye un ejercicio u omite otro, el plan siguiente repite lo mismo.
-### Causa raíz
-`trainingExpectedWeeks()` (`app/index.html:13701`) solo lee preferencias; `originalExerciseSlug`, `status:"skipped"` y `weeklyCheckinStats()` (`:17879`) no alimentan nada.
-### Objetivo
-Proponer hasta tres ajustes de rutina según lo hecho en las últimas 4 semanas.
-### Alcance
-`analyzeTrainingHistory()` pura: sustitución repetida → dejarla fija; ejercicio omitido → cambiarlo o quitarlo; menos del 70 % de sesiones dos semanas → menos días; sesiones parciales o largas → acortar; 90 % y series completas 3 semanas → sumar. En el check-in y en la revisión del plan nuevo. Se aplica a lo pendiente con `weeklyRoutine` o los días del perfil.
-### Fuera de alcance
-Cargas (REQ-409), deporte, historial.
-### Riesgos
-Recortar tras una semana atípica; sumar en modo suave (no se ofrece).
-### Criterios de aceptación
-Sentadilla cambiada por prensa 2 de 3 veces: se propone dejar la prensa y, al aceptar, queda en las sesiones pendientes y en el plan nuevo. 3 de 5 días dos semanas: se propone rutina de 3 días. Nada cambia sin aceptar; lo descartado no vuelve en 28 días.
-### Verificación sugerida
-Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.spec.js`.
+**Estado: implementado.** «Lo que vimos en tus entrenos» (check-in semanal y aviso del plan nuevo) propone hasta 3 ajustes según las últimas 4 semanas: menos días, sesiones más cortas, cambiar o quitar lo que se omite, fijar una sustitución repetida o sumar un ejercicio o un día. `analyzeTrainingHistory()` es pura; se aplica al aceptar con `weeklyRoutine` o los días del perfil (desde mañana), respetando recursos, limitaciones y modo suave. Lo respondido no vuelve en 28 días (`trainingImprovements`) y lo aceptado pasa al plan nuevo. PWA v286. ✓ `validate-training-history.mjs`, `checkin-rutina.spec.js`, `rutina-plan-nuevo.spec.js`. Detalle en `docs/requirements-history.md`.
 
 ## REQ-415 - Hoy: «Plan de hoy» como lista con avance del día
 

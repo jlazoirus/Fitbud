@@ -60,11 +60,67 @@
     if(preserve.some(id=>!allIds.has(id)))fail("La propuesta no conserva todos los ejercicios que elegiste.");
     return {ok:!errors.length,errors:[...new Set(errors)],action:{tipo:"actualizar_rutina",descripcion:"Actualizar mi rutina semanal",style:style(action.style),sessions:normalized}};
   }
+  // REQ-414: qué ajustar según lo hecho en las últimas 4 semanas. Puro: recibe
+  // días {week (0 = la más reciente), weekday, planned, outcome, seconds, minutes,
+  // exercises:[{from,to,skipped,complete}]} y {minDays, gentle, skip}.
+  const HISTORY_RULES={weeks:4,minWeeks:2,minRepeats:2,minShare:.5,minAttendance:.7,longRatio:1.2,fullAttendance:.9,fullWeeks:3,max:3};
+  function improvementKey(change){return change.from?`${change.type}:${change.from}`:change.type;}
+  function analyzeTrainingHistory(days,plan){
+    const rules=HISTORY_RULES,ctx=plan||{},skip=new Set(ctx.skip||[]);
+    const list=(Array.isArray(days)?days:[]).filter(day=>day&&day.week>=0&&day.week<rules.weeks);
+    const done=list.filter(day=>day.outcome==="completed"||day.outcome==="partial");
+    if(new Set(done.map(day=>day.week)).size<rules.minWeeks)return [];
+    const weeks=Array.from({length:rules.weeks},(_,week)=>{
+      const own=list.filter(day=>day.week===week);
+      const planned=own.filter(day=>day.planned).length,trained=done.filter(day=>day.week===week).length;
+      return {planned,trained,rate:planned?trained/planned:null};
+    });
+    const found=[];
+    const recent=weeks.slice(0,2),minDays=ctx.minDays||3;
+    if(recent.every(week=>week.rate!=null&&week.rate<rules.minAttendance)){
+      const to=Math.max(minDays,...recent.map(week=>week.trained));
+      const sessions=Math.max(...recent.map(week=>week.planned));
+      if(to<sessions){
+        const times=weekday=>done.filter(day=>day.weekday===weekday).length;
+        const keep=[...new Set(list.filter(day=>day.planned).map(day=>day.weekday))]
+          .sort((a,b)=>times(b)-times(a)||(a+6)%7-(b+6)%7).slice(0,to).sort((a,b)=>a-b);
+        if(keep.length===to)found.push({type:"days",days:sessions,to,keep,trained:Math.max(...recent.map(week=>week.trained))});
+      }
+    }
+    const guided=done.filter(day=>(day.exercises||[]).length);
+    const long=day=>day.minutes>0&&day.seconds>day.minutes*60*rules.longRatio;
+    const heavy=guided.filter(day=>day.outcome==="partial"||long(day));
+    if(heavy.length>=rules.minRepeats&&heavy.length>=guided.length*rules.minShare)
+      found.push({type:"shorten",partial:heavy.filter(day=>day.outcome==="partial").length,long:heavy.filter(long).length});
+    const byExercise=new Map();
+    guided.forEach(day=>day.exercises.forEach(item=>{
+      const row=byExercise.get(item.from)||{total:0,skipped:0,to:new Map()};
+      row.total++;
+      if(item.skipped)row.skipped++;
+      else if(item.to&&item.to!==item.from)row.to.set(item.to,(row.to.get(item.to)||0)+1);
+      byExercise.set(item.from,row);
+    }));
+    const often=(count,total)=>count>=rules.minRepeats&&count>=total*rules.minShare;
+    const skips=[],swaps=[];
+    byExercise.forEach((row,from)=>{
+      const [to,count]=[...row.to].sort((a,b)=>b[1]-a[1])[0]||[];
+      if(to&&often(count,row.total))swaps.push({type:"swap",from,to,count,total:row.total});
+      else if(often(row.skipped,row.total))skips.push({type:"skip",from,count:row.skipped,total:row.total});
+    });
+    const byCount=(a,b)=>b.count-a.count;
+    found.push(...skips.sort(byCount),...swaps.sort(byCount));
+    // Sumar solo cuando todo salió completo; nunca junto a un recorte ni en modo suave.
+    const strong=weeks.slice(0,rules.fullWeeks).every(week=>week.rate!=null&&week.rate>=rules.fullAttendance);
+    const recentGuided=guided.filter(day=>day.week<rules.fullWeeks);
+    if(!ctx.gentle&&strong&&recentGuided.length>=rules.fullWeeks&&!found.some(change=>change.type!=="swap")
+      &&recentGuided.every(day=>day.outcome==="completed"&&day.exercises.every(item=>item.complete)))found.push({type:"add",weeks:rules.fullWeeks});
+    return found.filter(change=>!skip.has(improvementKey(change)));
+  }
   // Texto plano seguro: conserva saltos y elimina marcadores visibles; jamás interpreta HTML.
   function plainText(value){
     return text(value).replace(/\\r\\n|\\n/g,"\n").replace(/\\t/g," ")
       .replace(/\*\*([^*]+)\*\*/g,"$1").replace(/__([^_]+)__/g,"$1")
       .replace(/^#{1,6}\s+/gm,"").replace(/```(?:\w+)?\n?|```/g,"");
   }
-  root.FITBUD_TRAINING_ROUTINE={STYLES,style,matchesStyle,validReps,validate,plainText};
+  root.FITBUD_TRAINING_ROUTINE={STYLES,style,matchesStyle,validReps,validate,plainText,HISTORY_RULES,improvementKey,analyzeTrainingHistory};
 })(typeof window!=="undefined"?window:globalThis);

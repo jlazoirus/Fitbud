@@ -80,6 +80,7 @@ run("validate-exercises.mjs", "node scripts/validate-exercises.mjs");
 run("validate-workout-player.mjs", "node scripts/validate-workout-player.mjs");
 run("validate-training-plan.mjs", "node scripts/validate-training-plan.mjs");
 run("test-training-routine.mjs", "node scripts/test-training-routine.mjs");
+run("validate-training-history.mjs", "node scripts/validate-training-history.mjs");
 run("validate-training-plan-wiring.mjs", "node scripts/validate-training-plan-wiring.mjs");
 run("validate-macro-target-wiring.mjs", "node scripts/validate-macro-target-wiring.mjs");
 run("validate-macro-targets-invariant.mjs", "node scripts/validate-macro-targets-invariant.mjs");

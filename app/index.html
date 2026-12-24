@@ -948,6 +948,9 @@
   .ci-scale button{flex:1;height:38px;border-radius:var(--r-sm);background:var(--surf3);border:1px solid var(--border-2);color:var(--muted);font-size:13px;font-weight:600;transition:.15s;line-height:1}
   .ci-scale button.sel{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
   .ci-scale-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted2);margin-top:3px}
+  .ci-insights{margin:12px 0 4px}
+  .ci-insights p{margin:4px 0;font-size:14px;overflow-wrap:anywhere}
+  .ci-insight{border-top:1px solid var(--line);padding:10px 0}
   .ci-delta{background:var(--surf3);border-radius:var(--r-md);padding:12px 14px;margin:10px 0}
   .ci-delta .ci-dlab{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
   .ci-delta .ci-drow{display:flex;justify-content:space-between;font-size:14px;margin:3px 0}
@@ -2463,7 +2466,7 @@ function effectiveDayTarget(source,ds){
 // Slots reales del día a partir del perfil: cantidad de comidas + sus horarios.
 function mealSlotsForPrefs(prefs){
   const p=migrateProfilePrefs(prefs||{});
-  const tpl=MEAL_SLOT_TEMPLATES[p.mealCount]||MEAL_SLOT_TEMPLATES[4];
+  const tpl=mealSlotTemplate(p);
   const times=normalizedMealTimes(p.mealTimes,p.mealCount);
   return tpl.map(([id,slot],i)=>({id,slot,time:times[i]||null}));
 }
@@ -2528,6 +2531,7 @@ function planSnapshotFields(prefs){
     diet:[...(p.diet||[])],
     mealCount:p.mealCount,
     mealTimes:[...(p.mealTimes||[])],
+    ...(Array.isArray(p.mealSlotIds)?{mealSlotIds:[...p.mealSlotIds]}:{}),
     eatingWindowStart:p.eatingWindowStart||"",
     eatingWindowEnd:p.eatingWindowEnd||"",
     mainMealIndex:p.mainMealIndex,
@@ -2730,7 +2734,11 @@ function weekOf(ds,prefs){
 // si no existe, devuelve slots vacíos compatibles con el flujo anterior.
 function buildDay(ds,prefsOverride){
   const ctx=planContextForDate(ds,prefsOverride);
-  const nutritionDay=!prefsOverride?activeNutritionPlanDay(ds):null;
+  let nutritionDay=!prefsOverride?activeNutritionPlanDay(ds):null;
+  // REQ-413: un menú preparado antes de repartir una comida ya no muestra esa franja.
+  if(nutritionDay&&Array.isArray(ctx.prefs.mealSlotIds)&&ctx.prefs.mealSlotIds.length===ctx.prefs.mealCount){
+    nutritionDay={...nutritionDay,meals:(nutritionDay.meals||[]).filter(m=>ctx.prefs.mealSlotIds.includes(m.slot||m.id))};
+  }
   return FITBUD_DAY_MODEL.buildDay({
     ds,weekday:parseYmd(ds).getDay(),week:ctx.week,slots:mealSlotsForPrefs(ctx.prefs),nutritionDay,
     target:effectiveDayTarget(null,ds),workout:effectiveWorkout(ds,prefsOverride||null).workout,
@@ -4714,7 +4722,7 @@ async function saveOnboarding(){
   const calendarChanged=durationChanged||previous.planStartDate!==planStartDate||previous.planEndDate!==planEndDate;
   // REQ-404: el primer onboarding empieza registrando lo que come, sin menú.
   // Un ciclo nuevo solo repite el periodo si no hay 3 días completos en los últimos 28.
-  const intakeStarts=firstCycle||(newCycle&&!!nutritionIntakeState(previous)
+  const intakeStarts=firstCycle||(newCycle&&!!nutritionIntakeState(previous)&&nutritionIntakeState(previous).source!=="history"
     &&intakeCompleteDaysBetween(addDays(todayStr(),-28),todayStr()).length<INTAKE_RULES.minDays);
   const prefs={...previous,
     profileSchemaVersion:PROFILE_SCHEMA_VERSION,
@@ -5449,8 +5457,35 @@ function nutritionIntakeProgress(prefs){
   else if(capped)stage=complete?"ready":"empty";
   return {state:s,days,complete,todayComplete,goal,dayNum,capped,stage,label:`Día ${dayNum} de ${goal}`};
 }
+// REQ-411: una cuenta sin periodo (existente, o que prefirió un menú ya) usa sus
+// últimos 28 días como resumen. No abre un periodo ni bloquea el menú vigente.
+const INTAKE_HISTORY_DAYS=28;
+function intakeHistoryDays(){
+  const s=nutritionIntakeState();
+  if(!S||!S.days||s&&s.status!=="skipped")return [];
+  return intakeCompleteDaysBetween(addDays(todayStr(),-INTAKE_HISTORY_DAYS),todayStr());
+}
+function intakeHistoryOffered(){
+  const snoozed=profile&&profile.prefs&&profile.prefs.intakeHistorySnoozedAt;
+  if(validYmd(snoozed)&&todayStr()<addDays(snoozed,INTAKE_HISTORY_DAYS))return false;
+  return intakeHistoryDays().length>=INTAKE_RULES.minDays;
+}
+function intakeHistoryCardHtml(ds){
+  if(ds!==todayStr()||!intakeHistoryOffered())return "";
+  return `<section class="nutrition-week nutrition-history" aria-labelledby="nutritionHistoryTitle">
+    <h2 id="nutritionHistoryTitle">Ya sabemos cómo comes</h2>
+    <p>Mira tu resumen y arma tu menú con lo que ya haces.</p>
+    <div class="menu-suggestion-actions"><button type="button" class="btn" onclick="openNutritionIntakeReview()">Ver mi resumen</button><button type="button" class="btn" onclick="snoozeIntakeHistory()">Ahora no</button></div>
+  </section>`;
+}
+async function snoozeIntakeHistory(){
+  const result=await saveProfilePrefs({...profile.prefs,intakeHistorySnoozedAt:todayStr()},{skipPlanVersion:true});
+  if(result&&result.error){toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return;}
+  trackEvent("nutrition_intake",{action:"skipped",source:"history"});
+  render();
+}
 async function saveNutritionIntake(patch){
-  const s=nutritionIntakeState();if(!s)return false;
+  const s=nutritionIntakeState()||(patch.source==="history"?{version:1,cycle:cycleNumber()}:null);if(!s)return false;
   const result=await saveProfilePrefs({...profile.prefs,nutritionIntake:{...s,...patch}},{skipPlanVersion:true});
   if(result&&result.error){toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return false;}
   return true;
@@ -5513,11 +5548,124 @@ function nutritionIntakeHistory(dates){
     (state.extras||[]).filter(extra=>extra.done&&extra.name).forEach(extra=>{
       meals.push({...extra,slot_id:extra.slot_id||"snack_extra",nombre:extra.name,ingredientes:ingredients(extra)});
     });
-    return {date,totals:dayTotals(date).t,meals};
+    return {date,totals:dayTotals(date).t,meals,slots:day.meals.map(meal=>meal.id)};
   });
+}
+// REQ-413: mejoras sobre lo que la persona come, en el check-in semanal. Aceptadas y
+// descartadas se guardan 28 días en el perfil; el historial no cambia.
+const IMPROVEMENT_DAYS=28;
+const SLOT_VERBS={desayuno:"desayunas",almuerzo:"almuerzas",cena:"cenas"};
+function activeMealImprovements(kind){
+  const list=profile&&profile.prefs&&profile.prefs.mealImprovements;
+  return (Array.isArray(list)?list:[]).filter(item=>item&&validYmd(item.at)&&todayStr()<addDays(item.at,IMPROVEMENT_DAYS)&&(!kind||item.answer===kind));
+}
+function weeklyFoodSummary(){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,today=todayStr();
+  if(!nd||!DB.loaded||!S||!S.days||nutritionIntakeActive())return null;
+  const days=intakeCompleteDaysBetween(addDays(today,-14),addDays(today,-1));
+  if(days.length<3)return null;
+  const prefs=migrateProfilePrefs(profile.prefs),target=effectiveDayTarget(),slots=mealSlotsForPrefs(prefs);
+  const summary=nd.analyzeIntakeDays(nutritionIntakeHistory(days),target,slots,
+    {prefs,catalog:DB,drop:true,max:2,skip:activeMealImprovements().map(nd.improvementKey)});
+  return{summary,slots,onGoal:nd.dayMeetsMacroGoal(summary.average,target),count:days.length};
+}
+function weeklyFoodHtml(){
+  const food=weeklyFoodSummary();if(!food)return"";
+  window._ciFood=food.summary.changes;
+  const {highlight}=food.summary;
+  const good=food.onGoal?"Comes cerca de tu objetivo. Sigue así."
+    :highlight?`${highlight.label} aporta en promedio ${highlight.average.p} g de proteína.`
+    :`Registraste ${food.count} días completos en dos semanas.`;
+  return `<section class="ci-insights" aria-labelledby="ciFoodTitle"><h4 class="section-h" id="ciFoodTitle" style="margin:12px 0 4px">Tu comida esta semana</h4>
+    <p>✓ ${esc(good)}</p>
+    ${food.summary.changes.map((change,i)=>{
+      const slot=(food.slots.find(s=>s.id===change.slot)||{}).slot||"esa comida";
+      return `<div class="ci-insight" id="ciFood${i}"><p>${esc(intakeChangeText(change,slot))}</p>
+        <div class="menu-suggestion-actions"><button type="button" class="btn" onclick="answerFoodImprovement(${i},'accepted')">Aceptar</button><button type="button" class="btn" onclick="answerFoodImprovement(${i},'declined')">Ahora no</button></div></div>`;
+    }).join("")}</section>`;
+}
+async function answerFoodImprovement(i,answer){
+  const change=(window._ciFood||[])[i],box=$("#ciFood"+i),owner=uid();
+  if(!change||!box||nutritionUpdating)return;
+  nutritionUpdating=true;
+  box.querySelectorAll("button").forEach(b=>{b.disabled=true;});
+  try{
+    const prefs={...profile.prefs,mealImprovements:[...activeMealImprovements(),{...change,answer,at:todayStr()}]};
+    const drop=answer==="accepted"&&change.type==="drop";
+    if(drop)Object.assign(prefs,prefsWithoutMealSlot(prefs,change.slot));
+    const result=await saveProfilePrefs(prefs,drop?{validFrom:addDays(todayStr(),1),reason:"reparto de comidas"}:{skipPlanVersion:true});
+    if(owner!==uid())return;
+    if(result&&result.error){
+      box.querySelectorAll("button").forEach(b=>{b.disabled=false;});
+      toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});return;
+    }
+    const changed=answer==="accepted"?await applyFoodImprovement(change):0;
+    if(owner!==uid())return;
+    trackEvent("nutrition_intake",{action:answer,source:"checkin"});
+    box.innerHTML=`<p role="status">${answer!=="accepted"?"Listo. No te lo volvemos a proponer por ahora."
+      :drop?"Desde mañana repartimos esa comida en las otras."
+      :changed?`Listo. Cambiamos ${changed} comida${changed===1?"":"s"} pendiente${changed===1?"":"s"}.`
+      :"Listo. Lo tendremos en cuenta en tu próximo menú."}</p>`;
+    render();
+  }finally{finishNutritionUpdate();}
+}
+function prefsWithoutMealSlot(prefs,slotId){
+  const slots=mealSlotsForPrefs(prefs),index=slots.findIndex(slot=>slot.id===slotId);
+  if(index<0||slots.length<=2)return{};
+  const main=migrateProfilePrefs(prefs).mainMealIndex,kept=slots.filter((_,i)=>i!==index);
+  return{mealCount:kept.length,mealSlotIds:kept.map(slot=>slot.id),mealTimes:kept.map(slot=>slot.time),
+    mainMealIndex:Math.min(kept.length,main>index+1?main-1:main)};
+}
+// Cambia las comidas pendientes del menú (nunca lo registrado, saltado o elegido a
+// mano) y ajusta la porción de las demás para cerrar el día. Devuelve cuántas cambió.
+async function applyFoodImprovement(change){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,prefs=migrateProfilePrefs(profile.prefs);
+  const drop=change.type==="drop",slug=change.type==="swap"?change.replacementSlug:change.dishSlug;
+  const dish=["swap","fill"].includes(change.type)?(DB.dishes||[]).find(d=>dishBlockKey(d)===slug):null;
+  let changed=0;
+  for(const ds of nutritionFutureDates()){
+    if(drop){
+      if(ds===todayStr())continue;
+      // El día futuro toma la versión del plan con las franjas nuevas.
+      delete dayState(ds).planVersionId;
+    }
+    const day=buildDay(ds),locked=[],pending=[];let edited=null;
+    day.meals.forEach(m=>{
+      const ms=mealState(ds,m.id),entry=nutritionMealEntry(day,m);
+      if(!entry.nombre)return;
+      if(ms.done||ms.skipped||ms.menuUnavailable||ms.ovr&&ms.ovr.userSet)locked.push(entry);
+      else pending.push(entry);
+    });
+    const at=pending.findIndex(entry=>entry.slot_id===change.slot);
+    if(!drop){
+      if(at<0)continue;
+      const entry=pending[at];
+      if(dish){
+        if(change.type==="swap"&&coachKey(entry.nombre)!==coachKey(change.dish))continue;
+        if(coachKey(entry.nombre)===coachKey(dish.name)||[...locked,...pending].some(other=>coachKey(other.nombre)===coachKey(dish.name)))continue;
+        const solved=nd.solveDishPortion(dish,{kcal:entry.kcal,p:entry.proteina_g,c:entry.carbohidratos_g,f:entry.grasa_g},{catalog:DB});
+        if(!solved.ok)continue;
+        edited={slot_id:entry.slot_id,nombre:dish.name,dishSlug:slug,kcal:solved.macros.kcal,proteina_g:solved.macros.p,carbohidratos_g:solved.macros.c,grasa_g:solved.macros.f,
+          ingredientes:solved.ingredients.map(({nombre,gramos})=>({nombre,gramos}))};
+      }else edited=nd.improveMealEntry(entry,change);
+      if(!edited||nd.mealPreferenceConflict(edited,prefs,DB))continue;
+      pending.splice(at,1);
+      mealState(ds,change.slot).ovr=nutritionOverride(edited);changed++;
+    }else if(!pending.length)continue;
+    const closed=finalizeDayWithGate(ds,day,day.target,prefs,pending,{lockedMeals:edited?[...locked,edited]:locked,ignoreHabits:true,keepPaused:true});
+    pending.forEach(entry=>{
+      const next=closed&&closed.comidas.find(c=>c.slot_id===entry.slot_id);
+      if(!next||coachKey(next.nombre)!==coachKey(entry.nombre))return;
+      mealState(ds,entry.slot_id).ovr=nutritionOverride(next);if(drop)changed++;
+    });
+    commitDay(ds);
+  }
+  if(changed)await persistNutritionEdits();
+  return changed;
 }
 function intakeChangeText(change,slot){
   const {type,dish,ingredient,grams,factor,replacement,delta}=change;
+  if(type==="drop")return `${SLOT_VERBS[change.slot]?`Casi nunca ${SLOT_VERBS[change.slot]}`:`Casi nunca registras ${slot.toLowerCase()}`}: ¿repartimos esa comida en las otras?`;
   if(type==="add")return `Suma ${grams} g de ${ingredient} a «${dish}» (+${delta.p} g de proteína).`;
   if(type==="swap")return `En ${slot}, cambia «${dish}» por «${replacement}».`;
   if(type==="fill")return `Incluye «${dish}» en ${slot} cuando te venga bien.`;
@@ -5525,9 +5673,11 @@ function intakeChangeText(change,slot){
   return `En «${dish}», ${grams>0||factor>1?"suma":"reduce"} ${amount} (${delta.kcal>0?"+":""}${delta.kcal} kcal).`;
 }
 async function openNutritionIntakeReview(){
-  const pr=nutritionIntakeProgress();if(!pr||!pr.complete)return;
+  const history=intakeHistoryDays();
+  const fromHistory=history.length>=INTAKE_RULES.minDays;
+  const pr=fromHistory?{state:{},days:history,complete:history.length}:nutritionIntakeProgress();if(!pr||!pr.complete)return;
   const owner=uid();
-  if(pr.state.status!=="review"&&!await saveNutritionIntake({status:"review"}))return;
+  if(!fromHistory&&pr.state.status!=="review"&&!await saveNutritionIntake({status:"review"}))return;
   if(uid()!==owner)return;
   const prefs=profile.prefs,target=effectiveDayTarget(),slots=mealSlotsForPrefs(prefs);
   const summary=FITBUD_NUTRITION_DOMAIN.analyzeIntakeDays(nutritionIntakeHistory(pr.days),target,slots,{prefs,catalog:DB});
@@ -5537,7 +5687,7 @@ async function openNutritionIntakeReview(){
   const sameChange=(a,b)=>a&&["slot","type","dish","ingredient","grams","factor","replacement"].every(key=>a[key]===b[key]);
   trackEvent("nutrition_intake",{action:"review",count:pr.complete});
   modal(`<h3>Así comes</h3>
-    <p class="muted">Promedio de ${pr.complete} día${pr.complete===1?"":"s"} de registros.</p>
+    <p class="muted">Promedio de ${pr.complete} día${pr.complete===1?"":"s"} de registros${fromHistory?" en las últimas 4 semanas":""}.</p>
     <ul>${Object.keys(labels).map(key=>`<li>${labels[key]}: <b>${summary.average[key]} ${unit(key)}</b> · meta ${Math.round(target[key])} ${unit(key)}</li>`).join("")}</ul>
     <h4>Por comida</h4>
     <ul>${summary.bySlot.map(slot=>`<li><b>${esc(slot.label)}</b>: ${slot.average.kcal} kcal · ${slot.average.p} g de proteína
@@ -5556,7 +5706,7 @@ async function openNutritionIntakeReview(){
     if(uid()!==owner)return;
     button.disabled=true;
     const selected=summary.changes.filter((_,i)=>$(`input[name="intake-change-${i}"]:checked`)?.value==="accept");
-    await finishNutritionIntake("done",selected);
+    await finishNutritionIntake("done",selected,fromHistory?pr.complete:0);
     button.disabled=false;
   });
   render();
@@ -5567,12 +5717,13 @@ function askSkipNutritionIntake(){
     <button class="btn btn-accent" style="width:100%" onclick="finishNutritionIntake('skipped')">Sí, prepararlo</button>
     <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Seguir registrando</button>`);
 }
-async function finishNutritionIntake(status,accepted){
+async function finishNutritionIntake(status,accepted,historyCount){
   const pr=nutritionIntakeProgress();
   const owner=uid();
-  if(!await saveNutritionIntake({status,endedAt:todayStr(),...(accepted?{accepted}:{})})||uid()!==owner)return;
+  const fromHistory=historyCount>0?{source:"history",startedAt:addDays(todayStr(),-INTAKE_HISTORY_DAYS),firstMenuAt:null}:{};
+  if(!await saveNutritionIntake({status,endedAt:todayStr(),...fromHistory,...(accepted?{accepted}:{})})||uid()!==owner)return;
   closeModal();
-  trackEvent("nutrition_intake",{action:status,count:pr?pr.complete:0});
+  trackEvent("nutrition_intake",{action:status,count:historyCount||(pr?pr.complete:0)});
   current=clampDate(todayStr());
   render();
   await aiGenerateWeek();
@@ -6501,6 +6652,7 @@ function renderNutrition(){
   ${dayHeaderNav(ds)}
   ${section("nut.macros","Macros del día",heroDash(ds,{compact:"always"})+`<div class="muted small">${dbStatusNote()}</div>`)}
   ${nutritionUpdateHtml()}
+  ${intakeHistoryCardHtml(ds)}
   ${nutritionWeekHtml(ds)}
   ${registerHtml}
   ${section("nut.plan","Comidas del día",
@@ -8303,13 +8455,208 @@ function routineEntryHtml(){
   if(trainingSafetyHold()||!profile||!isActive()||!hasRequiredConsents()||!hasCurrentScreening()||profile.prefs.strengthMode==="none"||todayStr()>END)return "";
   return `<p class="row wrap routine-entry"><button type="button" class="link-btn" onclick="openRoutineConversation()">${profile.prefs.weeklyRoutine?'Revisar mi rutina con el coach':'Cuéntame cómo entrenas'}</button>${profile.prefs.weeklyRoutine?'<button type="button" class="link-btn" onclick="removeWeeklyRoutine()">Volver al plan sugerido</button>':''}</p>`;
 }
+/* ---- REQ-414: la rutina se ajusta a lo que la persona cumple ----
+   analyzeTrainingHistory() mira las últimas 4 semanas; aquí se comprueba que el
+   cambio cabe en sus recursos y limitaciones y se aplica solo si lo acepta: con
+   prefs.weeklyRoutine (ejercicios) o con los días del perfil. */
+const TRAINING_IMPROVEMENT_DAYS=28;
+let trainingImproving=false;
+function trainingImprovements(){
+  const list=profile&&profile.prefs&&profile.prefs.trainingImprovements;
+  const since=addDays(todayStr(),-TRAINING_IMPROVEMENT_DAYS);
+  return (Array.isArray(list)?list:[]).filter(item=>item&&item.type&&(item.answer==="accepted"||item.at>since)).slice(-24);
+}
+function trainingHistoryDays(){
+  const today=todayStr(),recorded=Object.keys(S.days||{}).filter(ds=>ds<today&&workoutHasRecordedActivity(S.days[ds])).sort();
+  if(!recorded.length)return [];
+  const first=recorded[0]<START?recorded[0]:START,out=[];
+  for(let i=1;i<=28;i++){
+    const ds=addDays(today,-i);if(ds<first)break;
+    const st=S.days[ds]||{},ex=st.workoutExecution,outcome=workoutOutcomeForState(st),planned=plannedWorkoutId(ds);
+    const steps=ex&&Array.isArray(ex.steps)&&(!ex.sessionType||ex.sessionType==="strength")
+      ?ex.steps.filter(step=>step&&step.type==="strength"&&!step.added):[];
+    out.push({week:Math.floor((i-1)/7),weekday:parseYmd(ds).getDay(),planned:!!planned&&planned!=="descanso",
+      outcome:["completed","partial"].includes(outcome)?outcome:workoutHasRecordedActivity(st)?"partial":"pending",
+      seconds:Number(ex&&ex.elapsedSeconds)||0,minutes:Number(ex&&ex.estimatedMinutes)||0,
+      exercises:steps.map(step=>{
+        const from=step.originalExerciseSlug||step.exerciseSlug,sets=Array.isArray(step.sets)?step.sets:[];
+        // Una versión más fácil o más difícil no es una sustitución.
+        return {from,to:step.variationFromSlug?from:step.exerciseSlug,skipped:step.status==="skipped",
+          complete:step.status==="done"&&sets.slice(0,step.prescribedSets).every(set=>set&&set.done)};
+      })});
+  }
+  return out;
+}
+// Sesiones de fuerza que quedarían en la semana al aplicar el cambio; null si no cabe.
+function routineSessionsWithChange(change){
+  const prefs=migrateProfilePrefs(profile.prefs),context=routineContext(prefs.trainingStyle),routine=prefs.weeklyRoutine;
+  const kept=routine&&routine.cycle===cycleNumber()&&routine.end===END&&Array.isArray(routine.sessions)?routine.sessions:[];
+  const options=[];
+  context.days.forEach(day=>{
+    let ds=todayStr()<START?START:todayStr();
+    while(ds<=END&&(parseYmd(ds).getDay()!==day.weekday||!workoutContentCanUpdate(ds)||dayTrainingPlace(ds)))ds=addDays(ds,1);
+    if(ds>END)return;
+    const planned=effectiveWorkout(ds).planned;if(!isStrengthWorkout(planned))return;
+    const dose=workoutPlayerContext(ds);
+    const list=exerciseArray(planned.exerciseIds).map(slug=>exerciseBySlug(slug,true)).filter(Boolean);
+    const exercises=buildWorkoutPrescription(planned,list,dose).steps.filter(step=>step.type==="strength")
+      .map(step=>({exerciseId:step.exerciseSlug,sets:step.prescribedSets,reps:String(step.reps),restSeconds:step.restSeconds}));
+    const allowed=day.allowedExerciseIds.filter(slug=>!exercises.some(item=>item.exerciseId===slug));
+    const muscle=slug=>EXERCISE_SUBSTITUTION.primaryMuscle(exerciseBySlug(slug,true));
+    const fresh=(slug,sets)=>{const d=WORKOUT_PLAYER.exerciseDose(exerciseBySlug(slug,true),dose);return {exerciseId:slug,sets,reps:String(d.reps),restSeconds:d.restSeconds};};
+    const at=exercises.findIndex(item=>item.exerciseId===change.from);
+    let next=null,detail=null;
+    if(change.type==="swap"||change.type==="skip"&&change.option==="replace"){
+      if(at<0)return;
+      const to=change.to||EXERCISE_SUBSTITUTION.candidates(exerciseBySlug(change.from,true),allowed.map(slug=>exerciseBySlug(slug,true)).filter(Boolean)).map(ex=>ex.slug)[0];
+      if(!to||!allowed.includes(to))return;
+      next=exercises.map((item,i)=>i===at?fresh(to,item.sets):item);detail=to;
+    }else if(change.type==="skip"){
+      if(at<0||exercises.length<3)return;
+      next=exercises.filter((_,i)=>i!==at);
+    }else if(change.type==="shorten"){
+      if(exercises.length<4)return;
+      next=exercises.slice(0,-1);
+    }else if(change.type==="add"){
+      if(exercises.length>7)return;
+      const worked=exercises.map(item=>muscle(item.exerciseId)).filter(Boolean),count=name=>worked.filter(item=>item===name).length;
+      const to=allowed.filter(slug=>worked.includes(muscle(slug))&&exerciseHasDemo(exerciseBySlug(slug,true)))
+        .sort((a,b)=>count(muscle(a))-count(muscle(b)))[0];
+      if(!to)return;
+      next=[...exercises,fresh(to,2)];detail=to;
+    }
+    if(!next)return;
+    const name=String(planned.name||"Fuerza").replace(/^(Gimnasio|Peso corporal)\s*·\s*/,"").slice(0,80);
+    const checked=FITBUD_TRAINING_ROUTINE.validate({tipo:"actualizar_rutina",style:prefs.trainingStyle,sessions:[{weekday:day.weekday,name,exercises:next}]},context);
+    if(checked.ok)options.push({session:checked.action.sessions[0],detail,size:exercises.length});
+  });
+  // Sumar es de a poco: un ejercicio, en la sesión más corta.
+  const changed=change.type==="add"?options.sort((a,b)=>a.size-b.size).slice(0,1):options;
+  if(!changed.length)return null;
+  const days=changed.map(item=>item.session.weekday);
+  return {sessions:[...kept.filter(item=>!days.includes(item.weekday)),...changed.map(item=>item.session)],to:changed[0].detail,name:changed[0].session.name};
+}
+function prefsWithTrainingDays(days){
+  const base=migrateProfilePrefs(profile.prefs),strength=base.strengthMode!=="none";
+  const defaults=defaultTrainingLocations(base.primarySport,base.strengthMode,days,base.trainingPriority,base.trainingExperience,base.workoutSplit,base.strengthPlace);
+  const kinds=base.trainingDayKinds&&Object.fromEntries(days.map(day=>[day,base.trainingDayKinds[day]||(strength?"strength":"sport")]));
+  if(kinds&&strength&&!Object.values(kinds).includes("strength"))return null;
+  const prefs={...base,trainingDays:days,trainDays:days.length,...(kinds?{trainingDayKinds:kinds}:{}),
+    trainingLocations:Object.fromEntries(days.map(day=>[day,base.trainingLocations[day]||defaults[day]]))};
+  return validateTrainingProfile(prefs)?null:prefs;
+}
+function nextTrainingWeekday(){
+  const days=migrateProfilePrefs(profile.prefs).trainingDays;
+  if(days.length>=MAX_TRAINING_DAYS)return null;
+  const gap=day=>Math.min(...days.map(other=>Math.min((day-other+7)%7,(other-day+7)%7)));
+  return [1,2,3,4,5,6,0].filter(day=>!days.includes(day)).sort((a,b)=>gap(b)-gap(a))[0];
+}
+// Hasta tres propuestas que hoy se pueden aplicar, con su texto y sus respuestas.
+function trainingProposals(){
+  if(!S||!S.days||!profile||!isActive()||trainingSafetyHold()||addDays(todayStr(),1)>END)return [];
+  const prefs=migrateProfilePrefs(profile.prefs),since=addDays(todayStr(),-TRAINING_IMPROVEMENT_DAYS);
+  const found=FITBUD_TRAINING_ROUTINE.analyzeTrainingHistory(trainingHistoryDays(),{minDays:MIN_TRAINING_DAYS,
+    gentle:isGentleTrainingPlan(prefs),skip:trainingImprovements().filter(item=>item.at>since).map(FITBUD_TRAINING_ROUTINE.improvementKey)});
+  const name=slug=>{const ex=exerciseBySlug(slug,true);return ex?ex.name:slug;};
+  return found.map(change=>{
+    const options=[];let text="";
+    if(change.type==="days"){
+      const keep=change.keep.filter(day=>prefs.trainingDays.includes(day));
+      if(keep.length!==change.to||!prefsWithTrainingDays(keep))return null;
+      text=`Entrenas ${change.trained} de ${change.days} días: armemos tu semana en ${change.to} (${keep.map(day=>DOW[day].toLowerCase()).join(", ")}).`;
+      options.push({id:"days",label:"Aceptar",days:keep});
+    }else if(change.type==="skip"){
+      const replace=routineSessionsWithChange({...change,option:"replace"}),remove=routineSessionsWithChange({...change,option:"remove"});
+      if(replace)options.push({id:"replace",label:"Cambiarlo",to:replace.to});
+      if(remove)options.push({id:"remove",label:"Quitarlo"});
+      text=`Sueles saltarte «${name(change.from)}»: ${replace?`¿lo cambiamos por «${name(replace.to)}»${remove?" o lo quitamos":""}?`:"¿lo quitamos?"}`;
+    }else if(change.type==="add"){
+      const more=routineSessionsWithChange(change),day=nextTrainingWeekday();
+      const days=day==null?null:[...prefs.trainingDays,day].sort((a,b)=>a-b);
+      if(more)options.push({id:"exercise",label:"Un ejercicio",to:more.to});
+      if(days&&prefsWithTrainingDays(days))options.push({id:"day",label:"Un día",days});
+      const parts=[more&&`«${name(more.to)}» a ${more.name}`,options.some(item=>item.id==="day")&&`el ${DOW[day].toLowerCase()} a tu semana`].filter(Boolean);
+      text=`Tres semanas completas: ¿sumamos ${parts.join(" o ")}?`;
+    }else if(routineSessionsWithChange(change)){
+      options.push({id:change.type,label:"Aceptar"});
+      text=change.type==="swap"?`Siempre cambias «${name(change.from)}» por «${name(change.to)}»: lo dejamos en tu rutina.`
+        :`${change.long>change.partial?"Tus sesiones se alargan":"La mitad de tus sesiones quedan a medias"}: quitamos el último ejercicio de cada una.`;
+    }
+    return options.length?{key:FITBUD_TRAINING_ROUTINE.improvementKey(change),change,text,options}:null;
+  }).filter(Boolean).slice(0,FITBUD_TRAINING_ROUTINE.HISTORY_RULES.max);
+}
+function trainingInsightsHtml(id){
+  const list=trainingProposals();if(!list.length)return "";
+  return `<section class="ci-insights" aria-labelledby="${id}"><h4 class="section-h" id="${id}" style="margin:12px 0 4px">Lo que vimos en tus entrenos</h4>
+    ${list.map(item=>`<div class="ci-insight"><p>${esc(item.text)}</p><div class="menu-suggestion-actions">${[...item.options,{id:"",label:"Ahora no"}]
+      .map(option=>`<button type="button" class="btn" onclick="answerTrainingImprovement(this,'${esc(item.key)}','${option.id}')">${option.label}</button>`).join("")}</div></div>`).join("")}</section>`;
+}
+function weeklyRoutineWith(sessions){
+  const previous=profile.prefs.weeklyRoutine,same=previous&&previous.cycle===cycleNumber()&&previous.end===END;
+  // source "history": la armaron solo estas sugerencias, no una rutina acordada con el coach.
+  const own=same&&previous.source!=="history"?{}:{source:"history"};
+  return {version:1,cycle:cycleNumber(),start:same?previous.start:todayStr()<START?START:todayStr(),end:END,sessions,...own};
+}
+async function answerTrainingImprovement(button,key,optionId){
+  const box=button.closest(".ci-insight"),owner=uid();
+  if(!box||trainingImproving||routineSaving)return;
+  if(!navigator.onLine){toast("Conéctate para cambiar tu rutina.");return;}
+  const item=trainingProposals().find(entry=>entry.key===key),option=item&&item.options.find(entry=>entry.id===optionId);
+  if(!item||optionId&&!option){box.innerHTML='<p role="status">Tu rutina cambió y esta propuesta ya no aplica.</p>';return;}
+  trainingImproving=true;
+  const buttons=box.querySelectorAll("button");buttons.forEach(b=>{b.disabled=true;});
+  try{
+    const change={type:item.change.type,...(item.change.from?{from:item.change.from}:{}),...(item.change.to&&item.change.from?{to:item.change.to}:{}),...(option?{option:option.id,...(option.to?{to:option.to}:{})}:{})};
+    const log=[...trainingImprovements(),{...change,answer:option?"accepted":"declined",at:todayStr()}];
+    let result;
+    if(option&&option.days)result=await saveTrainingDays(option.days,log);
+    else{
+      const routine=option&&routineSessionsWithChange(change);
+      result=await saveProfilePrefs({...profile.prefs,trainingImprovements:log,...(routine?{weeklyRoutine:weeklyRoutineWith(routine.sessions)}:{})},{skipPlanVersion:true});
+    }
+    if(owner!==uid())return;
+    if(result&&result.error)throw new Error("save");
+    box.innerHTML=`<p role="status">${!option?"Listo. No te lo volvemos a proponer por ahora.":option.days?"Listo. Tu semana nueva empieza mañana.":"Listo. Ya está en tus próximos entrenos."}</p>`;
+    render();
+  }catch(_){
+    if(owner===uid()){buttons.forEach(b=>{b.disabled=false;});toast("No pudimos guardar tu elección. Inténtalo otra vez.",{tone:"err"});}
+  }finally{trainingImproving=false;}
+}
+// Los días nuevos valen desde mañana; lo ya registrado conserva su plan.
+async function saveTrainingDays(days,log){
+  const prefs=prefsWithTrainingDays(days);if(!prefs)return {error:new Error("days")};
+  const rebuilt=prefs.weeklyRoutine&&prefs.weeklyRoutine.source==="history";
+  const result=await saveProfilePrefs({...prefs,trainingImprovements:log,...(rebuilt?{weeklyRoutine:null}:{})},
+    {validFrom:addDays(todayStr(),1),reason:"días de entreno"});
+  if(result&&result.error)return result;
+  Object.keys(S.days).filter(ds=>ds>todayStr()&&ds<=END&&workoutContentCanUpdate(ds)).forEach(ds=>{
+    delete S.days[ds].planVersionId;delete S.days[ds].workoutOverride;
+    const version=resolvePlanVersionIdForDate(ds);if(version)S.days[ds].planVersionId=version;
+    commitDay(ds);
+  });
+  // El reparto cambia: los ejercicios que ya había fijado vuelven a su sitio.
+  if(rebuilt)for(const change of log.filter(item=>item.answer==="accepted"&&item.from)){
+    const routine=routineSessionsWithChange(change);
+    if(routine)await saveProfilePrefs({...profile.prefs,weeklyRoutine:weeklyRoutineWith(routine.sessions)},{skipPlanVersion:true});
+  }
+  return result;
+}
+// En un plan nuevo, la rutina que se conserva ya lleva los cambios aceptados.
+function improvedRoutineIds(ids){
+  return trainingImprovements().filter(item=>item.answer==="accepted"&&item.from).reduce((list,item)=>{
+    if(!list.includes(item.from))return list;
+    if(item.to)return list.includes(item.to)?list:list.map(id=>id===item.from?item.to:id);
+    return list.length>2?list.filter(id=>id!==item.from):list;
+  },ids);
+}
 async function removeWeeklyRoutine(){
   if(routineSaving||!profile||!profile.prefs.weeklyRoutine)return;
   if(!confirm("¿Volver al plan sugerido para las sesiones pendientes? Lo ya registrado se conserva."))return;
   if(!navigator.onLine){toast("Conéctate para cambiar tu rutina.");return;}
   const owner=uid();routineSaving=true;
   try{
-    const result=await saveProfilePrefs({...profile.prefs,weeklyRoutine:null},{skipPlanVersion:true});
+    const result=await saveProfilePrefs({...profile.prefs,weeklyRoutine:null,
+      trainingImprovements:trainingImprovements().map(item=>item.from?{...item,answer:"declined"}:item)},{skipPlanVersion:true});
     if(owner!==uid())return;
     if(result.error){toast("No se pudo cambiar la rutina. Intenta de nuevo.");return;}
     render();toast("Vuelves al plan sugerido");
@@ -10172,7 +10519,7 @@ function applyCoachAction(msgId){
   }else if(a.tipo==="cambiar_plato"){
     const ms=mealState(ds,decision.meal.id);
     const prev=ms.ovr?ms.ovr.name:null;
-    ms.ovr={name:decision.dish.name,dishName:decision.dish.name,userSet:true};
+    ms.ovr=keepSuggestedMeal(ms.ovr,{name:decision.dish.name,dishName:decision.dish.name,userSet:true});
     addContingencyEntry(ds,{type:"coach_meal_change",id:decision.meal.id,reason:"coach_action",chosen:decision.dish.name,prev});
     commitDay(ds);
     toast("Comida actualizada");
@@ -12564,7 +12911,7 @@ function applyReplace(ds,id,i,reason){
   const{options}=window._replaceOpts;const o=options[i];const ms=mealState(ds,id);
   const prev=ms.ovr?ms.ovr.name:null;
   delete ms.menuUnavailable;
-  ms.ovr={name:o.name,dishName:o.dishName||null,userSet:true};
+  ms.ovr=keepSuggestedMeal(ms.ovr,{name:o.name,dishName:o.dishName||null,userSet:true});
   if(reason)ms.ovr.contingencyReason=reason;
   addContingencyEntry(ds,{type:"meal_replace",id,reason:reason||null,chosen:o.name,prev});
   const scope=(document.querySelector("input[name='replScope']:checked")||{}).value||"day";
@@ -12609,7 +12956,7 @@ function propagateMealOverride(ds,id,ovr){
   const w=weekOf(ds,planPrefsForDate(ds))||weekOf(ds)||(WEEKS&&WEEKS[0]);if(!w)return;
   weekDays(w).filter(d=>d>ds).forEach(d=>{
     const day=buildDay(d);if(!day.meals.find(m=>m.id===id))return;
-    const ms=mealState(d,id);if(!ms.done){ms.ovr=Object.assign({},ovr);commitDay(d);}
+    const ms=mealState(d,id);if(!ms.done){const{suggested,...next}=ovr;ms.ovr=keepSuggestedMeal(ms.ovr,next);commitDay(d);}
   });
 }
 function openMealContingency(ds,id){
@@ -12901,7 +13248,7 @@ function applyChangeMeal(i){
     }
   }
   delete ms.menuUnavailable;
-  ms.ovr=newOvr;
+  ms.ovr=keepSuggestedMeal(ms.ovr,newOvr);
   // Rebalanceo de comidas futuras (REQ-83) — conectado a finalizeNutritionDay()
   // (REQ-142): la comida cambiada y todo lo demás quedan lockedMeals, las
   // futuras candidatas entran como proposal (conservan plato) y
@@ -12923,7 +13270,7 @@ function applyChangeMeal(i){
     ];
     const futureProposal=[...futureCurrent.values()];
     const finalized=nd.finalizeNutritionDay&&DB.loaded
-      ?finalizeDayWithGate(ds,day,target,prefs,futureProposal,{lockedMeals})
+      ?finalizeDayWithGate(ds,day,target,prefs,futureProposal,{lockedMeals,keepPaused:true})
       :null;
     if(finalized&&Array.isArray(finalized.comidas)){
       ranked_item.futureMeals.forEach(fm=>{
@@ -14065,8 +14412,8 @@ function applyMealSubstitution(ds,id,v,eaten){
   const before=mealValue(b,ms);
   const prev={ovr:ms.ovr?JSON.parse(JSON.stringify(ms.ovr)):null,done:!!ms.done,skipped:!!ms.skipped};
   delete ms.menuUnavailable;
-  ms.ovr=Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},
-    v.macrosUnknown?{macrosUnknown:true}:{},v.nutritionMeta?{nutritionMeta:v.nutritionMeta}:{},v.components?{components:v.components}:{});
+  ms.ovr=keepSuggestedMeal(ms.ovr,Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},
+    v.macrosUnknown?{macrosUnknown:true}:{},v.nutritionMeta?{nutritionMeta:v.nutritionMeta}:{},v.components?{components:v.components}:{}));
   ms.done=!!eaten;delete ms.skipped;
   ms.subst={at:new Date().toISOString(),prev,sig:substSignature(ms)};
   addContingencyEntry(ds,{type:"meal_replace",id,reason:"logged_instead",prev:{name:before.name||null,kcal:mealHasContent(before)?before.kcal:null},chosen:{name:v.name,kcal:v.kcal},rebalanced:[]});
@@ -14258,7 +14605,7 @@ function saveEditor(){
     commitDay(e.ds);closeModal();render();toast("Comida reemplazada · puedes deshacerlo en la comida");
     return;
   }
-  if(e.kind==="meal"){const ms=mealState(e.ds,e.id);delete ms.menuUnavailable;ms.ovr=Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},portion!==1?{portion}:{},v.macrosUnknown?{macrosUnknown:true}:{},meta?{nutritionMeta:meta}:{},components.length?{components}:{});}
+  if(e.kind==="meal"){const ms=mealState(e.ds,e.id);delete ms.menuUnavailable;ms.ovr=keepSuggestedMeal(ms.ovr,Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},portion!==1?{portion}:{},v.macrosUnknown?{macrosUnknown:true}:{},meta?{nutritionMeta:meta}:{},components.length?{components}:{}));}
   else if(e.kind==="extra"){const d=dayState(e.ds);if(e.extraIdx!=null){const x=Object.assign(d.extras[e.extraIdx],v);if(portion===1)delete x.portion;if(!v.macrosUnknown)delete x.macrosUnknown;if(!components.length)delete x.components;}else d.extras.push(Object.assign({done:true,oid:nextExtraOid(d)},v));}
   commitDay(e.ds);closeModal();render();toast("Guardado");
 }
@@ -14366,7 +14713,7 @@ function coachHardRestrictions(){
 // Bump a 11 — referencia de platos rotada por usuario y regla de variedad de cocina.
 // REQ-254: bump a 12 — el prompt incluye el nivel de cocina y los platos se filtran por cooking_level.
 // REQ-360: hábitos; REQ-377: variedad; REQ-378: consejos simples en conversación.
-const COACH_PROMPT_VERSION=16;
+const COACH_PROMPT_VERSION=17;
 function coachCompatibilityContext(action){
   const p=migrateProfilePrefs((profile&&profile.prefs)||{});
   const target=effectiveDayTarget(p);
@@ -14383,6 +14730,7 @@ function coachCompatibilityContext(action){
       blockedDishes:(Array.isArray(p.blockedDishes)?p.blockedDishes:[]).map(b=>b&&b.key).sort(),
       // REQ-360: un hábito nuevo o distinto no debe reutilizar un menú preparado sin él.
       habitualMeals:Object.entries(habitualMealsForGeneration().bySlot||{}).map(([slot,h])=>slot+":"+(h.dishSlug||coachKey(h.nombre))).sort(),
+      pausedMeals:Object.entries(pausedMealsForGeneration()).map(([slot,keys])=>slot+":"+keys.join(",")).sort(),
     },
     training:{
       primarySport:p.primarySport,plannedPrimarySport:effectiveTrainingPrimarySport(p),
@@ -14532,9 +14880,22 @@ function recentDishSlugs(ds,daysBack){
   }
   return used;
 }
-// REQ-360: comidas habituales aprendidas de los días (antes de hoy) que llegaron a la
-// meta. Tras una semana con registros, el menú nuevo repite el plato que el usuario
-// suele comer en cada franja esos días. Privado: se calcula en el dispositivo desde
+// REQ-412: al reemplazar una comida se conserva qué se había sugerido, para saber qué
+// platos no se cumplen. Volver al mismo plato o ajustar su porción no es un reemplazo.
+function keepSuggestedMeal(prev,next){
+  const from=prev&&(prev.userSet?prev.suggested:prev.name?{name:prev.name,...(prev.dishSlug?{dishSlug:prev.dishSlug}:{})}:null);
+  return from&&coachKey(from.name)!==coachKey(next.name)?{...next,suggested:from}:next;
+}
+// Lo sugerido en una franja antes de que el usuario la cambiara (menú aplicado o plan).
+function suggestedMealOf(b,ms){
+  const o=ms&&ms.ovr;
+  if(o&&!o.userSet)return o.name?{name:o.name,dishSlug:habitualMealSlug(b,ms,mealValue(b,ms))}:null;
+  if(o&&o.suggested)return{name:o.suggested.name,dishSlug:o.suggested.dishSlug||habitualMealSlug({},null,o.suggested)};
+  return b.name?{name:b.name,dishSlug:b.dishSlug||habitualMealSlug({},null,b)}:null;
+}
+// REQ-360/412: comidas habituales aprendidas de lo registrado en los 28 días antes de
+// hoy, y platos sugeridos que no se cumplen (en pausa para esa franja). El menú nuevo
+// repite lo primero y evita lo segundo. Privado: se calcula en el dispositivo desde
 // day_log y no se guarda ni se envía a analytics.
 let _habitCache={key:"",value:null};
 function habitualMealSlug(b,ms,v){
@@ -14554,19 +14915,47 @@ function habitualMealsHistory(windowDays){
   const today=todayStr(),rows=[];
   for(let i=1;i<=windowDays;i++){
     const ds=addDays(today,-i),st=S.days&&S.days[ds];
-    if(!st||!st.meals||!Object.values(st.meals).some(m=>m&&m.done))continue;
+    if(!st||!st.meals||!Object.values(st.meals).some(m=>m&&(m.done||m.skipped||m.ovr&&m.ovr.userSet)))continue;
     try{
-      const day=buildDay(ds),meals=[];
+      const day=buildDay(ds),meals=[],missed=[],chosen=[];
       day.meals.forEach(b=>{
-        const ms=st.meals[b.id];if(!ms||!ms.done)return;
-        const v=mealValue(b,ms);if(!mealHasContent(v)||!v.name)return;
+        const ms=st.meals[b.id];if(!ms)return;
+        const v=mealValue(b,ms),userSet=!!(ms.ovr&&ms.ovr.userSet),suggested=suggestedMealOf(b,ms);
+        const replaced=userSet&&!!v.name&&!!suggested&&coachKey(suggested.name)!==coachKey(v.name);
+        if(suggested&&(replaced||ms.skipped&&!userSet))missed.push({slot_id:b.id,nombre:suggested.name,dishSlug:suggested.dishSlug});
+        if(userSet&&v.name&&!ms.skipped)chosen.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v)});
+        if(!ms.done||!mealHasContent(v)||!v.name)return;
         const own=ms.ovr&&normalizeComponents(ms.ovr.components).length?componentLinesForHabits(ms.ovr.components):[];
-        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own});
+        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own,...(replaced?{replaced:true}:{})});
       });
-      if(meals.length)rows.push({date:ds,meals,totals:dayTotals(ds).t,target:day.target});
+      if(meals.length||missed.length||chosen.length)rows.push({date:ds,meals,missed,chosen,totals:dayTotals(ds).t,target:day.target});
     }catch(_){/* un día ilegible no impide aprender del resto */}
   }
   return rows;
+}
+// Platos puestos a mano para hoy o los próximos días: levantan la pausa enseguida.
+function upcomingChosenMeals(){
+  const today=todayStr(),rows=[];
+  for(let i=0;i<14;i++){
+    const ds=addDays(today,i),st=S.days&&S.days[ds];
+    const chosen=Object.entries((st&&st.meals)||{}).filter(([,ms])=>ms&&!ms.skipped&&ms.ovr&&ms.ovr.userSet&&ms.ovr.name)
+      .map(([slot,ms])=>({slot_id:slot,nombre:ms.ovr.name,dishSlug:habitualMealSlug({},ms,ms.ovr)}));
+    if(chosen.length)rows.push({date:ds,chosen});
+  }
+  return rows;
+}
+// REQ-412: {franja:[clave]} de lo sugerido que se salta o se reemplaza.
+function pausedMealsForGeneration(){
+  const learned=learnedMealsFromLog();
+  return learned?learned.paused:{};
+}
+function pausedMealNames(){
+  const out={};
+  Object.entries(pausedMealsForGeneration()).forEach(([slot,keys])=>{
+    const names=keys.map(key=>{const dish=(DB.dishes||[]).find(d=>dishBlockKey(d)===key);return dish&&dish.name;}).filter(Boolean);
+    if(names.length)out[slot]=names;
+  });
+  return out;
 }
 // REQ-406: hasta aplicar el primer menú tras «Tus primeros días», los hábitos
 // salen de los días completos del periodo (modo intake) y los cambios aceptados
@@ -14582,29 +14971,36 @@ function intakeFirstMenuHabits(){
   const s=nutritionIntakeState(),today=todayStr();
   const last=addDays(s.startedAt,INTAKE_RULES.maxDays-1);
   let end=s.endedAt&&s.endedAt<last?s.endedAt:last;if(end>today)end=today;
-  const days=intakeCompleteDaysBetween(s.startedAt,end);
+  // REQ-411: desde el historial, la ventana son siempre los últimos 28 días.
+  const days=s.source==="history"?intakeCompleteDaysBetween(addDays(today,-INTAKE_HISTORY_DAYS),today):intakeCompleteDaysBetween(s.startedAt,end);
   if(!days.length)return null;
-  const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake"});
+  const learned=nd.learnHabitualMeals(nutritionIntakeHistory(days),{mode:"intake",paused:pausedMealsForGeneration()});
   return {...nd.applyIntakeChanges(learned,s.accepted),loggedDays:learned.loggedDays,qualifiedDays:learned.qualifiedDays,intake:true};
 }
-function intakeAdjustments(){const h=intakeFirstMenuHabits();return h?h.adjust:[];}
+function intakeAdjustments(){return habitualMealsForGeneration().adjust||[];}
 function withIntakeAdjustments(comidas){
   const nd=window.FITBUD_NUTRITION_DOMAIN,adjust=intakeAdjustments();
   return adjust.length&&nd&&nd.applyIntakeAdjustments?nd.applyIntakeAdjustments(comidas,adjust):comidas;
 }
 function habitualMealsForGeneration(){
+  const intake=intakeFirstMenuHabits();if(intake)return intake;
+  const learned=learnedMealsFromLog()||{ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
+  // REQ-413: lo aceptado en el check-in sigue en los menús siguientes.
+  const accepted=activeMealImprovements("accepted");
+  return accepted.length?{...learned,...window.FITBUD_NUTRITION_DOMAIN.applyIntakeChanges(learned,accepted)}:learned;
+}
+function learnedMealsFromLog(){
   const nd=window.FITBUD_NUTRITION_DOMAIN;
-  const empty={ready:false,bySlot:{},loggedDays:0,qualifiedDays:0};
-  const intake=intakeFirstMenuHabits();
-  if(intake)return intake;
-  if(!nd||!nd.learnHabitualMeals||!S||!S.days)return empty;
+  if(!nd||!nd.learnHabitualMeals||!S||!S.days)return null;
   const windowDays=(nd.HABIT_RULES&&nd.HABIT_RULES.windowDays)||28;
   const today=todayStr();
   const sig=[];
   for(let i=1;i<=windowDays;i++){const st=S.days[addDays(today,-i)];if(st&&st.meals)sig.push(stableJson(st.meals));}
+  const upcoming=upcomingChosenMeals();sig.push(stableJson(upcoming));
   const key=[uid()||"",today,DB.loaded?(DB.dishes||[]).length:0,stableJson(effectiveDayTarget()),hashText(sig.join("|"))].join(":");
   if(_habitCache.key===key&&_habitCache.value)return _habitCache.value;
-  const value=nd.learnHabitualMeals(habitualMealsHistory(windowDays));
+  const history=habitualMealsHistory(windowDays),paused=nd.pausedSuggestions([...history,...upcoming]);
+  const value={...nd.learnHabitualMeals(history,{paused}),paused};
   _habitCache={key,value};
   return value;
 }
@@ -14687,8 +15083,9 @@ function finalizeDayWithGate(ds,day,target,prefs,proposalComidas,extra){
     workoutContext:opts.workoutContext,
     prevDayUsed:opts.prevDayUsed||recentDishSlugs(ds,1),
     recentUsed:opts.recentUsed||recentDishSlugs(ds,3),
-    // REQ-360: los días futuros repiten lo que el usuario come en cada franja cuando cumple su meta.
+    // REQ-360/412: los días futuros repiten lo que el usuario come en cada franja y evitan lo que no cumple.
     habitualBySlot:withHabits?habitualBySlotForPrefs(prefs):null,
+    pausedBySlot:ds>=todayStr()&&!opts.keepPaused?pausedMealsForGeneration():null,
   };
   return nd.finalizeNutritionDay(ctx);
 }
@@ -14968,8 +15365,9 @@ function carriedStrengthRoutine(expectedWeeks){
   specs.forEach((spec,role)=>{
     const old=previous.get(role);if(!old)return;
     const allowed=spec.allowedExerciseIds||[],allowedSet=new Set(allowed);
-    const reserved=new Set(old.ids.filter(id=>allowedSet.has(id))),used=new Set(),ids=[];
-    old.ids.forEach(id=>{
+    const oldIds=improvedRoutineIds(old.ids);
+    const reserved=new Set(oldIds.filter(id=>allowedSet.has(id))),used=new Set(),ids=[];
+    oldIds.forEach(id=>{
       if(allowedSet.has(id)&&!used.has(id)){ids.push(id);used.add(id);return;}
       const source=exerciseBySlug(id,true);
       const muscle=source&&EXERCISE_SUBSTITUTION.primaryMuscle(source);
@@ -14995,6 +15393,7 @@ function routineCarryNoticeHtml(){
   return `<section class="alert violet routine-carry" aria-labelledby="routineCarryTitle">
     <p id="routineCarryTitle"><b>Mantienes tu rutina</b> del plan anterior. Las cargas sugeridas siguen desde lo que registraste.</p>
     ${list}
+    ${trainingInsightsHtml("carryTrainingTitle")}
     <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm" onclick="changeCarriedRoutine()">Cambiar ejercicios</button><button type="button" class="btn btn-sm" onclick="setRoutineCarryStatus('ack')">Entendido</button></div>
   </section>`;
 }
@@ -15625,13 +16024,15 @@ async function generateOneDay(ds,coachRequest){
   const slotArchetypesLine=slotArchetypePromptLines(slotTargets);
   // REQ-131: referencia filtrada por slot, no lista mezclada de cualquier momento.
   const dishList=slotDishReferenceLines(slotTargets,prefs,ds);
-  // REQ-360: lo que el usuario come en cada franja los días que llega a su meta se
+  // REQ-360/412: lo que el usuario come de verdad en cada franja se
   // pide como base del menú, y deja de figurar entre las comidas a no repetir.
   const habits=habitualBySlotForPrefs(prefs);
   const habitNames=new Set(habits?Object.values(habits).map(h=>coachKey(h.nombre)):[]);
   const recent=[...recentMealNames(ds,5),...((coachRequest&&coachRequest.draftDays)||[]).flatMap(d=>(d.comidas||[]).map(c=>c.nombre))].filter(n=>!habitNames.has(coachKey(n)));
   const habitList=habits?Object.entries(habits).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,h])=>`${slot}: ${h.nombre}`):[];
-  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?"en sus primeros días registrados":"en los días que cumplió su meta"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?(nutritionIntakeState().source==="history"?"en sus últimos días registrados":"en sus primeros días registrados"):"en las últimas semanas"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const pausedList=Object.entries(pausedMealNames()).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,names])=>`${slot}: ${names.join(", ")}`);
+  const pausedLine=pausedList.length?`\nNo sugieras estos platos en su franja, el usuario los salta o los cambia: ${pausedList.join(" | ")}.`:"";
   const lp=(profile&&profile.prefs&&profile.prefs.learnedPatterns)||null;
   const learnedLine=lp&&lp.topIngredients&&lp.topIngredients.length?`\nEl usuario suele disfrutar ingredientes como: ${lp.topIngredients.join(", ")}. Incorpóralos cuando encajen con las metas.`:"";
   const likesLine=coachLikesLine(prefs);
@@ -15664,7 +16065,7 @@ ${slotArchetypesLine}
 ${cookCtx}${hardResLine}${vegLine}${animalLine}${fruitLine}${highProtLine}${likesLine}${blockedLine}
 Referencia de platos compatibles por slot (elige ideas del slot correspondiente; no uses platos listados en otro slot):
 ${dishList}.
-Comidas de días recientes a NO repetir: ${recent.join(" | ")||"(ninguna)"}${learnedLine}.${habitLine}
+Comidas de días recientes a NO repetir: ${recent.join(" | ")||"(ninguna)"}${learnedLine}.${habitLine}${pausedLine}
 Ajusta los gramos para que cada comida quede cerca del presupuesto de su slot (arriba) y la suma del día quede a ±50 kcal de ${target.kcal} kcal. El sistema recalcula los macros con su base de alimentos y hace el ajuste fino de porciones, pero parte de tus gramos: no entregues un día muy por debajo o por encima de la meta.
 Cada comida lleva ingredientes reales con gramos razonables para esa composición.
 PROHIBIDO inventar nombres genéricos o ficticios como "Desayuno práctica", "Alimento compatible", "Bowl práctico" o similares. Cada comida debe tener un nombre descriptivo real (ej. "Avena proteica con frutos rojos") y cada ingrediente debe ser un alimento real (ej. "Avena", "Proteína en polvo", "Tofu firme").
@@ -15795,7 +16196,7 @@ function generateDeterministicWeek(w,days){
   const target=effectiveDayTarget();
   const prefs=migrateProfilePrefs((profile&&profile.prefs)||{});
   const history=weekDraftVariety(days[0],window._genWeek&&window._genWeek.daysData);
-  const result=nd.planNutritionWeek({prefs,dayTarget:target,catalog:DB,numDays:days.length,startDate:days[0],varietySeed:uid()||"",habitualBySlot:habitualBySlotForPrefs(prefs),recentUsed:history.recentUsed});
+  const result=nd.planNutritionWeek({prefs,dayTarget:target,catalog:DB,numDays:days.length,startDate:days[0],varietySeed:uid()||"",habitualBySlot:habitualBySlotForPrefs(prefs),pausedBySlot:pausedMealsForGeneration(),recentUsed:history.recentUsed});
   if(!result||!result.days||!result.days.length)return null;
   // Mapear días del plan a fechas reales de la semana y cerrar cada día por
   // finalizeNutritionDay() (REQ-138) para aplicar el cierre global de macros.
@@ -19086,6 +19487,8 @@ function openWeeklyCheckin(){
   window._ciDue=due;
   modal(`<h3>Check-in · Semana ${due.num}</h3>
     <p class="muted small">${prettyDate(due.start)} – ${prettyDate(due.end)}<br>${stats.sessionsDone} de ${stats.sessionsPlanned} sesiones registradas esta semana</p>
+    ${weeklyFoodHtml()}
+    ${trainingInsightsHtml("ciTrainingTitle")}
     <div class="section-h" style="margin:12px 0 4px">Peso esta semana (opcional)</div>
     <div class="row" style="gap:8px">
       <div class="field" style="flex:1;margin:4px 0"><input id="ci_kg" type="number" step="0.1" inputmode="decimal" placeholder="kg" value="${stats.currentWeight||''}"></div>

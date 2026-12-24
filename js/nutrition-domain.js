@@ -82,6 +82,11 @@
     return tpl.map(([id,slot])=>({id,slot}));
   }
 
+  function mealSlotsForProfile(prefs){
+    if(!root.mealSlotTemplate)return mealSlotsForCount(prefs&&prefs.mealCount);
+    return root.mealSlotTemplate(prefs).map(([id,slot])=>({id,slot}));
+  }
+
   // ── Términos de restricción del perfil ─────────────────────────────────────
   // Pura: toma prefs (objeto), no depende de la variable global `profile`.
   // Equivalente a coachHardRestrictions() de index.html.
@@ -488,7 +493,7 @@
     const p=prefs||{};
     const count=Math.min(6,Math.max(2,Number.parseInt(p.mealCount,10)||4));
     const mainIndex=Math.min(Math.max(1,Number.parseInt(p.mainMealIndex,10)||2),count)-1;
-    const slots=mealSlotsForCount(count);
+    const slots=mealSlotsForProfile(p);
     return slots[mainIndex]&&slots[mainIndex].id;
   }
 
@@ -585,7 +590,7 @@
   function mealSlotTargets(dayTarget,prefs,workoutContext){
     const p=prefs||{};
     const count=Math.min(6,Math.max(2,Number.parseInt(p.mealCount,10)||4));
-    const slots=mealSlotsForCount(count);
+    const slots=mealSlotsForProfile(p);
     const mainIndex=Math.min(Math.max(1,Number.parseInt(p.mainMealIndex,10)||2),count)-1;
     return slots.map((slot,index)=>{
       const target={
@@ -739,19 +744,22 @@
   const FRUIT_BONUS=0.12;
   function fruitMealsTarget(mealCount){return mealCount>=4?2:1;}
 
-  // ── REQ-360: comidas habituales de los días que llegaron a la meta ──────────
-  // Tras una semana con registros, lo que el usuario comió en cada franja los
-  // días que cumplió sus macros se vuelve a sugerir: si casi siempre desayuna
-  // lo mismo, el menú nuevo trae ese desayuno. Las restricciones vigentes, los
-  // descartes y los platos bloqueados siguen mandando (el plato habitual solo
-  // entra si sigue siendo candidato compatible de su franja).
+  // ── REQ-360/412: comidas habituales, lo que el usuario cumple en cada franja ──
+  // Lo que la persona come 2 o más veces en una franja se vuelve a sugerir,
+  // haya quedado o no el día en meta: la porción la ajusta el solver. Las
+  // restricciones vigentes, los descartes y los platos bloqueados siguen
+  // mandando (el plato habitual solo entra si sigue siendo candidato compatible
+  // de su franja).
   const HABIT_RULES={
     windowDays:28,      // historial que se mira hacia atrás
-    minLoggedDays:7,    // "una semana de dieta": días con alguna comida registrada
-    minQualifiedDays:3, // días que llegaron a la meta, como mínimo
-    minRepeats:3,       // veces que debe repetirse el plato en esa franja
-    minShare:0.5,       // y en al menos la mitad de los días en meta con esa franja
-    kcalPct:0.10,       // meta: kcal a ±10 %
+    minLoggedDays:1,
+    minQualifiedDays:0,
+    requireGoal:false,  // REQ-412: no hace falta que el día quede en meta
+    minRepeats:2,       // veces que debe repetirse el plato en esa franja
+    minShare:0.5,       // y en al menos la mitad de los días con esa franja registrada
+    minReplacements:2,  // o las veces que reemplazó a lo sugerido en esa franja
+    minMisses:2,        // veces saltado o reemplazado para dejar de sugerirlo
+    kcalPct:0.10,       // meta (dayMeetsMacroGoal): kcal a ±10 %
     proteinPct:0.90,    // y proteína ≥ 90 %
   };
   // Bonificación del plato habitual en su franja. El score del solver va de ~0.1
@@ -770,7 +778,10 @@
     return true;
   }
 
-  function analyzeIntakeDays(history,target,slots,{prefs={},catalog={}}={}){
+  // REQ-413: {drop:true} propone repartir una franja que casi nunca se registra;
+  // skip trae claves improvementKey() ya aceptadas o descartadas; max, el tope.
+  const improvementKey=change=>`${change&&change.type}:${change&&change.slot}`;
+  function analyzeIntakeDays(history,target,slots,{prefs={},catalog={},drop=false,skip=[],max=3}={}){
     const days=Array.isArray(history)?history:[];
     const average={kcal:0,p:0,c:0,f:0};
     days.forEach(day=>addMacros(average,mealMacrosForTotals(day.totals)));
@@ -807,18 +818,27 @@
     const score=delta=>Math.abs(calorieGap)/Math.max(1,tk)+Math.max(0,proteinGap)/Math.max(1,tp)
       -Math.abs(calorieGap-delta.kcal)/Math.max(1,tk)-Math.max(0,proteinGap-delta.p)/Math.max(1,tp);
     const propose=(type,meal,delta,details)=>{
+      if(skip.includes(improvementKey({type,slot:slotIdForMeal(meal)})))return;
       const impact=score(delta);
       if(impact>0||type==="add")candidates.push({type,slot:slotIdForMeal(meal),dish:meal.nombre,delta:roundMacros(delta),...details,impact});
     };
     const maps=catalogMaps(catalog);
+    const dropped=drop&&slots.length>2?bySlot.map(slot=>{
+      const asked=days.filter(day=>!Array.isArray(day.slots)||day.slots.includes(slot.id));
+      return {...slot,asked:asked.length,empty:asked.filter(day=>!(day.meals||[]).some(meal=>slotIdForMeal(meal)===slot.id)).length};
+    }).filter(slot=>slot.asked>=3&&slot.empty*2>=slot.asked&&!skip.includes(improvementKey({type:"drop",slot:slot.id})))
+      .sort((a,b)=>b.empty/b.asked-a.empty/a.asked)[0]:null;
+    if(dropped)candidates.push({type:"drop",slot:dropped.id,impact:0});
     if(tp>0&&average.p<tp*.9&&compatible.length){
-      const meal=[...compatible].sort((a,b)=>mealMacrosForTotals(b).p-mealMacrosForTotals(a).p)[0];
-      const additions=maps.ingredients.filter(ingredient=>ingredient.name&&dietAllowsText(ingredient.name)
+      const meal=compatible.filter(entry=>!skip.includes(improvementKey({type:"add",slot:slotIdForMeal(entry)}))).sort((a,b)=>mealMacrosForTotals(b).p-mealMacrosForTotals(a).p)[0];
+      // Un suplemento en polvo no va sobre un almuerzo o una cena.
+      const plate=meal&&["almuerzo","cena"].includes(slotIdForMeal(meal));
+      const additions=maps.ingredients.filter(ingredient=>ingredient.name&&!(plate&&/polvo|caseina|whey|suplement/.test(solverKey(ingredient.name)))&&dietAllowsText(ingredient.name)
         &&!mealPreferenceConflict({nombre:ingredient.name},prefs,catalog))
         .map(ingredient=>({ingredient,delta:macrosForIngredient(ingredient,50)}))
         .filter(({delta})=>delta.p>=4&&delta.kcal>0)
         .sort((a,b)=>score(b.delta)-score(a.delta));
-      if(additions.length){
+      if(meal&&additions.length){
         const {ingredient,delta}=additions[0];
         propose("add",meal,delta,{ingredient:ingredient.name,ingredientId:ingredient.id,grams:50});
       }
@@ -847,21 +867,86 @@
         propose("swap",repeated,Object.fromEntries(Object.keys(to).map(key=>[key,to[key]-from[key]])),
           {replacement:meal.nombre,replacementSlug:meal.dishSlug});
       });
-      if(slot.missed>=2&&calorieGap>0)meals.forEach(meal=>propose("fill",meal,mealMacrosForTotals(meal),meal.dishSlug?{dishSlug:meal.dishSlug}:{}));
+      if(slot.missed>=2&&calorieGap>0&&!(dropped&&dropped.id===slot.id))meals.forEach(meal=>propose("fill",meal,mealMacrosForTotals(meal),meal.dishSlug?{dishSlug:meal.dishSlug}:{}));
     });
     const types=new Set();
-    const ranked=candidates.sort((a,b)=>(b.type==="add")-(a.type==="add")||b.impact-a.impact);
+    const rank=change=>change.type==="add"?2:change.type==="drop"?1:0;
+    const ranked=candidates.sort((a,b)=>rank(b)-rank(a)||b.impact-a.impact);
     ranked.filter(change=>{
       if(types.has(change.type))return false;
       types.add(change.type);
       return true;
-    }).slice(0,3)
+    }).slice(0,max)
       .sort((a,b)=>b.impact-a.impact).forEach(({impact,...change})=>changes.push(change));
     return {average:roundMacros(average),bySlot,highlight,changes};
   }
 
+  // REQ-413: aplica una mejora aceptada (add o portion) a una comida pendiente del
+  // mismo plato. Devuelve la comida nueva, o null si no aplica.
+  function improveMealEntry(entry,change){
+    if(!entry||!change||solverKey(entry.nombre)!==solverKey(change.dish))return null;
+    const next={...entry,ingredientes:(entry.ingredientes||[]).map(line=>({...line}))};
+    const shift=(delta,ratio)=>{
+      [["kcal","kcal"],["proteina_g","p"],["carbohidratos_g","c"],["grasa_g","f"]].forEach(([field,key])=>{
+        next[field]=Math.max(0,Math.round(num(entry[field])+num(delta&&delta[key])*ratio));
+      });
+      return next;
+    };
+    const line=next.ingredientes.find(item=>solverKey(item.nombre||item.name)===solverKey(change.ingredient||""));
+    if(change.type==="add"){
+      if(line)line.gramos=Math.round(num(line.gramos)+num(change.grams));
+      else next.ingredientes.push({nombre:change.ingredient,gramos:Math.round(num(change.grams))});
+      return shift(change.delta,1);
+    }
+    if(change.type!=="portion")return null;
+    if(num(change.factor)>0){
+      next.ingredientes.forEach(item=>{item.gramos=Math.round(num(item.gramos)*change.factor);});
+      return shift({kcal:entry.kcal,p:entry.proteina_g,c:entry.carbohidratos_g,f:entry.grasa_g},change.factor-1);
+    }
+    if(!line||!num(change.grams))return null;
+    // Nunca quita más de la mitad de la línea.
+    const grams=Math.max(num(change.grams),-num(line.gramos)/2);
+    line.gramos=Math.round(num(line.gramos)+grams);
+    return shift(change.delta,grams/num(change.grams));
+  }
+
+  const habitKey=meal=>String(meal&&meal.dishSlug||"").trim()||solverKey(meal&&(meal.nombre||meal.name)||"");
+  // REQ-412: platos sugeridos que no se cumplen. day.missed trae lo sugerido que
+  // se saltó o se reemplazó; day.meals, lo comido; day.chosen, lo que el usuario
+  // puso a mano: levanta la pausa y solo cuenta lo que pase desde entonces.
+  // Devuelve {slot:[clave]}: la clave es el slug del catálogo o el nombre.
+  function pausedSuggestions(history,opts){
+    const rules={...HABIT_RULES,...(opts||{})};
+    const stats=new Map();
+    const at=(slot,key)=>{
+      if(!stats.has(slot))stats.set(slot,new Map());
+      const dishes=stats.get(slot);
+      if(!dishes.has(key))dishes.set(key,{missed:[],done:[],lastChosen:""});
+      return dishes.get(key);
+    };
+    (Array.isArray(history)?history:[]).forEach(day=>{
+      const date=String(day&&day.date||"");if(!date)return;
+      const each=(list,apply)=>(Array.isArray(list)?list:[]).forEach(meal=>{
+        const slot=slotIdForMeal(meal),key=habitKey(meal);
+        if(slot&&key)apply(at(slot,key));
+      });
+      each(day.missed,s=>{s.missed.push(date);});
+      each(day.meals,s=>{s.done.push(date);});
+      each(day.chosen,s=>{if(date>s.lastChosen)s.lastChosen=date;});
+    });
+    const out={};
+    stats.forEach((dishes,slot)=>{
+      const keys=[...dishes].filter(([,s])=>{
+        const missed=s.missed.filter(date=>date>s.lastChosen).length;
+        return missed>=rules.minMisses&&s.done.filter(date=>date>=s.lastChosen).length<missed;
+      }).map(([key])=>key);
+      if(keys.length)out[slot]=keys.sort();
+    });
+    return out;
+  }
+
   // history: [{date:"YYYY-MM-DD", totals:{kcal,p,c,f}, target:{kcal,p,c,f},
-  //            meals:[{slot_id, dishSlug?, nombre}]}] — solo comidas registradas.
+  //            meals:[{slot_id, dishSlug?, nombre, replaced?}]}] — solo comidas registradas.
   // Devuelve {ready, loggedDays, qualifiedDays, bySlot:{slot:{dishSlug,nombre,count,days,share}}}.
   // REQ-406: el primer menú tras «Tus primeros días» parte de lo registrado en
   // el periodo: días completos (ya filtrados por quien llama), sin exigir meta,
@@ -881,6 +966,7 @@
     const result={ready:false,loggedDays:logged.length,qualifiedDays:qualified.length,bySlot:{}};
     if(logged.length<rules.minLoggedDays||qualified.length<rules.minQualifiedDays)return result;
     const perSlot=new Map();
+    const paused=rules.paused||pausedSuggestions(history);
     qualified.forEach((day,recency)=>{
       const seenSlots=new Set();
       day.meals.forEach(meal=>{
@@ -893,8 +979,9 @@
         if(!perSlot.has(slot))perSlot.set(slot,{days:0,dishes:new Map()});
         const entry=perSlot.get(slot);
         entry.days++;
-        const prev=entry.dishes.get(key)||{dishSlug:slug||null,nombre,count:0,lastRecency:recency,values:{kcal:0,p:0,c:0,f:0},valued:0,ingredientes:null};
+        const prev=entry.dishes.get(key)||{dishSlug:slug||null,nombre,count:0,replacements:0,lastRecency:recency,values:{kcal:0,p:0,c:0,f:0},valued:0,ingredientes:null};
         prev.count++;
+        if(meal.replaced)prev.replacements++;
         // REQ-407: valores promedio y líneas de la vez más reciente, para servir
         // una comida propia sin pasar por el catálogo.
         const k=num(meal&&meal.kcal);
@@ -905,10 +992,14 @@
       });
     });
     perSlot.forEach((entry,slot)=>{
-      const best=[...entry.dishes.values()].sort((a,b)=>b.count-a.count||a.lastRecency-b.lastRecency)[0];
+      // REQ-412: lo que está en pausa no es hábito; lo que se come en su lugar
+      // toma la franja aunque no llegue a la mitad de los días.
+      const shareOf=dish=>dish.count/(rules.shareOfAllDays?qualified.length:entry.days);
+      const best=[...entry.dishes.entries()].filter(([key])=>!(paused[slot]||[]).includes(key)).map(([,dish])=>dish)
+        .filter(dish=>dish.count>=rules.minRepeats&&shareOf(dish)>=rules.minShare||dish.replacements>=rules.minReplacements)
+        .sort((a,b)=>b.count-a.count||a.lastRecency-b.lastRecency)[0];
       if(!best)return;
-      const share=best.count/(rules.shareOfAllDays?qualified.length:entry.days);
-      if(best.count<rules.minRepeats||share<rules.minShare)return;
+      const share=shareOf(best);
       result.bySlot[slot]={dishSlug:best.dishSlug,nombre:best.nombre,count:best.count,days:entry.days,share:Number(share.toFixed(2))};
       if(!best.dishSlug){
         if(!best.valued)return void delete result.bySlot[slot];
@@ -1008,6 +1099,11 @@
     return out;
   }
 
+  // REQ-412: ctx.pausedBySlot ({slot:[clave]}) a Map slot → Set de claves.
+  function pausedKeyMap(paused){
+    return new Map(Object.entries(paused||{}).map(([slot,keys])=>[solverKey(slot),new Set(Array.isArray(keys)?keys:[])]));
+  }
+
   function dishHasFruit(dish,catalog,maps){
     return dishLines(dish,catalog,maps||catalogMaps(catalog)).some(line=>/fruta/i.test(String(line.ingredient&&line.ingredient.category||"")));
   }
@@ -1055,6 +1151,7 @@
     });
     const used=new Set(),comidas=[],diagnostics=[],causes=[],cookingWarns=[];
     const habits=habitSlugMap(ctx&&ctx.habitualBySlot);
+    const pausedMap=pausedKeyMap(ctx&&ctx.pausedBySlot);
     const userCooking=normalizedCookingLevel(prefs.cookingLevel);
     const fruitTarget=fruitMealsTarget(slots.length);
     let fruitMeals=0;
@@ -1068,6 +1165,12 @@
       while(!candidates.length&&nextCookingLevel(level)){
         level=nextCookingLevel(level);
         candidates=compatibleDishesForSlot(slot.id,prefs,catalog,{cookingLevel:level});
+      }
+      // REQ-412: lo que no se cumple en esta franja no se sugiere, salvo que no quede otra opción.
+      const pausedKeys=pausedMap.get(solverKey(slot.id));
+      if(pausedKeys){
+        const active=candidates.filter(dish=>!pausedKeys.has(slugFor(dish))||slugFor(dish)===habits.get(slot.id));
+        if(active.length)candidates=active;
       }
       if(candidates.length&&level!==userCooking)cookingWarns.push(cookingRelaxedWarn(slot.id,userCooking,level));
       if(!candidates.length){
@@ -1752,6 +1855,8 @@
     const maps=catalogMaps(catalog);
     const slots=normalizeFinalizeSlots(ctx,target,prefs);
     const bySlot=new Map();
+    const habits=habitSlugMap(ctx&&ctx.habitualBySlot);
+    const pausedMap=pausedKeyMap(ctx&&ctx.pausedBySlot),pausedProposals=new Map();
     const lockedSlotIds=new Set();
     const diagnostics=[];
     const causes=[];
@@ -1782,7 +1887,12 @@
         return;
       }
       const normalized=normalizeProposalMeal(meal,slot,prefs,catalog,maps);
-      if(normalized.ok){
+      // REQ-412: una propuesta en pausa solo queda si no hay otra para la franja.
+      if(normalized.ok&&(pausedMap.get(solverKey(slot.id))||new Set()).has(habitKey(normalized.meal))
+        &&normalized.meal.dishSlug!==habits.get(slot.id)){
+        pausedProposals.set(slot.id,normalized.meal);
+        diagnostics.push({slot:slot.id,reason:"suggestion_paused",detail:String(normalized.meal.nombre||"")});
+      }else if(normalized.ok){
         bySlot.set(slot.id,normalized.meal);
       }else{
         diagnostics.push({slot:slot.id,reason:normalized.reason,detail:normalized.detail||"",mealName:meal&&meal.nombre||meal&&meal.name||""});
@@ -1791,7 +1901,6 @@
 
     // REQ-360: un hábito cuyo plato ya ocupa otra franja (registrado o propuesto)
     // no se aplica, para no repetir el plato dentro del día.
-    const habits=habitSlugMap(ctx&&ctx.habitualBySlot);
     habits.forEach((habitSlug,slotId)=>{
       const elsewhere=[...bySlot.entries()].some(([id,meal])=>id!==slotId&&meal&&meal.dishSlug===habitSlug);
       if(elsewhere)habits.delete(slotId);
@@ -1807,6 +1916,7 @@
       prevDayUsed:ctx&&ctx.prevDayUsed,
       recentUsed:ctx&&ctx.recentUsed,
       habitualBySlot:habits,
+      pausedBySlot:ctx&&ctx.pausedBySlot,
     });
     const fallbackBySlot=new Map((fallback.comidas||[]).map(meal=>[slotIdForMeal(meal),meal]));
     // REQ-360: si el motor pudo servir el plato habitual de una franja (sigue
@@ -1827,6 +1937,7 @@
     slots.forEach(slot=>{
       if(bySlot.has(slot.id))return;
       const meal=fallbackBySlot.get(slot.id);
+      if(!meal&&pausedProposals.has(slot.id)){bySlot.set(slot.id,pausedProposals.get(slot.id));return;}
       if(meal){
         bySlot.set(slot.id,{...cloneMeal(meal),source:"deterministic_fallback"});
       }else{
@@ -1953,6 +2064,7 @@
         date:weekSeed?weekSeed+"+"+i:"",
         varietySeed:ctx&&ctx.varietySeed,
         habitualBySlot:ctx&&ctx.habitualBySlot,
+        pausedBySlot:ctx&&ctx.pausedBySlot,
       });
       prevDayUsed=new Set((result.comidas||[]).map(c=>c.dishSlug||"").filter(Boolean));
       prevDayUsed.forEach(slug=>recentUsed.set(slug,(recentUsed.get(slug)||0)+1));
@@ -2035,6 +2147,9 @@
     dayMeetsMacroGoal,
     analyzeIntakeDays,
     learnHabitualMeals,
+    pausedSuggestions,
+    improvementKey,
+    improveMealEntry,
     INTAKE_HABIT_RULES,
     applyIntakeChanges,
     applyIntakeAdjustments,
