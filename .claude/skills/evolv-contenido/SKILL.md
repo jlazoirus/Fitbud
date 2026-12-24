@@ -1,11 +1,11 @@
 ---
 name: evolv-contenido
-description: Produce, revisa y programa piezas de redes de Evolv (reels, carruseles) en Instagram, TikTok y YouTube con Higgsfield y Metricool, y corre la revisión semanal de métricas. Úsalo cuando pidan "generar piezas", "hacer un reel", "programar contenido", "revisar las redes" o "revisión semanal".
+description: Produce, revisa y programa piezas de redes de Evolv (reels, carruseles) en Instagram, TikTok y YouTube con Higgsfield y Metricool. Úsalo cuando pidan "generar piezas", "hacer un reel", "montar un carrusel", "revisar un clip" o "programar contenido". Para la revisión semanal y el contexto general de redes, usa evolv-redes.
 ---
 
 # Agente de contenido de Evolv
 
-Produce piezas cortas para @evolv (Instagram, TikTok, YouTube Shorts), las revisa cuadro por cuadro y las programa en Metricool. También corre la revisión semanal de los lunes. Todo el texto de las piezas va en español de Perú, tuteando.
+Produce piezas cortas para @evolv (Instagram, TikTok, YouTube Shorts), las revisa cuadro por cuadro y las programa en Metricool. Antes de empezar lee `docs/redes/README.md` (cuentas, dueños y forma de trabajo). Todo el texto de las piezas va en español de Perú, tuteando.
 
 ## Dónde está todo
 
@@ -13,7 +13,7 @@ Produce piezas cortas para @evolv (Instagram, TikTok, YouTube Shorts), las revis
 |---|---|
 | Lineamientos y backlog de piezas (lo corrige la persona revisora) | https://claude.ai/artifact/WvpNnTieoBvhfEuFRcNJNL |
 | Hoja de historial de métricas | [Google Sheets](https://docs.google.com/spreadsheets/d/1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0/edit), ID `1gZlNdccoPLBT-TQHtPd0xHegzX0Setl9L3gazgiCrI0`, pestaña `Untitled` |
-| Documento de estrategia (pilares, series, metas, "Medición y ajuste") | https://claude.ai/artifact/Ludo5o1aKXhuLpLbPtn7mv |
+| Estrategia (pilares, series, metas, "Medición y ajuste") | `docs/redes/estrategia-redes-q4-2026.md` (versión viva desde el 19 dic 2026) |
 | Metricool | brandId `7991494`, zona `America/Lima` |
 | Inscripciones desde redes | Supabase `wtqnvtixvfapdbzcegdw`, tablas `community_signups` y `beta_recruitment_submissions`, columna `source` |
 | Enlace de la bio | `https://evolvapp.club/planes?source=ig-bio` (`tt-bio`, `yt-bio`) |
@@ -25,7 +25,7 @@ Columnas de la hoja (A–Q): `semana_inicio, red, pieza, fecha_publicacion, pila
 
 El documento [Lineamientos y backlog de piezas](https://claude.ai/artifact/WvpNnTieoBvhfEuFRcNJNL) manda sobre este archivo. Léelo completo, con sus comentarios, antes de generar o programar cualquier pieza (herramientas de Claude Docs: `read` del documento y luego de su pestaña).
 
-- Si la tarea "Revisión de lineamientos cerrada" no está marcada, **no generes piezas nuevas**: dile al usuario qué está pendiente de revisión y detente. La revisión semanal de métricas sí corre.
+- Si la tarea "Revisión de lineamientos cerrada" no está marcada, **no generes piezas nuevas**: dile al usuario qué está pendiente de revisión y detente.
 - Solo se generan las filas en estado **Aprobada**. Las de **Cambios pedidos** se rehacen siguiendo sus notas. **Propuesta** y **Descartada** no se tocan.
 - Si un lineamiento del documento contradice una regla de este archivo, gana el documento.
 - Al programar una pieza, cambia su estado a **Programada** y anota fecha y hora en la fila. Una pieza nueva que propongas entra como **Propuesta**, nunca como Aprobada.
@@ -80,20 +80,16 @@ Toda pieza que sale, incluidas las viejas, reutilizadas y los anuncios:
 - `updateScheduledPost` necesita el objeto completo; el `id` cambia después de cada edición y el `uuid` se mantiene. Edita de a una.
 - Horarios usados hasta ahora: 10:00, 12:00 y 18:00 (Lima).
 
-## 5. Revisión semanal (lunes)
+## 5. Revisión semanal: no se corre desde aquí
 
-1. **Métricas** de lunes a domingo anterior con `getAnalyticsDataByMetrics`:
-   - Instagram reels `IGRE01,IGRE03,IGRE23,IGRE11,IGRE24,IGRE10,IGRE07,IGRE21,IGRE12,IGRE30` (fecha, texto, vistas, alcance, tiempo promedio, me gusta, comentarios, compartidos, guardados, % que salta en 3 s).
-   - Instagram feed `IGPO01,IGPO03,IGPO28,IGPO14,IGPO13,IGPO08,IGPO27,IGPO15,IGPO29`.
-   - TikTok `TKPO01,TKPO05,TKPO07,TKPO08,TKPO09,TKPO10,TKPO23`.
-   - Evolución: `IGEV01,IGEV43,IGEV44,TKEV07,TKEV09,TKEV16,YTEV01,YTEV02,YTEV04` (seguidores, vistas de canal). `YTVP*` llega vacío.
-   - Inscripciones por `source` en Supabase.
-2. **Hoja:** una fila por pieza y red al final; completa datos que faltaban de la semana anterior.
-3. **Decisión** contra la mediana de las últimas 8 piezas de cada red (reglas de "Medición y ajuste" del documento): el doble de la mediana → 2 variantes del formato; bajo la mitad → observar o cambiar el gancho; en rango → mantener.
-4. **Calendario de la semana:** cada video programado pasa por la revisión cuadro por cuadro; duplicados a borrador; "beta" cambiado; portadas de YouTube con cuadro del video.
-5. **Campaña de Meta** (Adspirer, cuota de 15 operaciones al mes): leer gasto y resultados; mover presupuesto solo dentro del plan y del tope de USD 100.
-6. **Documento:** agrega al final "Revisión semana del <fecha>" con 3 a 5 cifras contra metas, decisiones y cambios.
-7. **Resumen corto para Jonathan:** qué funcionó, qué no y qué cambiaste. Si una herramienta falla, dilo tal cual; no inventes datos.
+La revisión de los lunes tiene una sola dueña, Claudia, y una sola fuente: `docs/redes/rutinas/revision-semanal.md`. No la programes ni la corras en paralelo: se duplicarían los cambios en Metricool y el presupuesto de Meta.
+
+Métricas de Metricool útiles para esa rutina (`getAnalyticsDataByMetrics`):
+
+- Instagram reels `IGRE01,IGRE03,IGRE23,IGRE11,IGRE24,IGRE10,IGRE07,IGRE21,IGRE12,IGRE30` (fecha, texto, vistas, alcance, tiempo promedio, me gusta, comentarios, compartidos, guardados, % que salta en 3 s).
+- Instagram feed `IGPO01,IGPO03,IGPO28,IGPO14,IGPO13,IGPO08,IGPO27,IGPO15,IGPO29`.
+- TikTok `TKPO01,TKPO05,TKPO07,TKPO08,TKPO09,TKPO10,TKPO23`.
+- Evolución: `IGEV01,IGEV43,IGEV44,TKEV07,TKEV09,TKEV16,YTEV01,YTEV02,YTEV04` (seguidores, vistas de canal). `YTVP*` llega vacío.
 
 ## Lo que ya aprendimos
 

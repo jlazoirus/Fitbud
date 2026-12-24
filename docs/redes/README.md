@@ -42,6 +42,10 @@ Si Claudia arma una rutina nueva (por ejemplo, producción de reels), se agrega 
 4. Las tareas programadas no hacen merges. La única excepción de commits es la revisión semanal: puede hacer commit y push a `main` **solo de archivos dentro de `docs/redes/`**, para dejar la revisión de cada semana. Nunca toca código ni otras carpetas.
 5. Cada uno conecta Metricool, Google, GitHub y Adspirer en su propia cuenta de Claude, con su usuario.
 
+## Producción de piezas
+
+La skill `.claude/skills/evolv-contenido/SKILL.md` describe cómo se genera, monta, revisa y programa una pieza. Sus scripts están en `scripts/social/`: `clip-gate.sh` (clip crudo), `overlay.cjs` (textos), `compose.sh` (montaje) y `frame-sheets.sh` (todos los cuadros con la interfaz marcada).
+
 ## Pendiente
 
-- `reels/clip-gate.sh` y `qa-frames.js`, los scripts de control de clips que usa la rutina semanal, todavía no están en el repo. Hay que copiarlos a `docs/redes/scripts/` para que Claudia pueda correrlos.
+- `qa-frames.js`, el chequeo DOM para piezas HTML propias que menciona la rutina semanal, todavía no está en el repo. Hay que copiarlo a `scripts/social/`.
