@@ -656,9 +656,9 @@
         "native/src/data/supabase.ts",
         "native/src/data/session/**"
       ],
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-mac-nat23",
+      "claimedAt": "2026-12-24T13:38:18.924Z",
       "doneAt": null,
       "note": ""
     },
