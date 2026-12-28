@@ -3160,30 +3160,37 @@ function skipMeal(ds,id){
   ms.skipped=true;
   commitDay(ds);closeModal();render();toast("Comida saltada. Puedes deshacerlo cuando quieras.");
 }
-// REQ-426: deshacer por completo una comida registrada por error. Quita el
-// registro y lo anotado a mano (vuelve al plan, como revertMeal); opcionalmente
-// la deja saltada. «Deshacer» restaura el día tal como estaba.
-function openDeleteMealRecord(ds,id){
+// REQ-427 (ajusta REQ-426): eliminar quita la comida, no solo su marca. El hueco
+// queda vacío («Nada registrado») para registrar lo que se comió. Se guarda como
+// elección del usuario (userSet) para que el menú semanal no vuelva a rellenarlo;
+// «Volver al plan» en «···» trae de vuelta el plato del menú.
+function mealCleared(ms){return !!(ms&&ms.ovr&&ms.ovr.cleared);}
+function openDeleteMeal(ds,id){
   const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base)return;
-  const ms=mealState(ds,id);if(!ms.done)return;
-  const own=!!(ms.ovr&&ms.ovr.userSet);
-  modal(`<h3>Eliminar registro de ${esc(base.slot)}</h3>
-    <p class="muted small">Deja de contar en tus calorías y en tu semana.${own?" Lo que registraste se quita y vuelve lo que tenía tu plan.":""}</p>
-    <button class="btn btn-danger" style="width:100%" onclick="deleteMealRecord('${ds}','${id}',false)">Eliminar registro</button>
-    <button class="btn" style="width:100%;margin-top:8px" onclick="deleteMealRecord('${ds}','${id}',true)">Eliminar y no la haré hoy</button>
+  const ms=mealState(ds,id);const v=mealValue(base,ms);
+  if(!mealHasContent(v))return;
+  const slot=base.slot.toLowerCase();
+  modal(`<h3>Eliminar ${v.name?`«${esc(v.name)}»`:"esta comida"}</h3>
+    <p class="muted small">El ${esc(slot)} queda vacío para que registres lo que comiste.${ms.done?" Deja de contar en tus calorías y en tu semana.":""}</p>
+    <button class="btn btn-accent" style="width:100%" onclick="deleteMeal('${ds}','${id}',true)">Eliminar y registrar lo que comí</button>
+    <button class="btn btn-danger" style="width:100%;margin-top:8px" onclick="deleteMeal('${ds}','${id}',false)">Solo eliminar</button>
     <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Cancelar</button>`);
 }
-function deleteMealRecord(ds,id,skip){
-  const ms=mealState(ds,id);if(!ms.done){closeModal();return;}
+function deleteMeal(ds,id,register){
+  const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base){closeModal();return;}
   const st=dayState(ds);const before=JSON.parse(JSON.stringify(st));
-  ms.done=false;
-  if(ms.ovr&&ms.ovr.userSet)revertMealState(ds,id);
-  if(skip)ms.skipped=true;
+  const ms=mealState(ds,id);
+  const prev=mealValue(base,ms).name||"";
+  ms.done=false;delete ms.skipped;delete ms.subst;delete ms.menuUnavailable;
+  ms.ovr={name:"",kcal:0,p:0,c:0,f:0,userSet:true,cleared:true};
   commitDay(ds);closeModal();render();
-  toast(skip?"Registro eliminado. Comida saltada.":"Registro eliminado.",{action:{label:"Deshacer",run:()=>{
+  const undo={label:"Deshacer",run:()=>{
+    if($("#overlay"))closeModal();
     const cur=dayState(ds);Object.keys(cur).forEach(k=>delete cur[k]);Object.assign(cur,before);
-    commitDay(ds);render();toast("Registro restaurado");
-  }}});
+    commitDay(ds);render();toast("Comida restaurada");
+  }};
+  if(register){openFoodRegistration(ds,id);return;}
+  toast(prev?`«${prev}» eliminada.`:"Comida eliminada.",{action:undo});
 }
 function unskipMeal(ds,id){
   const ms=mealState(ds,id);
@@ -13315,7 +13322,7 @@ function openMealMore(ds,id){
   // REQ-419: lo que salió de la tarjeta (otra opción, volver al plan, ordenar) vive aquí.
   const order=dayEffectiveOrder(ds).map(dayItemKey),key="meal:"+id,pos=order.indexOf(key);
   const reorder=canReorderDay(ds)&&pos>=0&&order.length>1;
-  const custom=ms.ovr&&ms.ovr.kcal!=null&&ms.ovr.dishName==null;
+  const custom=ms.ovr&&ms.ovr.kcal!=null&&ms.ovr.dishName==null&&!mealCleared(ms);
   const meta=custom?normalizeNutritionMeta(ms.ovr.nutritionMeta):null;
   const note=meta&&meta.estimate&&meta.estimate.note;
   const originHtml=custom?`<div class="muted small meal-origin">Origen: ${esc(nutritionMetaLabel(meta))}${note?` — ${esc(note)}`:""}</div>`:"";
@@ -13326,8 +13333,8 @@ function openMealMore(ds,id){
     <button class="opt" onclick="closeModal();openEditor('meal','${ds}','${id}')">✎ Editar valores / comida personalizada</button>
     ${mealHasContent(v)?`<button class="opt" onclick="closeModal();openCopyMeals('${ds}','meal:${id}')">⧉ Copiar a otro día</button>`:""}
     ${v.name?`<button class="opt" onclick="blockCurrentMealDish('${ds}','${id}')">🚫 No me gusta este plato — no lo sugieras más</button>`:""}
-    ${!ms.done?`<button class="opt" onclick="skipMeal('${ds}','${id}')">⏭ Saltar esta comida — no la haré hoy</button>`
-      :`<button class="opt" onclick="openDeleteMealRecord('${ds}','${id}')">🗑 Eliminar registro<div class="o-meta">Deja de contar en tu día.</div></button>`}
+    ${mealHasContent(v)?`<button class="opt" onclick="openDeleteMeal('${ds}','${id}')">🗑 Eliminar comida<div class="o-meta">Queda vacía para registrar lo que comiste.</div></button>`:""}
+    ${!ms.done?`<button class="opt" onclick="skipMeal('${ds}','${id}')">⏭ Saltar esta comida — no la haré hoy</button>`:""}
     ${reorder?`<div class="row meal-order" style="gap:8px"><button class="btn" style="flex:1" ${pos>0?"":"disabled"} onclick="closeModal();moveDayItem('${ds}','${key}',-1)">↑ Subir</button><button class="btn" style="flex:1" ${pos<order.length-1?"":"disabled"} onclick="closeModal();moveDayItem('${ds}','${key}',1)">↓ Bajar</button></div>`:""}
     <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Cerrar</button>`);
 }
