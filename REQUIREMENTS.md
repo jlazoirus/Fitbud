@@ -2395,4 +2395,8 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-426 - Nutrición: eliminar una comida ya registrada
 
-**Estado: implementado. Cliente: web.** En «···» de una comida registrada, «Eliminar registro» (`openDeleteMealRecord()`/`deleteMealRecord()`): confirma, quita `done` y lo registrado a mano (`revertMealState()`, extraído de `revertMeal()`) y ofrece «Eliminar y no la haré hoy». El aviso trae «Deshacer» (`toast()` acepta `action`). PWA v282. ✓ `comida-tarjeta.spec.js`. Detalle en `docs/requirements-history.md`.
+**Estado: implementado; reemplazado por REQ-427. Cliente: web.** En «···» de una comida registrada, «Eliminar registro» (`openDeleteMealRecord()`/`deleteMealRecord()`): confirma, quita `done` y lo registrado a mano (`revertMealState()`, extraído de `revertMeal()`) y ofrece «Eliminar y no la haré hoy». El aviso trae «Deshacer» (`toast()` acepta `action`). PWA v282. ✓ `comida-tarjeta.spec.js`. Detalle en `docs/requirements-history.md`.
+
+## REQ-427 - Nutrición: eliminar una comida la deja vacía para registrar otra
+
+**Estado: implementado. Cliente: web.** Ajusta REQ-426 a pedido de Jonathan (2026-12-28): quitar solo el registro no tenía sentido; eliminar debe quitar la comida. «🗑 Eliminar comida» en «···» de cualquier comida con contenido (`openDeleteMeal()`/`deleteMeal()`): el hueco queda «Nada registrado» (`ovr` vacío con `userSet` y `cleared`, así el menú semanal no lo rellena), deja de contar en el día y la semana, y ofrece «Eliminar y registrar lo que comí» (abre el registro en ese hueco) o «Solo eliminar» con «Deshacer». «Volver al plan» trae el plato del menú. Sin cambios en `js/day-model.js`. PWA v287. ✓ `comida-tarjeta.spec.js`.

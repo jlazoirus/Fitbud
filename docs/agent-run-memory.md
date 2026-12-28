@@ -256,3 +256,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 ### 2026-12-24T17:00Z · desarrollador (pedido directo) · Claude Code (Mac) · REQ-414
 - Ajustes de rutina según lo cumplido, en el check-in y en el aviso del plan nuevo; `prefs.trainingImprovements`. SW v286. Cierra la serie REQ-410..414.
 - Aprendizaje: en los E2E, `profiles` no guarda estado por sí solo; añadir la ruta de `coach-rutina.spec.js`. Con 5 días elegidos en Perfil puede haber 4 sesiones previstas.
+
+### 2026-12-28T04:30Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-427
+- Jonathan: REQ-426 (eliminar solo el registro) no tenía sentido; eliminar debe vaciar la comida para registrar otra. REQ-427 lo reemplaza en un commit, en la rama de sesión.
+- «Eliminar comida» guarda un `ovr` vacío con `userSet`+`cleared`: `mealValue()` lo trata como hueco sin contenido («Nada registrado») sin tocar `js/day-model.js`, y `userSet` evita que la regeneración semanal lo rellene. «Eliminar y registrar lo que comí» abre `openFoodRegistration()` sobre ese hueco (reemplaza el `ovr`). SW v287.
+- Verificación: `comida-tarjeta.spec.js` (2 casos nuevos), recorrido eliminar → registrar avena en el hueco, `nutricion`, `hoy-semana`, `sustitucion`, `textos`, `home`, `nutricion-continuidad`, `comidas-habituales`; detector impeccable limpio.
