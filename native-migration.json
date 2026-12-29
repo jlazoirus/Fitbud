@@ -679,10 +679,10 @@
       "paths": [
         "native/src/data/**"
       ],
-      "status": "en_curso",
+      "status": "hecho",
       "owner": "claude-cloud-nat24",
       "claimedAt": "2026-12-29T16:56:33.636Z",
-      "doneAt": null,
+      "doneAt": "2026-12-29",
       "note": ""
     },
     {

@@ -5,3 +5,4 @@ import { createMemoryStore } from './memory-store';
 
 export const createSessionStore = (): SessionStore => createMemoryStore();
 export const markerStore: KeyValueStore = createMemoryStore();
+export const createUserStore = (_userId: string): SessionStore => createMemoryStore();

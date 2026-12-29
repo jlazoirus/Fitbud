@@ -267,3 +267,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Eliminar pasa a un toque con «Deshacer» en el aviso (sin ventana). «Deshacer cambio» de una sustitución también pasa al aviso (`toast()` con `action`). SW v288.
 - Verificación: suite E2E completa (520 ok; fallan `next-exercise:13`, `perfil:14` igual en `main`, y `registro-extra-visible` por la ruta del Mac) y checks no-E2E del gate OK; detector impeccable limpio.
 - Aprendizaje: mostrar capturas del estado actual antes de rediseñar evitó implementar una propuesta que no era la que se quería.
+
+### 2026-12-29T18:30Z · nativo · Claude Code (nube) · NAT-24
+- Pedido directo de Jonathan. Capa de datos en `native/src/data/offline/`: una base cifrada por `user_id`, días y pesos por la cola compartida, copia local de perfil, versiones de plan y catálogo, y hooks en `native/src/data`. PR #159 en borrador, desde la rama de sesión.
+- Verificación: tipos, lint, formato, 189 pruebas Jest, textos, export Android/iOS/web; también verde junto con el PR #157. Sin probar en teléfono real ni con cuenta QA.
+- Pendiente: excluir las bases de la copia de seguridad del sistema toca `native/app.config.ts`, fuera de los `paths`. Mientras tanto la copia es ilegible: su clave no sale del teléfono.
+- Aprendizaje: el motor de la cola lee, cambia y reescribe la lista entera; con almacén asíncrono dos registros seguidos se pisan. En nativo va sobre memoria síncrona (`LocalState`) y el disco se escribe detrás. `resolvePlanVersionId` queda por conectar en NAT-04.
