@@ -1,4 +1,4 @@
-const CACHE_NAME = "fitbud-pwa-v290";
+const CACHE_NAME = "fitbud-pwa-v291";
 const APP_SHELL = [
   "./app/index.html", // REQ-352: la app vive en /app; "/" es la portada pública
   "./js/nutrition-pure.js",
@@ -13,6 +13,7 @@ const APP_SHELL = [
   "./workout-player.js",
   "./training-plan.js",
   "./js/training-routine.js",
+  "./js/food-chat.js",
   "./domain-contracts.js",
   "./sync-conflicts.js",
   "./js/sync-queue.js",

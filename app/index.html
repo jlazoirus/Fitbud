@@ -1306,6 +1306,15 @@
   .chat-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
   .coach-input-row{display:flex;gap:8px;padding:10px 14px 12px;background:var(--bg);border-top:1px solid var(--border);flex-shrink:0}
   .coach-input-row textarea{flex:1;resize:none;background:var(--surf1);border:1px solid var(--border-2);border-radius:var(--r-md);color:var(--txt);padding:10px 12px;font-size:14px;font-family:inherit;min-height:44px;max-height:120px;line-height:1.4}
+  /* REQ-431: la charla vive en la ventana; el hilo se desplaza y la respuesta queda a la vista */
+  .food-chat-thread{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow-y:auto;padding:4px 2px 10px;min-height:0}
+  .food-chat .food-chat-row{padding:0;background:none;border-top:0}
+  .food-chat-chips{margin:8px 0 10px}
+  .food-chat-skip{display:block;margin:12px auto 0;min-height:44px}
+  .food-chat-summary{list-style:none;margin:0;padding:12px 14px;border:1px solid var(--border);border-radius:var(--r-md);display:grid;gap:12px}
+  .food-chat-summary b{display:block;font-size:13px;color:var(--muted);font-weight:600}
+  .food-chat-item{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
+  .food-chat-item button{min-width:44px;min-height:44px;background:none;color:var(--muted);flex-shrink:0}
   .coach-input-row textarea:focus{outline:none;border-color:var(--accent)}
   ::placeholder{color:var(--muted);opacity:1}
   .coach-input-row button{height:44px;width:44px;flex-shrink:0;border-radius:var(--r-sm);background:var(--accent);color:var(--on-accent);font-size:18px;align-self:flex-end;display:flex;align-items:center;justify-content:center}
@@ -1433,6 +1442,7 @@
 <!-- Contrato y validación de planes de entrenamiento personalizados. -->
 <script src="training-plan.js"></script>
 <script src="js/training-routine.js"></script>
+<script src="js/food-chat.js"></script>
 <!-- Constantes y funciones puras de dominio: fechas, macros, texto de coach, plantillas de entrenamiento. -->
 <script src="js/nutrition-pure.js"></script>
 <!-- Dominio nutricional puro: tolerancias, macros de recetas, restricciones, slots, validadores. -->
@@ -5410,9 +5420,110 @@ function homeLogFood(ds,id){
   openFoodRegistration(ds,id);
 }
 function openFoodRegistration(ds,id){
+  if(foodChatPending())return openFoodChat(()=>openFoodRegistration(ds,id));
   current=ds;
   const next=dayEffectiveOrder(ds).find(it=>it.type==="meal"&&(!id||it.base.id===id)&&!mealState(ds,it.base.id).done&&!mealState(ds,it.base.id).skipped);
   openEditor("extra",ds,null,{title:"Registrar comida",registration:true,initialTab:"food",intent:next?"replace":"extra",target:next?next.base.id:null});
+}
+/* ---------- REQ-431: primera vez que registra comida — cuéntanos qué comes ---------- */
+// Estado en profiles.prefs: foodChat {version,status,at} y usualMeals {tipo:[nombre]}.
+// Privado, sin SQL ni medición de alimentos. Reglas de la charla: js/food-chat.js.
+function foodChatPending(){
+  return !!(window.FITBUD_FOOD_CHAT&&uid()&&nutritionReadyUser===uid()&&navigator.onLine&&profile&&profile.prefs
+    &&!profile.prefs.foodChat&&!Object.keys(knownMealsFromLog()).length);
+}
+let foodChat=null;
+function openFoodChat(next){
+  const chat=window.FITBUD_FOOD_CHAT,nd=window.FITBUD_NUTRITION_DOMAIN;
+  const types=[...new Set(mealSlotsForPrefs(profile.prefs).map(slot=>nd.mealTypeForSlot(slot.id)))];
+  foodChat={owner:uid(),state:chat.start(types),next:next||null,saving:false,
+    log:[{from:"coach",text:next?"Antes de tu primer registro, cuéntame qué comes. Así te sugiero tus propias comidas y no platos al azar.":"Cuéntame qué comes y lo uso para sugerirte tus propias comidas."}]};
+  foodChatAsk();
+  modal(`<h3>Cuéntame qué comes</h3>
+    <div class="food-chat">
+      <div class="coach-view-thread food-chat-thread" id="foodChatLog" role="log" aria-live="polite" tabindex="0" aria-label="Conversación"></div>
+      <div id="foodChatInput"></div>
+    </div>`,{onClose:()=>finishFoodChat("closed")});
+  renderFoodChat();
+}
+// Lo que el perfil no permite no sale ni como ejemplo.
+function foodChatAllows(name){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,prefs=migrateProfilePrefs(profile.prefs);
+  return !!nd.knownMealMode({nombre:name,values:{kcal:1}},"almuerzo",prefs,DB);
+}
+function foodChatAsk(){
+  const q=window.FITBUD_FOOD_CHAT.question(foodChat.state,foodChatAllows);
+  if(q)foodChat.log.push({from:"coach",text:q.text});
+  return q;
+}
+function renderFoodChat(){
+  const box=$("#foodChatLog"),input=$("#foodChatInput");if(!foodChat||!box||!input)return;
+  const chat=window.FITBUD_FOOD_CHAT,q=chat.question(foodChat.state,foodChatAllows);
+  box.innerHTML=foodChat.log.map(m=>`<div class="coach-msg ${m.from}"><div class="chat-bubble">${esc(m.text)}</div></div>`).join("")+(q?"":foodChatSummaryHtml());
+  // Al terminar se lee desde el inicio del resumen, no desde su final.
+  const summary=box.querySelector(".food-chat-summary");
+  box.scrollTop=summary?summary.previousElementSibling.offsetTop-box.offsetTop:box.scrollHeight;
+  if(!q){
+    input.innerHTML=`<button type="button" class="btn btn-accent" style="width:100%" id="foodChatSave" onclick="finishFoodChat('done')">${foodChat.next?"Guardar y registrar mi comida":"Guardar"}</button>
+      <button type="button" class="btn" style="width:100%;margin-top:8px" onclick="restartFoodChat()">Empezar de nuevo</button>`;
+    return;
+  }
+  input.innerHTML=`<div class="chat-chips food-chat-chips">${[...q.chips,q.none].map(text=>`<button type="button" class="coach-chip" data-answer="${esc(text)}" onclick="answerFoodChat(this.dataset.answer)">${esc(text)}</button>`).join("")}</div>
+    <div class="coach-input-row food-chat-row">
+      <textarea id="foodChatText" rows="1" maxlength="300" aria-label="Tu respuesta" placeholder="Escribe tu respuesta…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();answerFoodChat(this.value,true);}"></textarea>
+      <button type="button" aria-label="Enviar respuesta" onclick="answerFoodChat($('#foodChatText').value,true)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+    <button type="button" class="link-btn food-chat-skip" onclick="finishFoodChat('skipped')">${foodChat.next?"Ahora no, solo quiero registrar":"Ahora no"}</button>`;
+}
+function answerFoodChat(text,typed){
+  if(!foodChat||foodChat.saving||!String(text||"").trim())return;
+  const {state,reply}=window.FITBUD_FOOD_CHAT.answer(foodChat.state,text,name=>!foodChatAllows(name));
+  foodChat.log.push({from:"user",text:String(text).trim()});
+  if(reply)foodChat.log.push({from:"coach",text:reply});
+  foodChat.state=state;
+  if(!foodChatAsk())foodChat.log.push({from:"coach",text:foodChatHasMeals()?"Esto es lo que anoté. Lo usaré para sugerirte tus comidas.":"Listo. Registra lo que comes y te lo iré sugiriendo."});
+  renderFoodChat();
+  if(typed)$("#foodChatText")?.focus();
+}
+function foodChatHasMeals(){return Object.values(foodChat.state.meals).some(names=>names.length);}
+function foodChatSummaryHtml(){
+  const {meals,avoid}=foodChat.state,topics=window.FITBUD_FOOD_CHAT.TOPICS;
+  const line=(type,names)=>names.length?`<li><b>${topics[type].label}</b>${names.map((name,i)=>`<span class="food-chat-item">${esc(name)}<button type="button" aria-label="Quitar ${esc(name)}" onclick="removeFoodChatItem('${type}',${i})">✕</button></span>`).join("")}</li>`:"";
+  const rows=Object.entries(meals).map(([type,names])=>line(type,names)).join("")+line("avoid",avoid);
+  return rows?`<ul class="food-chat-summary">${rows}</ul>`:"";
+}
+function removeFoodChatItem(type,i){
+  const state=foodChat.state,drop=names=>names.filter((_,at)=>at!==i);
+  if(type==="avoid")state.avoid=drop(state.avoid);else state.meals[type]=drop(state.meals[type]);
+  const top=$("#foodChatLog").scrollTop;renderFoodChat();$("#foodChatLog").scrollTop=top;
+}
+function restartFoodChat(){const next=foodChat.next;foodChat=null;_modalOnClose=null;openFoodChat(next);}
+// Cerrar a medias conserva lo que ya respondió y no vuelve a preguntar.
+async function finishFoodChat(status){
+  const chat=foodChat;if(!chat||chat.saving||chat.owner!==uid())return;
+  const {meals,avoid}=chat.state,answered=Object.values(meals).some(names=>names.length)||avoid.length;
+  chat.saving=true;
+  const button=$("#foodChatSave");if(button)button.disabled=true;
+  const p=migrateProfilePrefs(profile.prefs),prefs={...profile.prefs,foodChat:{version:1,status:answered?"done":"skipped",at:todayStr()}};
+  if(answered)prefs.usualMeals={...(p.usualMeals||{}),...meals};
+  if(avoid.length){
+    const have=String(p.dislikedIngredients||"").split(/[,;]/).map(x=>x.trim()).filter(Boolean);
+    prefs.dislikedIngredients=[...have,...avoid.filter(x=>!have.some(y=>coachKey(y)===coachKey(x)))].join(", ");
+    prefs.avoid=[p.allergies,prefs.dislikedIngredients].filter(Boolean).join(", ");
+  }
+  const result=await saveProfilePrefs(prefs,{skipPlanVersion:true}).catch(error=>({error}));
+  if(chat.owner!==uid())return;
+  if(result&&result.error&&status==="done"){
+    chat.saving=false;if(button)button.disabled=false;
+    toast("No pudimos guardar tus comidas. Inténtalo otra vez.",{tone:"err"});return;
+  }
+  trackEvent("food_chat",{action:status,count:Object.values(meals).filter(names=>names.length).length});
+  foodChat=null;
+  if(status!=="closed"){_modalOnClose=null;closeModal();}
+  if(avoid.length&&!(result&&result.error))await reconcilePendingNutrition().catch(()=>{});
+  render();
+  if(status!=="closed"&&chat.next){profile.prefs.foodChat=prefs.foodChat;chat.next();}
+  else if(status==="done")toast("Listo. Tus comidas saldrán primero en tus sugerencias.");
 }
 /* ---------- REQ-404: primeros días — se registra antes de sugerir menú ---------- */
 // Estado en profiles.prefs.nutritionIntake (privado, sin SQL). El avance no se
@@ -5503,13 +5614,13 @@ function startNutritionIntake(){
 function nutritionIntakeCardHtml(){
   const pr=nutritionIntakeProgress();if(!pr)return"";
   // REQ-429: con una comida registrada ya se puede armar el menú desde ella.
-  const known=Object.keys(knownMealsFromLog()).length>0;
+  const known=Object.keys(knownMealsFromLog()).length>0,told=known&&!Object.keys(S.days||{}).some(d=>Object.values(S.days[d].meals||{}).some(m=>m&&m.done)||(S.days[d].extras||[]).some(e=>e&&e.done));
   const exit=known&&pr.stage==="observing"?"":`<button type="button" class="link-btn intake-exit" onclick="askSkipNutritionIntake()">Prefiero recibir un menú ya</button>`;
   let title="Primero queremos conocerte",body=`Registra cada comida, tal como comes hoy. Con 3 a 5 días vemos qué comes y te proponemos algunos cambios.`,actions="";
   if(pr.stage==="observing"&&known){
     title="Ya podemos armar tu menú";
-    body="Partimos de las comidas que registraste. Si sigues registrando 3 a 5 días, también te proponemos cambios.";
-    actions=`<button class="btn" onclick="finishNutritionIntake('skipped')">Preparar mi menú con lo que registré</button>`;
+    body=(told?"Partimos de lo que nos contaste. ":"Partimos de las comidas que registraste. ")+"Si sigues registrando 3 a 5 días, también te proponemos cambios.";
+    actions=`<button class="btn" onclick="finishNutritionIntake('skipped')">${told?"Preparar mi menú con lo que conté":"Preparar mi menú con lo que registré"}</button>`;
   }else if(pr.stage==="offer"){
     title="Ya tenemos 3 días";
     body="¿Vemos tu resumen o registras 2 días más para afinar?";
@@ -6620,6 +6731,7 @@ function renderCoachView(){
 /* ---------- NUTRICIÓN: detalle de comidas + coach ---------- */
 // REQ-330/397: único registro de algo comido fuera del menú (se suma al día).
 function openExtraRegistration(ds){
+  if(foodChatPending())return openFoodChat(()=>openExtraRegistration(ds));
   openEditor('extra',ds||current,null,{title:'Registrar algo que comí',registration:true,intent:'extra',initialTab:'food'});
 }
 function renderNutrition(){
@@ -6788,6 +6900,7 @@ function openNutritionMoreMenu(){
   const items=[
     item("copy","Copiar comidas a otro día","openCopyMeals(current)"),
     item("foods","Mis recetas","openRecipes()"),
+    item("coach","Cuéntame qué comes","openFoodChat()"),
     item("progreso","Revisar mis macros","aiReview()"),
   ].filter(Boolean).join("");
   modal(`<h3>Más opciones</h3><div style="display:flex;flex-direction:column;gap:8px;margin-top:10px">${items}</div>`);
@@ -10032,7 +10145,8 @@ function coachHistoryText(msgs){
 function coachLikesLine(prefs){
   const p=prefs||{};
   const cuisines=Array.isArray(p.preferredCuisines)?p.preferredCuisines.map(c=>CUISINE_LABELS[c]||c):[];
-  const likes=[p.preferredIngredients,p.preferredDishes,cuisines.join(", ")].filter(Boolean).join("; ");
+  const usual=[...new Set(Object.values(p.usualMeals||{}).flat())].join(", ");
+  const likes=[p.preferredIngredients,p.preferredDishes,usual,cuisines.join(", ")].filter(Boolean).join("; ");
   return (likes?`\nGustos del usuario (prioriza cuando encajen con las metas): ${likes}.`:"")+coachCuisineVarietyLine(p);
 }
 // Sin esta regla el coach cae por defecto en comida mexicana/tex-mex aunque el
@@ -14780,7 +14894,7 @@ function coachHardRestrictions(){
 // Bump a 11 — referencia de platos rotada por usuario y regla de variedad de cocina.
 // REQ-254: bump a 12 — el prompt incluye el nivel de cocina y los platos se filtran por cooking_level.
 // REQ-360: hábitos; REQ-377: variedad; REQ-378: consejos simples en conversación.
-const COACH_PROMPT_VERSION=19;
+const COACH_PROMPT_VERSION=20;
 function coachCompatibilityContext(action){
   const p=migrateProfilePrefs((profile&&profile.prefs)||{});
   const target=effectiveDayTarget(p);
@@ -15092,10 +15206,16 @@ function knownMealsFromLog(){
   if(!nd||!nd.knownMealsFromHistory||!S||!S.days)return {};
   const today=todayStr(),sig=[];
   for(let i=0;i<=nd.KNOWN_MEALS_DAYS;i++){const st=S.days[addDays(today,-i)];if(st)sig.push(stableJson([st.meals||{},st.extras||[]]));}
-  const paused=pausedMealsForGeneration();
-  const key=[uid()||"",today,DB.loaded?(DB.dishes||[]).length:0,stableJson(paused),hashText(sig.join("|"))].join(":");
+  const paused=pausedMealsForGeneration(),stored=profile&&profile.prefs||{},usual=stored.usualMeals,usualAt=stored.foodChat&&stored.foodChat.at||"2000-01-01";
+  const key=[uid()||"",today,DB.loaded?(DB.dishes||[]).length:0,stableJson(paused),stableJson(usual||{}),hashText(sig.join("|"))].join(":");
   if(_knownCache.key!==key||!_knownCache.value)
-    _knownCache={key,value:nd.knownMealsFromHistory(habitualMealsHistory(nd.KNOWN_MEALS_DAYS,{from:0,extras:true}),{paused})};
+  {
+    const history=habitualMealsHistory(nd.KNOWN_MEALS_DAYS,{from:0,extras:true}),chat=window.FITBUD_FOOD_CHAT;
+    // REQ-431: lo que contó en la charla vale como una comida más, hasta que la registre de verdad.
+    const logged=chat&&new Set(history.flatMap(day=>day.meals.map(meal=>chat.plain(meal.nombre))));
+    const told=chat&&usual&&chat.historyRow(usual,DB,usualAt,logged);
+    _knownCache={key,value:nd.knownMealsFromHistory(told?[...history,told]:history,{paused})};
+  }
   return _knownCache.value;
 }
 // Qué comida del usuario toca en cada franja de esa fecha: {franja: comida} o null. Se

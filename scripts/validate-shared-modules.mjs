@@ -13,6 +13,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CURRENT = [
   ["js/nutrition-pure.js", "FITBUD_NUTRITION_PURE"],
   ["js/nutrition-domain.js", "FITBUD_NUTRITION_DOMAIN"],
+  ["js/food-chat.js", "FITBUD_FOOD_CHAT"],
   ["domain-contracts.js", "FITBUD_DOMAIN_CONTRACTS"],
   ["exercise-catalog.js", "FITBUD_EXERCISES"],
   ["workout-player.js", "FITBUD_WORKOUT_PLAYER"],

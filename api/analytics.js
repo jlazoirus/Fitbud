@@ -33,6 +33,7 @@ const ALLOWED_EVENT_TYPES = new Set([
   "reminder_opened", // REQ-285: etapa del recordatorio que abrió la app (props.step)
   "notifications_prompt", // REQ-289: instalar/activar avisos (props.source, props.action)
   "nutrition_intake", // REQ-404: primeros días (props.action: start|review|done|skipped, props.count); sin comidas
+  "food_chat", // REQ-431: charla inicial (props.action: done|skipped|closed, props.count de temas); sin comidas
 ]);
 
 // Solo estas claves se almacenan en properties. Ningun dato de salud, identidad ni prompts.

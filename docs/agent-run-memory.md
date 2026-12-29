@@ -277,3 +277,8 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 ### 2026-12-29T18:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-430
 - Segunda parte del pedido (REQ-429 fue la primera). Platos cotidianos primero. SW v290, `COACH_PROMPT_VERSION=19`. Checks no-E2E del gate y specs de nutrición OK; la suite completa se corre al cerrar REQ-431.
 - Aprendizaje: `attemptContractComplement()` elige platos con su propia lista; un filtro nuevo del catálogo debe aplicarse también ahí.
+
+### 2026-12-29T19:30Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-431
+- Tercera y última parte del pedido. Charla inicial guiada por reglas, sin llamadas pagadas. SW v291, `COACH_PROMPT_VERSION=20`. Rama `claude/stoic-gauss-16h6ai`, sin PR.
+- Verificación: suite E2E completa 543 OK / 14 con falla. `next-exercise:13` y `registro-extra-visible` escriben en una ruta del Mac: con la ruta corregida pasan 12/12. `perfil:14` falla igual en `main`. `progreso-metrica:77` agotó el tiempo en la suite completa y pasa sola. 124 checks no-E2E del gate OK.
+- Aprendizaje: `completePrefs()` marca `foodChat` como visto; una spec que pruebe el primer registro real debe quitarlo.

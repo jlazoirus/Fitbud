@@ -2412,3 +2412,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 ## REQ-430 - Nutrición: las sugerencias del catálogo son platos simples
 
 **Estado: implementado. Cliente: web.** Pedido de Jonathan (2026-12-29): las opciones sugeridas eran muy complejas. `dishEffort()` mide cada plato (ingredientes poco comunes, cantidad, tiempo) y `simpleDishes()` deja los cotidianos en la semana, el día, el complemento y las primeras de «Otra opción», con 12 opciones como mínimo. No filtra lo habitual, los favoritos ni la cocina elegida. El pedido al coach exige platos de hasta 5 ingredientes comunes. PWA v290, `COACH_PROMPT_VERSION=19`. ✓ `validate-simple-dishes.mjs`, `platos-simples.spec.js`. Detalle en `docs/requirements-history.md`.
+
+## REQ-431 - Nutrición: charla inicial sobre lo que sueles comer
+
+**Estado: implementado. Cliente: web.** Pedido de Jonathan (2026-12-29): si no hay nada registrado, la primera vez que la persona registra comida se abre una charla que pregunta qué suele desayunar, almorzar, cenar y picar, y qué no quiere ver. Lo contado se guarda en privado (`prefs.usualMeals`, `prefs.foodChat`) y se sugiere como «Tus comidas» hasta que registre las reales. Se puede saltar, no se repite sola y se reabre en Nutrición → «Más opciones». PWA v291, `COACH_PROMPT_VERSION=20`. ✓ `validate-food-chat.mjs`, `charla-inicial.spec.js`. Detalle en `docs/requirements-history.md`.

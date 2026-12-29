@@ -15345,3 +15345,26 @@ El catálogo creció para dar variedad (199 platos) y el motor elige por macros 
 Comparado con la versión anterior en 12 perfiles simulados, tres semanas cada uno: igual o más variedad y kcal a menos de 1,5 % de la meta; la grasa se aleja más (8 a 15 % frente a 5 a 7 % en omnívoros). La lista de alimentos comunes está pensada para Perú.
 ### Verificación
 `scripts/validate-simple-dishes.mjs` y `tests/e2e/platos-simples.spec.js` (320/390/1280 px).
+
+## REQ-431 - Nutrición: charla inicial sobre lo que sueles comer
+
+**Estado: implementado (2026-12-29).**
+
+### Origen
+Jonathan, 2026-12-29: «si no hay nada registrado, la primera vez que meta comida al usuario, se le puede abrir un chat donde le vayas preguntando como conversacionalmente el tipo de comida que le gusta».
+### Problema
+REQ-429 necesita al menos un registro. Quien empieza de cero solo recibía platos del catálogo.
+### Implementación
+- `js/food-chat.js`: módulo puro y portable. Pregunta por las comidas que la persona hace y por lo que no quiere ver; entiende texto libre, repregunta una sola vez ante una duda, acepta «lo mismo que en el almuerzo» y responde con lo que anotó.
+- `app/index.html`: `foodChatPending()`, `openFoodChat()`, `finishFoodChat()`. Se abre desde `openFoodRegistration()` y `openExtraRegistration()`, y al terminar continúa al registro.
+- `knownMealsFromLog()` suma lo contado como un día más. Lo ya registrado usa sus valores reales.
+- Lo que no quiere ver se agrega a `dislikedIngredients` y ajusta el menú pendiente.
+### Decisiones
+- Es una conversación guiada por reglas, sin llamadas pagadas: el cupo de estimaciones diario es pequeño y gastarlo antes del primer registro dejaría a la persona sin él.
+- Un plato que no se reconoce se guarda y llega al coach como gusto, pero no se propone solo hasta registrarlo: no se inventan sus valores.
+- Cerrar a medias guarda lo respondido. Sin conexión no se abre, para no estorbar el registro.
+- Analítica: evento `food_chat` con acción y cantidad de temas, nunca alimentos.
+### Límites
+Los valores de un plato contado son aproximados (porciones típicas del catálogo). Quien ya tiene comidas registradas no ve la charla sola.
+### Verificación
+`scripts/validate-food-chat.mjs` y `tests/e2e/charla-inicial.spec.js` (320/390/1280 px).

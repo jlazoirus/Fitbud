@@ -60,7 +60,7 @@ if (modifiedLines.length) {
 
 // ── Sintaxis de módulos JS ────────────────────────────────────────────────────
 console.log("\n[ Sintaxis de módulos JS ]");
-for (const file of ["js/nutrition-pure.js", "js/nutrition-domain.js", "js/meal-log.js", "js/streak-friends.js", "js/training-routine.js", "domain-contracts.js", "exercise-catalog.js", "workout-player.js", "training-plan.js", "sync-conflicts.js", "js/sync-queue.js"]) {
+for (const file of ["js/nutrition-pure.js", "js/nutrition-domain.js", "js/meal-log.js", "js/streak-friends.js", "js/training-routine.js", "js/food-chat.js", "domain-contracts.js", "exercise-catalog.js", "workout-player.js", "training-plan.js", "sync-conflicts.js", "js/sync-queue.js"]) {
   if (existsSync(join(ROOT, file))) {
     run(`node --check ${file}`, `node --check "${join(ROOT, file)}"`);
   }
@@ -117,6 +117,7 @@ run("validate-meal-variety.mjs", "node scripts/validate-meal-variety.mjs");
 run("validate-habitual-meals.mjs", "node scripts/validate-habitual-meals.mjs");
 run("validate-known-meals.mjs", "node scripts/validate-known-meals.mjs");
 run("validate-simple-dishes.mjs", "node scripts/validate-simple-dishes.mjs");
+run("validate-food-chat.mjs", "node scripts/validate-food-chat.mjs");
 run("validate-intake-analysis.mjs", "node scripts/validate-intake-analysis.mjs");
 run("validate-grow-catalog.mjs", "node scripts/validate-grow-catalog.mjs");
 run("validate-nutrition-solver.mjs", "node scripts/validate-nutrition-solver.mjs");

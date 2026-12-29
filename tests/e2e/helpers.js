@@ -108,6 +108,8 @@ export function completePrefs(overrides = {}) {
     limitations: "",
     avoidMovements: "",
     diet: [],
+    // REQ-431: la charla inicial ya pasó; food-chat.spec.js la prueba sin esta marca.
+    foodChat: { version: 1, status: "skipped", at: "2026-01-01" },
     mealCount: 3,
     mealTimes: ["08:00", "13:00", "20:00"],
     // Debe encerrar mealTimes[0..n-1] o validateFoodSchedule rechaza el guardado.
