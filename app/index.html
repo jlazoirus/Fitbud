@@ -3163,20 +3163,10 @@ function skipMeal(ds,id){
 // REQ-427 (ajusta REQ-426): eliminar quita la comida, no solo su marca. El hueco
 // queda vacío («Nada registrado») para registrar lo que se comió. Se guarda como
 // elección del usuario (userSet) para que el menú semanal no vuelva a rellenarlo;
-// «Volver al plan» en «···» trae de vuelta el plato del menú.
+// «Ver opciones» en «···» ofrece de nuevo los platos del menú.
 function mealCleared(ms){return !!(ms&&ms.ovr&&ms.ovr.cleared);}
-function openDeleteMeal(ds,id){
-  const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base)return;
-  const ms=mealState(ds,id);const v=mealValue(base,ms);
-  if(!mealHasContent(v))return;
-  const slot=base.slot.toLowerCase();
-  modal(`<h3>Eliminar ${v.name?`«${esc(v.name)}»`:"esta comida"}</h3>
-    <p class="muted small">El ${esc(slot)} queda vacío para que registres lo que comiste.${ms.done?" Deja de contar en tus calorías y en tu semana.":""}</p>
-    <button class="btn btn-accent" style="width:100%" onclick="deleteMeal('${ds}','${id}',true)">Eliminar y registrar lo que comí</button>
-    <button class="btn btn-danger" style="width:100%;margin-top:8px" onclick="deleteMeal('${ds}','${id}',false)">Solo eliminar</button>
-    <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Cancelar</button>`);
-}
-function deleteMeal(ds,id,register){
+// REQ-428: un toque; el aviso trae «Deshacer».
+function deleteMeal(ds,id){
   const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base){closeModal();return;}
   const st=dayState(ds);const before=JSON.parse(JSON.stringify(st));
   const ms=mealState(ds,id);
@@ -3189,7 +3179,6 @@ function deleteMeal(ds,id,register){
     const cur=dayState(ds);Object.keys(cur).forEach(k=>delete cur[k]);Object.assign(cur,before);
     commitDay(ds);render();toast("Comida restaurada");
   }};
-  if(register){openFoodRegistration(ds,id);return;}
   toast(prev?`«${prev}» eliminada.`:"Comida eliminada.",{action:undo});
 }
 function unskipMeal(ds,id){
@@ -13320,22 +13309,19 @@ function openMealMore(ds,id){
   const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base)return;
   const ms=mealState(ds,id);const v=mealValue(base,ms);
   // REQ-419: lo que salió de la tarjeta (otra opción, volver al plan, ordenar) vive aquí.
-  const order=dayEffectiveOrder(ds).map(dayItemKey),key="meal:"+id,pos=order.indexOf(key);
-  const reorder=canReorderDay(ds)&&pos>=0&&order.length>1;
   const custom=ms.ovr&&ms.ovr.kcal!=null&&ms.ovr.dishName==null&&!mealCleared(ms);
   const meta=custom?normalizeNutritionMeta(ms.ovr.nutritionMeta):null;
   const note=meta&&meta.estimate&&meta.estimate.note;
   const originHtml=custom?`<div class="muted small meal-origin">Origen: ${esc(nutritionMetaLabel(meta))}${note?` — ${esc(note)}`:""}</div>`:"";
+  // REQ-428: cuatro acciones como máximo. Volver al plan, copiar, saltar y
+  // ordenar salieron: el plato del menú se recupera desde «Otra opción»,
+  // copiar vive en el menú de Nutrición y no registrar ya es saltarla.
   modal(`<h3>${esc(base.slot)}</h3>
     ${originHtml}
     <button class="opt" ${ms.done?"disabled":""} onclick="closeModal();openChangeMeal('${ds}','${id}')">⇄ ${mealHasContent(v)?"Otra opción":"Ver opciones"}<div class="o-meta">${ms.done?"Desmarca la comida si necesitas cambiarla.":mealHasContent(v)?"Otro plato del menú para esta comida.":"Platos del menú para esta comida."}</div></button>
-    ${canUndoSubst(ms)?`<button class="opt" onclick="undoMealSubstitution('${ds}','${id}')">↩ Deshacer cambio<div class="o-meta">Vuelve a como estaba antes de registrar «${esc(ms.ovr.name)}».</div></button>`:ms.ovr?`<button class="opt" onclick="closeModal();revertMeal('${ds}','${id}')">↩ Volver al plan<div class="o-meta">Deja lo que el menú tenía para esta comida.</div></button>`:""}
-    <button class="opt" onclick="closeModal();openEditor('meal','${ds}','${id}')">✎ Editar valores / comida personalizada</button>
-    ${mealHasContent(v)?`<button class="opt" onclick="closeModal();openCopyMeals('${ds}','meal:${id}')">⧉ Copiar a otro día</button>`:""}
+    <button class="opt" onclick="closeModal();openEditor('meal','${ds}','${id}')">✎ Editar</button>
     ${v.name?`<button class="opt" onclick="blockCurrentMealDish('${ds}','${id}')">🚫 No me gusta este plato — no lo sugieras más</button>`:""}
-    ${mealHasContent(v)?`<button class="opt" onclick="openDeleteMeal('${ds}','${id}')">🗑 Eliminar comida<div class="o-meta">Queda vacía para registrar lo que comiste.</div></button>`:""}
-    ${!ms.done?`<button class="opt" onclick="skipMeal('${ds}','${id}')">⏭ Saltar esta comida — no la haré hoy</button>`:""}
-    ${reorder?`<div class="row meal-order" style="gap:8px"><button class="btn" style="flex:1" ${pos>0?"":"disabled"} onclick="closeModal();moveDayItem('${ds}','${key}',-1)">↑ Subir</button><button class="btn" style="flex:1" ${pos<order.length-1?"":"disabled"} onclick="closeModal();moveDayItem('${ds}','${key}',1)">↓ Bajar</button></div>`:""}
+    ${mealHasContent(v)?`<button class="opt" onclick="deleteMeal('${ds}','${id}')">🗑 Eliminar comida<div class="o-meta">Queda vacía para registrar lo que comiste.</div></button>`:""}
     <button class="btn" style="width:100%;margin-top:8px" onclick="closeModal()">Cerrar</button>`);
 }
 // REQ-120: bloquea el plato actualmente asignado a esta comida desde el menú "···".
@@ -14430,7 +14416,7 @@ function canUndoSubst(ms){return !!(ms&&ms.subst&&substSignature(ms)===ms.subst.
 // Deshace solo el cambio propio: si la comida se editó después, no se pisa.
 function undoMealSubstitution(ds,id){
   const ms=mealState(ds,id);const sub=ms.subst;if(!sub)return;
-  if(substSignature(ms)!==sub.sig){toast("Esta comida cambió después; edítala o vuelve al plan.");return;}
+  if(substSignature(ms)!==sub.sig){toast("Esta comida cambió después; edítala o elige otra opción.");return;}
   const prev=sub.prev||{};
   if(prev.ovr)ms.ovr=prev.ovr;else delete ms.ovr;
   ms.done=!!prev.done;
@@ -14609,7 +14595,9 @@ function saveEditor(){
   if(e.kind==="extra"&&e.extraIdx==null&&e.intent==="replace"){
     if(!e.target){e.saving=false;toast("Elige qué comida reemplaza");const t=$("#f_target");if(t)t.focus();return;}
     applyMealSubstitution(e.ds,e.target,v,$("#f_eaten")?$("#f_eaten").checked:e.ds<=todayStr());
-    commitDay(e.ds);closeModal();render();toast("Comida reemplazada · puedes deshacerlo en la comida");
+    commitDay(e.ds);closeModal();render();
+    const ds=e.ds,target=e.target;
+    toast("Comida reemplazada.",{action:{label:"Deshacer",run:()=>undoMealSubstitution(ds,target)}});
     return;
   }
   if(e.kind==="meal"){const ms=mealState(e.ds,e.id);delete ms.menuUnavailable;ms.ovr=keepSuggestedMeal(ms.ovr,Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},portion!==1?{portion}:{},v.macrosUnknown?{macrosUnknown:true}:{},meta?{nutritionMeta:meta}:{},components.length?{components}:{}));}

@@ -43,10 +43,8 @@ test("en lugar del almuerzo pendiente: reemplaza solo esa comida, cuenta una vez
   expect(await kcalDone(page)).toBe(before + 950);
   expect(st.contingencyLog.at(-1)).toMatchObject({ type: "meal_replace", id: "almuerzo", reason: "logged_instead", chosen: { name: "Hamburguesa con papas", kcal: 950 } });
 
-  const card = page.locator(".meal", { hasText: "Hamburguesa con papas" });
-  // REQ-419: deshacer está en «···» de la comida.
-  await card.getByRole("button", { name: /^Más opciones de / }).click();
-  await page.locator("#overlay").getByRole("button", { name: /Deshacer cambio/ }).click();
+  // REQ-428: deshacer está en el aviso, no en «···».
+  await page.locator("#toast").getByRole("button", { name: "Deshacer", exact: true }).click();
   const back = await page.evaluate(() => mealState(todayStr(), "almuerzo"));
   expect(back.ovr.name).toBe("Arroz con pollo");
   expect(back.done).toBe(false);
@@ -119,6 +117,6 @@ test("otro día: mañana queda planificada sin consumir; deshacer no pisa una ed
   // Se edita después: el deshacer ya no aplica y lo avisa.
   await page.evaluate((d) => { mealState(d, "almuerzo").ovr.kcal = 650; commitDay(d); }, tomorrow);
   await page.evaluate((d) => undoMealSubstitution(d, "almuerzo"), tomorrow);
-  await expect(page.locator("#toast")).toHaveText("Esta comida cambió después; edítala o vuelve al plan.");
+  await expect(page.locator("#toast")).toHaveText("Esta comida cambió después; edítala o elige otra opción.");
   expect(await page.evaluate((d) => mealState(d, "almuerzo").ovr.kcal, tomorrow)).toBe(650);
 });

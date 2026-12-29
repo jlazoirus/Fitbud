@@ -88,9 +88,9 @@ test("día vacío, misma fecha y cancelar", async ({ page, context }) => {
   await page.evaluate(() => closeModal());
   expect(await page.evaluate(() => JSON.stringify(S.days))).toBe(before);
 
-  // Desde «Más opciones» de una comida y desde un día sin comidas.
+  // REQ-428: copiar vive en el menú de Nutrición, no en «···» de cada comida.
   await page.evaluate(() => openMealMore(todayStr(), "almuerzo"));
-  await expect(overlay.getByRole("button", { name: "⧉ Copiar a otro día" })).toBeVisible();
+  await expect(overlay.getByRole("button", { name: /Copiar a otro día/ })).toHaveCount(0);
   await page.evaluate(() => { closeModal(); openCopyMeals(addDays(todayStr(), 2)); });
   await expect(page.locator("#toast")).toHaveText("Este día no tiene comidas para copiar");
 });

@@ -261,3 +261,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Jonathan: REQ-426 (eliminar solo el registro) no tenía sentido; eliminar debe vaciar la comida para registrar otra. REQ-427 lo reemplaza en un commit, en la rama de sesión.
 - «Eliminar comida» guarda un `ovr` vacío con `userSet`+`cleared`: `mealValue()` lo trata como hueco sin contenido («Nada registrado») sin tocar `js/day-model.js`, y `userSet` evita que la regeneración semanal lo rellene. «Eliminar y registrar lo que comí» abre `openFoodRegistration()` sobre ese hueco (reemplaza el `ovr`). SW v287.
 - Verificación: `comida-tarjeta.spec.js` (2 casos nuevos), recorrido eliminar → registrar avena en el hueco, `nutricion`, `hoy-semana`, `sustitucion`, `textos`, `home`, `nutricion-continuidad`, `comidas-habituales`; detector impeccable limpio.
+
+### 2026-12-29T12:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-428
+- Jonathan revisó capturas del menú «···» (hasta 9 botones) y eligió qué queda: Otra opción, Editar, No me gusta este plato y Eliminar comida. Salen Volver al plan, Copiar a otro día, Saltar y Subir/Bajar. Commit en la rama de sesión; sin PR hasta que lo apruebe.
+- Eliminar pasa a un toque con «Deshacer» en el aviso (sin ventana). «Deshacer cambio» de una sustitución también pasa al aviso (`toast()` con `action`). SW v288.
+- Verificación: suite E2E completa (520 ok; fallan `next-exercise:13`, `perfil:14` igual en `main`, y `registro-extra-visible` por la ruta del Mac) y checks no-E2E del gate OK; detector impeccable limpio.
+- Aprendizaje: mostrar capturas del estado actual antes de rediseñar evitó implementar una propuesta que no era la que se quería.
