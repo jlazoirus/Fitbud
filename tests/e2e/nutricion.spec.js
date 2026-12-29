@@ -89,19 +89,19 @@ test.describe("Nutrición", () => {
 
     // Tocar el nombre abre el menú de esa comida.
     await card.locator(".name").click();
-    await expect(overlay).toContainText("Editar valores / comida personalizada");
+    await expect(overlay).toContainText("✎ Editar");
     await expect(overlay.locator("h3")).toHaveText(await card.locator(".slot").innerText(), { ignoreCase: true });
     await overlay.getByRole("button", { name: "Cerrar", exact: true }).last().click();
-    await expect(page.getByText("Editar valores / comida personalizada")).toHaveCount(0);
+    await expect(page.getByText("✎ Editar")).toHaveCount(0);
 
     // Registrarla (REQ-419: un toque) no abre el menú.
     await card.locator("button.meal-log").click();
     await expect(card).toHaveClass(/done/);
-    await expect(page.getByText("Editar valores / comida personalizada")).toHaveCount(0);
+    await expect(page.getByText("✎ Editar")).toHaveCount(0);
 
     // "···" sigue abriéndolo y tiene nombre accesible.
     await card.getByRole("button", { name: /^Más opciones de / }).click();
-    await expect(overlay).toContainText("Editar valores / comida personalizada");
+    await expect(overlay).toContainText("✎ Editar");
     expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
   });
 
@@ -125,7 +125,7 @@ test.describe("Nutrición", () => {
 
     // Editar el desayuno a mano, sin marcarlo como hecho.
     await card.getByRole("button", { name: /^Más opciones de / }).click();
-    await overlay.getByRole("button", { name: /Editar valores \/ comida personalizada/ }).click();
+    await overlay.getByRole("button", { name: "✎ Editar", exact: true }).click();
     await openManualEntry(page);
     await page.locator("#f_name").fill("Dos huevos con pan");
     await openManualEntry(page);
