@@ -1,6 +1,13 @@
 # Nutrición: comidas habituales — REQ-360 y REQ-412
 
 > **Desde REQ-412 (2026-12-24)** no hace falta que el día quede en meta ni una semana de registros: bastan 2 repeticiones en la franja y la mitad de sus días. Lo sugerido que se salta o reemplaza queda en pausa en esa franja. Reglas vigentes en `docs/plan-from-history.md` §2; lo de abajo sobre «día en meta», «una semana de dieta» y los 3 días es histórico.
+>
+> **Desde REQ-429 (2026-12-29)** basta **una** comida registrada. Reglas vigentes:
+> - Se miran 90 días, hoy incluido, por tipo de comida: desayuno, almuerzo, cena y snack (media mañana, merienda, snack y recena comparten lista).
+> - Orden en cada franja: hábito claro (más de la mitad de los días, reemplazo repetido o cambio aceptado) → rotación entre lo registrado → catálogo.
+> - La rotación depende de la fecha, da más turnos a lo más repetido (tope 3) y no repite dos días seguidos si hay otra comida.
+> - «Otra opción» lista «Tus comidas» y después «Otras ideas». La etiqueta del borrador es «De tus comidas».
+> - Mandan las restricciones, «No me gusta» y la pausa de REQ-412.
 
 Solicitud de Jonathan del 7 de noviembre de 2026: «La generación de dieta después de una semana de dieta se debe hacer en base a lo que se comió antes en los días que llegaron a los macros. Si siempre desayunas lo mismo, sugieres lo mismo».
 

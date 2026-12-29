@@ -102,7 +102,8 @@ Reglas:
 - La franja con hábito lleva ese plato en el primer menú, con la porción ajustada a la meta de la franja y el cierre del día con `globalClosePass()`.
 - Los cambios aceptados en REQ-405 se aplican encima.
 - Las franjas sin hábito se llenan con el catálogo, como hoy.
-- Se mantiene la etiqueta «Lo que sueles comer», las restricciones y la regla de no repetir plato en el día.
+- Desde REQ-429, con una sola comida registrada la tarjeta ya ofrece «Preparar mi menú con lo que registré»; el periodo sigue para quien quiera el resumen.
+- La etiqueta es «De tus comidas» (REQ-429); se mantienen las restricciones y la regla de no repetir plato en el día.
 - Después del primer menú sigue mandando REQ-360 con su ventana de 28 días.
 
 Alcance de REQ-406: platos que tienen `dishSlug` del catálogo. Implementado (2026-12-03): rige hasta aplicar el primer menú (`nutritionIntake.firstMenuAt`); `swap` y `fill` cambian el plato de la franja y `add`/`portion` ajustan ingredientes de ese plato antes del cierre del día.

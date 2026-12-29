@@ -267,3 +267,9 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Eliminar pasa a un toque con «Deshacer» en el aviso (sin ventana). «Deshacer cambio» de una sustitución también pasa al aviso (`toast()` con `action`). SW v288.
 - Verificación: suite E2E completa (520 ok; fallan `next-exercise:13`, `perfil:14` igual en `main`, y `registro-extra-visible` por la ruta del Mac) y checks no-E2E del gate OK; detector impeccable limpio.
 - Aprendizaje: mostrar capturas del estado actual antes de rediseñar evitó implementar una propuesta que no era la que se quería.
+
+### 2026-12-29T16:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-429
+- Pedido directo de Jonathan en tres partes (REQ-429 tus comidas primero, REQ-430 platos simples, REQ-431 chat de gustos), un commit por REQ en la rama de sesión `claude/stoic-gauss-16h6ai`; sin PR.
+- Una comida registrada una vez ya se sugiere en su tipo de comida; los extras guardan `slot_id`. SW v289, `COACH_PROMPT_VERSION=18`.
+- Aprendizaje: en los E2E, `habitualBySlotForPrefs` ahora depende de la fecha y de lo ya usado; para simular historial, reemplazar `knownMealsFromLog`. Los checks no-E2E del gate corren en 40 s con `xargs -P4`.
+- Verificación: suite E2E completa. Fallan, igual que en `main`, `next-exercise:13` y `registro-extra-visible` (ruta del Mac) y `perfil:14`. `progreso-metrica` falló con la máquina cargada y pasa sola (4/4). Checks no-E2E del gate y detector impeccable OK.

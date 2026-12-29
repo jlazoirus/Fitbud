@@ -59,7 +59,7 @@ for(const [width,offlineCoach] of [[320,true],[390,false],[1280,true]])test(`una
   expect(breakfasts.length).toBeGreaterThan(0);
   expect(new Set(breakfasts)).toEqual(new Set(["Avena con palta"]));
   await expect(page.locator('#genwOut [data-habit="1"]').first()).toBeVisible();
-  await expect(page.locator("#genwOut")).toContainText("Lo que sueles comer");
+  await expect(page.locator("#genwOut")).toContainText("De tus comidas");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   if(process.env.CAPTURE_HABITS)await page.screenshot({path:`/tmp/req-360-habitos-${width}.png`,fullPage:false});
   await page.locator('#genwOut button[onclick="applyWeekPlan()"]').click();
@@ -70,11 +70,8 @@ for(const [width,offlineCoach] of [[320,true],[390,false],[1280,true]])test(`una
   expect(await page.evaluate(ds=>mealState(ds,"almuerzo").ovr.kcal,daysFromToday(-1))).toBe(850);
   if(offlineCoach)expect(prompts).toEqual([]);
   else{
-    // El coach recibe el desayuno habitual como base y ya no lo ve entre las comidas a no repetir.
-    expect(prompts.length).toBeGreaterThan(0);
-    const dayPrompt=prompts.find(p=>p.includes("Comidas de días recientes a NO repetir"));
-    expect(dayPrompt).toContain("desayuno: Avena con palta");
-    expect(dayPrompt.split("NO repetir:")[1].split("\\n")[0]).not.toContain("Avena con palta");
+    // REQ-429: con todas las franjas cubiertas por lo registrado no se pide nada al coach.
+    expect(prompts).toEqual([]);
   }
   expect(errors).toEqual([]);
 });
@@ -141,7 +138,8 @@ test("REQ-412: un plato vetado no vuelve aunque sea el reemplazo de siempre",asy
 
 test("una restricción nueva manda sobre el desayuno habitual",async({page,context})=>{
   const {prompts,errors}=await boot(page,context,{days:history(),prefs:{dislikedIngredients:"palta"},offlineCoach:true});
-  expect(await page.evaluate(()=>habitualBySlotForPrefs(migrateProfilePrefs(profile.prefs))&&habitualBySlotForPrefs(migrateProfilePrefs(profile.prefs)).desayuno)).toBeFalsy();
+  // REQ-429: sin el desayuno vetado, esa franja no toma nada con palta.
+  expect(await page.evaluate(()=>(habitualBySlotForPrefs(migrateProfilePrefs(profile.prefs))||{}).desayuno)).toBeFalsy();
   const breakfasts=await prepareWeek(page);
   expect(breakfasts).not.toContain("Avena con palta");
   // La cena de siempre (sin palta) sigue siendo habitual; el desayuno con palta ya no.

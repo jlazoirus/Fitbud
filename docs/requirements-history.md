@@ -15300,3 +15300,26 @@ Script nuevo de `analyzeTrainingHistory`, `coach-rutina.spec.js`, `plan-weeks.sp
 Una sesión ajustada usa la dosis base de `weeklyRoutine`: no cambia de esfuerzo por fase, igual que la rutina acordada con el coach. Los cambios hechos antes de empezar (editar la rutina del día) no cuentan como sustitución.
 ### Verificación
 `scripts/validate-training-history.mjs` (cada señal, mínimos, modo suave, mejora frente a recorte), `tests/e2e/checkin-rutina.spec.js` (320/390/1280 px, aceptar, descartar, 3 de 5 días, sumar, error al guardar, plan nuevo) y `rutina-plan-nuevo.spec.js`.
+
+## REQ-429 - Nutrición: lo que ya registraste va antes que el catálogo
+
+**Estado: implementado (2026-12-29).** Amplía REQ-360, REQ-407 y REQ-412. Reglas: `docs/habitual-meals.md`.
+
+### Origen
+Jonathan, 2026-12-29: «en cuanto haya algo de información metida por el usuario […] da igual que solo lo haya metido una sola vez […] sugiriendo comidas que ya ha introducido en cada tipo de comida […] antes que opciones random».
+### Problema
+Solo se aprendía un plato por franja y con al menos 2 repeticiones en la mitad de los días. Quien alterna tres almuerzos no enseñaba nada y recibía platos del catálogo. «Otra opción» no miraba el historial. Lo registrado con el botón principal de Nutrición se guardaba como extra sin decir qué comida era.
+### Causa raíz
+`learnHabitualMeals()` devuelve un único plato por franja con umbral; `rankReplacementCandidates()` y `regenerateGenMeal()` solo reciben el catálogo; `saveEditor()` guardaba los extras sin franja.
+### Implementación
+`js/nutrition-domain.js`: `mealTypeForSlot()`, `knownMealsFromHistory()` (por tipo de comida, sin lo pausado), `knownMealMode()`/`serveKnownMeal()` (receta del catálogo si encaja, si no los valores registrados con la porción ajustada) y `knownMealsForDate()` (rotación por fecha, peso máximo 3). `planNutritionWeek()` acepta `habitualByDay`; `finalizeNutritionDay()` acepta `noComplement` y, si una propuesta puso el plato del usuario en otra franja, gana la suya. `app/index.html`: `knownMealsFromLog()`, `habitualBySlotForPrefs(prefs, ds)`, `knownMealOptions()`, `changeMealInitialPool()`, `swapDraftMealForKnown()`, `extraMealTypeHtml()`.
+### Decisiones
+- Con un solo plato conocido en una franja, ese plato sale todos los días de esa franja. Es la lectura literal del pedido; «Otra opción» y registrar algo distinto lo diversifican.
+- Si todas las comidas del día salen de lo registrado, no se pide nada fuera: no gasta cambios ni espera.
+- Un extra sin tipo indicado se ofrece en «Otra opción», pero no entra solo al menú.
+- El nombre automático con gramos («Avena 80 g») se reconoce sin los gramos.
+- Las restricciones, «No me gusta» y la pausa de REQ-412 mandan siempre.
+### Límites
+Los extras anteriores no tienen tipo de comida; se puede indicar al editarlos. La app nativa aún no tiene Nutrición (NAT-32..35): recibe las funciones puras, no la pantalla.
+### Verificación
+`scripts/validate-known-meals.mjs` y `tests/e2e/tus-comidas-primero.spec.js` (320/390/1280 px); se actualizaron `comidas-habituales`, `primer-menu-habitos` y `nutricion-variedad`.

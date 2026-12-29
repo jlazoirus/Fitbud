@@ -5502,9 +5502,15 @@ function startNutritionIntake(){
 // El botón de registrar va justo debajo, en renderNutrition.
 function nutritionIntakeCardHtml(){
   const pr=nutritionIntakeProgress();if(!pr)return"";
-  const exit=`<button type="button" class="link-btn intake-exit" onclick="askSkipNutritionIntake()">Prefiero recibir un menú ya</button>`;
+  // REQ-429: con una comida registrada ya se puede armar el menú desde ella.
+  const known=Object.keys(knownMealsFromLog()).length>0;
+  const exit=known&&pr.stage==="observing"?"":`<button type="button" class="link-btn intake-exit" onclick="askSkipNutritionIntake()">Prefiero recibir un menú ya</button>`;
   let title="Primero queremos conocerte",body=`Registra cada comida, tal como comes hoy. Con 3 a 5 días vemos qué comes y te proponemos algunos cambios.`,actions="";
-  if(pr.stage==="offer"){
+  if(pr.stage==="observing"&&known){
+    title="Ya podemos armar tu menú";
+    body="Partimos de las comidas que registraste. Si sigues registrando 3 a 5 días, también te proponemos cambios.";
+    actions=`<button class="btn" onclick="finishNutritionIntake('skipped')">Preparar mi menú con lo que registré</button>`;
+  }else if(pr.stage==="offer"){
     title="Ya tenemos 3 días";
     body="¿Vemos tu resumen o registras 2 días más para afinar?";
     actions=`<button class="btn btn-accent" onclick="openNutritionIntakeReview()">Ver mi resumen</button><button class="btn" onclick="extendNutritionIntake()">Registrar 2 días más</button>`;
@@ -12882,7 +12888,10 @@ function openReplace(ds,id,reason){
   const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);
   const ms=mealState(ds,id);const currentVal=mealValue(base,ms);
   // Opciones desde la base de datos, filtradas por compatibilidad de slot.
-  const options=(DB.loaded?DB.dishes.filter(d=>dishSupportsSlot(d,id)):[]).map(d=>({name:d.name,dishName:d.name}));
+  // REQ-429: los platos que el usuario ya registró en este tipo de comida van primero.
+  const known=(knownMealsFromLog()[window.FITBUD_NUTRITION_DOMAIN.mealTypeForSlot(id)]||[]).map(m=>m.dishSlug).filter(Boolean);
+  const rank=d=>{const at=known.indexOf(dishBlockKey(d));return at<0?known.length:at;};
+  const options=(DB.loaded?DB.dishes.filter(d=>dishSupportsSlot(d,id)).sort((a,b)=>rank(a)-rank(b)):[]).map(d=>({name:d.name,dishName:d.name}));
   const optsHtml=options.map((o,i)=>{
     const d=o.dishName?dishByName(o.dishName):null;const m=d?dishMacros(d.id):null;
     const deltaKcal=m&&currentVal.kcal?m.kcal-currentVal.kcal:null;
@@ -13023,6 +13032,34 @@ function cappedCookingLevel(userLevel,cap){
   const u=order.indexOf(userLevel);
   return u>=0&&u<order.indexOf(cap)?userLevel:cap;
 }
+// REQ-429: las comidas del usuario encabezan «Otra opción», con el mismo formato que los
+// platos del catálogo. Con un filtro de cocina activo solo entran las que se sabe que cumplen.
+const KNOWN_OPTIONS_MAX=8;
+function changeMealKnownOptions(ds,id,cookingCap){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,day=buildDay(ds),base=day.meals.find(m=>m.id===id);if(!base)return [];
+  const prefs=migrateProfilePrefs((profile&&profile.prefs)||{}),cv=mealValue(base,mealState(ds,id)),st=dayState(ds);
+  const {own,other}=knownMealOptions(ds,id,prefs,[cv.name]);
+  return [...own,...other].filter(meal=>{
+    if(!cookingCap)return true;
+    const dish=meal.dishSlug&&DB.dishes.find(d=>dishBlockKey(d)===meal.dishSlug);
+    return !!dish&&!!dish.cooking_level&&nd.dishAllowedForCookingLevel(dish,cookingCap);
+  }).slice(0,KNOWN_OPTIONS_MAX).map(meal=>{
+    const deltaKcal=Math.round(meal.kcal-(cv.kcal||0)),solv=nd.solveReplacement?nd.solveReplacement(id,deltaKcal,day.meals,st):null;
+    return {known:true,dish:{name:meal.nombre,...(meal.dishSlug?{slug:meal.dishSlug}:{})},
+      macros:{kcal:meal.kcal,p:meal.proteina_g,c:meal.carbohidratos_g,f:meal.grasa_g},ingredients:meal.ingredientes,portion:meal.portion,
+      deltaKcal,deltaP:Math.round(meal.proteina_g-(cv.p||0)),rebalanceNeeded:solv&&solv.rebalanceNeeded,futureMeals:solv&&solv.futureMeals};
+  });
+}
+// Lista inicial: primero las comidas del usuario y después el catálogo, sin repetir platos.
+function changeMealInitialPool(ds,id,cookingCap){
+  const known=changeMealKnownOptions(ds,id,cookingCap);
+  const pool=changeMealCandidatePool(ds,id,new Set(),12,cookingCap);
+  if(!known.length)return pool;
+  const names=new Set(known.map(r=>coachKey(r.dish.name)));
+  const rest=pool.ranked||pool.options.map(o=>({dish:dishByName(o.dishName)})).filter(r=>r.dish)
+    .map(r=>{const m=dishMacros(r.dish.id);return {...r,macros:m,deltaKcal:0,deltaP:0};});
+  return{ranked:[...known,...rest.filter(r=>!names.has(coachKey(r.dish.name))).slice(0,Math.max(4,12-known.length))],options:[]};
+}
 function changeMealCandidatePool(ds,id,excludeSlugs,limit,cookingCap){
   const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base)return{ranked:null,options:[]};
   const ms=mealState(ds,id);const cv=mealValue(base,ms);
@@ -13077,7 +13114,7 @@ function dishByCandidateName(name,candidates){
 function openChangeMeal(ds,id){
   const day=buildDay(ds);const base=day.meals.find(m=>m.id===id);if(!base)return;
   const ms=mealState(ds,id);const cv=mealValue(base,ms);
-  const pool=changeMealCandidatePool(ds,id,new Set(),12);
+  const pool=changeMealInitialPool(ds,id);
   window._changeMeal={ds,id,options:pool.options,reason:null,ranked:pool.ranked,seenSlugs:new Set()};
   const optsHtml=_buildChangeMealOpts(cv);
   modal(`<h3>${mealHasContent(cv)?"Cambiar":"Opciones"} — ${esc(base.slot)}</h3>
@@ -13112,8 +13149,11 @@ function _buildChangeMealOpts(cv){
       const dpStr=r.deltaP!==0?` P${r.deltaP>0?"+":""}${r.deltaP}`:"";
       const rebalInfo=r.rebalanceNeeded&&r.futureMeals&&r.futureMeals.length
         ?`<span class="muted small"> · ajusta ${r.futureMeals.length} comida${r.futureMeals.length>1?"s":""} futura${r.futureMeals.length>1?"s":""}</span>`:"";
-      const meta=`${r.macros.kcal} kcal${dkStr}${dpStr}${rebalInfo}`;
-      return `<button class="opt" onclick="applyChangeMeal(${i})">${esc(r.dish.name)}<div class="o-meta">${meta}</div></button>`;
+      const portion=CUSTOM_PORTION_LABELS[r.portion]?` · ${CUSTOM_PORTION_LABELS[r.portion]}`:"";
+      const meta=`${r.macros.kcal} kcal${dkStr}${dpStr}${portion}${rebalInfo}`;
+      // REQ-429: dos grupos solo cuando el usuario tiene comidas propias en la lista.
+      const title=!ranked[0].known?"":i===0?"Tus comidas":!r.known&&ranked[i-1].known?"Otras ideas":"";
+      return `${title?`<h4 class="section-h chg-group">${title}</h4>`:""}<button class="opt" onclick="applyChangeMeal(${i})">${esc(r.dish.name)}<div class="o-meta">${meta}</div></button>`;
     }).join("")||'<p class="muted small">No hay platos compatibles en la base para este espacio.</p>');
   }
   return mealAlternativeNoticeHtml(window._changeMeal.alternativeNotice)+(options.map((o,i)=>{
@@ -13212,7 +13252,7 @@ function toggleMotivoChip(reason){
   const cap=changeMealCookingCap(cm.ds,cm.id,cm.reason);
   if(cap||cm.cookingCap){
     cm.cookingCap=cap;
-    const pool=changeMealCandidatePool(cm.ds,cm.id,new Set(),12,cap);
+    const pool=changeMealInitialPool(cm.ds,cm.id,cap);
     cm.ranked=pool.ranked;cm.options=pool.options;cm.seenSlugs=new Set();
     const opts=document.getElementById("chg-opts");
     if(opts){
@@ -13229,10 +13269,12 @@ function applyChangeMeal(i){
   const prevKcal=mealValue(base||{},ms).kcal||0;
   // Determinar comida nueva: usar candidato rankeado si existe, si no el listado simple
   const ranked_item=ranked&&ranked[i];
-  const o=ranked_item?{name:ranked_item.dish.name,dishName:ranked_item.dish.name}:options[i];
+  // Una comida propia no está en el catálogo: sin dishName conserva los valores del usuario.
+  const o=ranked_item?{name:ranked_item.dish.name,dishName:dishByName(ranked_item.dish.name)?ranked_item.dish.name:null}:options[i];
   if(!o)return;
   const newOvr={name:o.name,dishName:o.dishName||null,gen:true,userSet:true};
   if(reason)newOvr.contingencyReason=reason;
+  if(ranked_item&&ranked_item.dish.slug&&dishByName(o.name))newOvr.dishSlug=ranked_item.dish.slug;
   if(ranked_item&&ranked_item.macros){
     newOvr.kcal=ranked_item.macros.kcal;
     newOvr.p=ranked_item.macros.p;
@@ -13255,6 +13297,11 @@ function applyChangeMeal(i){
   if(ranked_item&&ranked_item.rebalanceNeeded&&ranked_item.futureMeals&&ranked_item.futureMeals.length&&nd&&nd.rebalanceFutureMeals){
     const prefs=migrateProfilePrefs((profile&&profile.prefs)||{});
     const target=effectiveDayTarget();
+    // Una comida futura que no es del catálogo no se puede recalcular: se queda como está.
+    ranked_item.futureMeals=ranked_item.futureMeals.filter(fm=>{
+      const m=day.meals.find(x=>x.id===fm.id),entry=m&&mealEntryForFinalize(m,mealState(ds,fm.id));
+      return entry&&(!entry.nombre||nd.findDishForMeal(entry,DB));
+    });
     const futureIds=new Set(ranked_item.futureMeals.map(fm=>fm.id));
     const futureCurrent=new Map(ranked_item.futureMeals.map(fm=>{
       const m=day.meals.find(x=>x.id===fm.id);
@@ -13266,7 +13313,7 @@ function applyChangeMeal(i){
     ];
     const futureProposal=[...futureCurrent.values()];
     const finalized=nd.finalizeNutritionDay&&DB.loaded
-      ?finalizeDayWithGate(ds,day,target,prefs,futureProposal,{lockedMeals,keepPaused:true})
+      ?finalizeDayWithGate(ds,day,target,prefs,futureProposal,{lockedMeals,keepPaused:true,ignoreHabits:true})
       :null;
     if(finalized&&Array.isArray(finalized.comidas)){
       ranked_item.futureMeals.forEach(fm=>{
@@ -14349,9 +14396,23 @@ function logIntentHtml(){
     <div class="field" style="margin:4px 0 2px"><label for="f_date">Día</label><input id="f_date" type="date" min="${START}" max="${END}" value="${e.ds}" onchange="setEditorDate(this.value)"></div>
     <label class="intent-opt"><input type="radio" name="f_intent" value="extra" ${e.intent==="extra"?"checked":""} onchange="setEditorIntent('extra')"> Extra (se suma al día)</label>
     <label class="intent-opt"><input type="radio" name="f_intent" value="replace" ${e.intent==="replace"?"checked":""} onchange="setEditorIntent('replace')"> En lugar de una comida del plan</label>
+    <div id="f_extraBox" ${e.intent==="replace"?"hidden":""}>${extraMealTypeHtml(e)}</div>
     <div id="f_replaceBox" ${e.intent==="replace"?"":"hidden"}>${replaceTargetHtml()}</div>
     <div id="f_impact" class="muted small" aria-live="polite"></div>
   </fieldset>`;
+}
+// REQ-429: a qué comida pertenece un extra. Sin esto el menú no sabía si era un desayuno
+// o una cena y no podía volver a sugerirlo. Se propone la más cercana a la hora actual.
+const EXTRA_MEAL_TYPES=[["desayuno","Desayuno"],["almuerzo","Almuerzo"],["cena","Cena"],["snack","Snack"]];
+function defaultExtraMealType(ds){
+  if(ds!==todayStr())return "";
+  const h=new Date().getHours()+new Date().getMinutes()/60;
+  return h>=5&&h<10.5?"desayuno":h>=12&&h<16?"almuerzo":h>=19&&h<23?"cena":"snack";
+}
+function extraMealTypeHtml(e){
+  const type=e.mealType!=null?e.mealType:defaultExtraMealType(e.ds);
+  return `<div class="field" style="margin:8px 0 0"><label for="f_mealType">¿Qué comida es?</label>
+    <select id="f_mealType" onchange="window._editor.mealType=this.value"><option value="">Sin indicar</option>${EXTRA_MEAL_TYPES.map(([id,label])=>`<option value="${id}" ${id===type?"selected":""}>${label}</option>`).join("")}</select></div>`;
 }
 function replaceTargetHtml(){
   const e=window._editor;const day=buildDay(e.ds);
@@ -14369,12 +14430,14 @@ function setEditorIntent(intent){
   const e=window._editor;if(!e)return;
   e.intent=intent==="replace"?"replace":"extra";
   const box=$("#f_replaceBox");if(box)box.hidden=e.intent!=="replace";
+  const extra=$("#f_extraBox");if(extra)extra.hidden=e.intent==="replace";
   renderEditorImpact();
 }
 function setEditorDate(ds){
   const e=window._editor;if(!e||!ds||ds<START||ds>END){const el=$("#f_date");if(el&&e)el.value=e.ds;return;}
   e.ds=ds;e.target=null;e.eaten=null;
   const box=$("#f_replaceBox");if(box)box.innerHTML=replaceTargetHtml();
+  const extra=$("#f_extraBox");if(extra)extra.innerHTML=extraMealTypeHtml(e);
   renderEditorImpact();
 }
 function setReplaceTarget(id){const e=window._editor;if(!e)return;e.target=id||null;renderEditorImpact();}
@@ -14526,7 +14589,7 @@ function editorSheet(title,pre){
     ${quickPicksHtml(e0&&e0.initialTab)}
     <div id="f_components" class="components" hidden></div>
     ${e0&&e0.kind==="meal"&&!(e0.components&&e0.components.length)&&recipeComponentsFor(e0.ds,e0.id)?`<button class="btn btn-sm" id="f_loadRecipe" style="margin-top:8px" onclick="loadRecipeComponents()">Ajustar ingredientes de la receta</button>`:""}
-    ${e0&&e0.kind==="extra"&&e0.extraIdx==null?logIntentHtml():""}
+    ${e0&&e0.kind==="extra"&&e0.extraIdx==null?logIntentHtml():e0&&e0.kind==="extra"?extraMealTypeHtml(Object.assign(e0,{mealType:pre.slot_id||""})):""}
     <details id="f_manual" class="editor-manual"${manualOpen?" open":""}>
     <summary>Ingresar o ajustar a mano</summary>
     <div class="field"><label for="f_name">Descripción</label>
@@ -14601,7 +14664,7 @@ function saveEditor(){
     return;
   }
   if(e.kind==="meal"){const ms=mealState(e.ds,e.id);delete ms.menuUnavailable;ms.ovr=keepSuggestedMeal(ms.ovr,Object.assign({name:v.name,kcal:v.kcal,p:v.p,c:v.c,f:v.f,userSet:true},portion!==1?{portion}:{},v.macrosUnknown?{macrosUnknown:true}:{},meta?{nutritionMeta:meta}:{},components.length?{components}:{}));}
-  else if(e.kind==="extra"){const d=dayState(e.ds);if(e.extraIdx!=null){const x=Object.assign(d.extras[e.extraIdx],v);if(portion===1)delete x.portion;if(!v.macrosUnknown)delete x.macrosUnknown;if(!components.length)delete x.components;}else d.extras.push(Object.assign({done:true,oid:nextExtraOid(d)},v));}
+  else if(e.kind==="extra"){const d=dayState(e.ds);if(e.extraIdx!=null){const x=Object.assign(d.extras[e.extraIdx],v);const type=($("#f_mealType")||{}).value;if(type)x.slot_id=type;else delete x.slot_id;if(portion===1)delete x.portion;if(!v.macrosUnknown)delete x.macrosUnknown;if(!components.length)delete x.components;}else {const type=($("#f_mealType")||{}).value;d.extras.push(Object.assign({done:true,oid:nextExtraOid(d)},v,type?{slot_id:type}:{}));}}
   commitDay(e.ds);closeModal();render();toast("Guardado");
 }
 
@@ -14708,7 +14771,7 @@ function coachHardRestrictions(){
 // Bump a 11 — referencia de platos rotada por usuario y regla de variedad de cocina.
 // REQ-254: bump a 12 — el prompt incluye el nivel de cocina y los platos se filtran por cooking_level.
 // REQ-360: hábitos; REQ-377: variedad; REQ-378: consejos simples en conversación.
-const COACH_PROMPT_VERSION=17;
+const COACH_PROMPT_VERSION=18;
 function coachCompatibilityContext(action){
   const p=migrateProfilePrefs((profile&&profile.prefs)||{});
   const target=effectiveDayTarget(p);
@@ -14724,7 +14787,8 @@ function coachCompatibilityContext(action){
       preferredCuisines:p.preferredCuisines||[],dislikedIngredients:p.dislikedIngredients||"",
       blockedDishes:(Array.isArray(p.blockedDishes)?p.blockedDishes:[]).map(b=>b&&b.key).sort(),
       // REQ-360: un hábito nuevo o distinto no debe reutilizar un menú preparado sin él.
-      habitualMeals:Object.entries(habitualMealsForGeneration().bySlot||{}).map(([slot,h])=>slot+":"+(h.dishSlug||coachKey(h.nombre))).sort(),
+      habitualMeals:[...Object.entries(habitualMealsForGeneration().bySlot||{}),...Object.entries(knownMealsFromLog()).flatMap(([type,meals])=>meals.map(meal=>[type,meal]))]
+        .map(([slot,h])=>slot+":"+(h.dishSlug||coachKey(h.nombre))).sort(),
       pausedMeals:Object.entries(pausedMealsForGeneration()).map(([slot,keys])=>slot+":"+keys.join(",")).sort(),
     },
     training:{
@@ -14906,22 +14970,34 @@ function habitualMealSlug(b,ms,v){
 function componentLinesForHabits(components){
   return normalizeComponents(components).map(line=>({nombre:line.name,grams:line.unit==="portion"?0:line.amount,base:line.unit==="portion"?null:line.base}));
 }
-function habitualMealsHistory(windowDays){
+// El nombre automático lleva gramos («Avena 80 g»). Para reconocer la comida otro día, o
+// servirla con otra porción, se usan solo los alimentos («Avena + Pollo»).
+function loggedMealName(name,components){
+  const lines=normalizeComponents(components);
+  return lines.length&&name===componentsName(lines)?lines.map(line=>line.name).join(" + "):name;
+}
+function habitualMealsHistory(windowDays,{from=1,extras=false}={}){
   const today=todayStr(),rows=[];
-  for(let i=1;i<=windowDays;i++){
+  for(let i=from;i<=windowDays;i++){
     const ds=addDays(today,-i),st=S.days&&S.days[ds];
-    if(!st||!st.meals||!Object.values(st.meals).some(m=>m&&(m.done||m.skipped||m.ovr&&m.ovr.userSet)))continue;
+    const eatenExtras=extras&&st?(st.extras||[]).filter(e=>e&&e.done&&e.name&&mealHasContent(e)):[];
+    if(!st||!eatenExtras.length&&!Object.values(st.meals||{}).some(m=>m&&(m.done||m.skipped||m.ovr&&m.ovr.userSet)))continue;
     try{
       const day=buildDay(ds),meals=[],missed=[],chosen=[];
       day.meals.forEach(b=>{
-        const ms=st.meals[b.id];if(!ms)return;
+        const ms=(st.meals||{})[b.id];if(!ms)return;
         const v=mealValue(b,ms),userSet=!!(ms.ovr&&ms.ovr.userSet),suggested=suggestedMealOf(b,ms);
         const replaced=userSet&&!!v.name&&!!suggested&&coachKey(suggested.name)!==coachKey(v.name);
         if(suggested&&(replaced||ms.skipped&&!userSet))missed.push({slot_id:b.id,nombre:suggested.name,dishSlug:suggested.dishSlug});
-        if(userSet&&v.name&&!ms.skipped)chosen.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v)});
+        const label=loggedMealName(v.name,ms.ovr&&ms.ovr.components);
+        if(userSet&&v.name&&!ms.skipped)chosen.push({slot_id:b.id,nombre:label,dishSlug:habitualMealSlug(b,ms,v)});
         if(!ms.done||!mealHasContent(v)||!v.name)return;
         const own=ms.ovr&&normalizeComponents(ms.ovr.components).length?componentLinesForHabits(ms.ovr.components):[];
-        meals.push({slot_id:b.id,nombre:v.name,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own,...(replaced?{replaced:true}:{})});
+        meals.push({slot_id:b.id,nombre:label,dishSlug:habitualMealSlug(b,ms,v),kcal:v.kcal,p:v.p,c:v.c,f:v.f,ingredientes:own,...(replaced?{replaced:true}:{})});
+      });
+      // REQ-429: un extra cuenta en la comida que el usuario indicó; sin indicarla queda aparte.
+      eatenExtras.forEach(e=>{
+        meals.push({slot_id:e.slot_id||"extra",nombre:loggedMealName(e.name,e.components),dishSlug:habitualMealSlug({},null,e),kcal:+e.kcal||0,p:+e.p||0,c:+e.c||0,f:+e.f||0,ingredientes:componentLinesForHabits(e.components)});
       });
       if(meals.length||missed.length||chosen.length)rows.push({date:ds,meals,missed,chosen,totals:dayTotals(ds).t,target:day.target});
     }catch(_){/* un día ilegible no impide aprender del resto */}
@@ -14934,7 +15010,7 @@ function upcomingChosenMeals(){
   for(let i=0;i<14;i++){
     const ds=addDays(today,i),st=S.days&&S.days[ds];
     const chosen=Object.entries((st&&st.meals)||{}).filter(([,ms])=>ms&&!ms.skipped&&ms.ovr&&ms.ovr.userSet&&ms.ovr.name)
-      .map(([slot,ms])=>({slot_id:slot,nombre:ms.ovr.name,dishSlug:habitualMealSlug({},ms,ms.ovr)}));
+      .map(([slot,ms])=>({slot_id:slot,nombre:loggedMealName(ms.ovr.name,ms.ovr.components),dishSlug:habitualMealSlug({},ms,ms.ovr)}));
     if(chosen.length)rows.push({date:ds,chosen});
   }
   return rows;
@@ -14999,21 +15075,39 @@ function learnedMealsFromLog(){
   _habitCache={key,value};
   return value;
 }
-// Hábitos aplicables a una generación: se omiten las franjas cuyo plato ya no es
-// válido para el perfil (restricción nueva, plato bloqueado o descartado en la sesión).
-function habitualBySlotForPrefs(prefs){
-  const learned=habitualMealsForGeneration();
-  if(!learned.ready)return null;
-  const nd=window.FITBUD_NUTRITION_DOMAIN,out={};
-  Object.entries(learned.bySlot).forEach(([slot,h])=>{
-    if(nd&&nd.mealPreferenceConflict&&nd.mealPreferenceConflict({nombre:h.nombre,dishSlug:h.dishSlug},prefs,DB))return;
-    out[slot]=h;
+// REQ-429: todo lo registrado en los últimos 90 días (hoy incluido), por tipo de comida.
+// Basta una vez. El menú y «Otra opción» parten de aquí antes que del catálogo.
+let _knownCache={key:"",value:null},_knownTurn=-1;
+function knownMealsFromLog(){
+  const nd=window.FITBUD_NUTRITION_DOMAIN;
+  if(!nd||!nd.knownMealsFromHistory||!S||!S.days)return {};
+  const today=todayStr(),sig=[];
+  for(let i=0;i<=nd.KNOWN_MEALS_DAYS;i++){const st=S.days[addDays(today,-i)];if(st)sig.push(stableJson([st.meals||{},st.extras||[]]));}
+  const paused=pausedMealsForGeneration();
+  const key=[uid()||"",today,DB.loaded?(DB.dishes||[]).length:0,stableJson(paused),hashText(sig.join("|"))].join(":");
+  if(_knownCache.key!==key||!_knownCache.value)
+    _knownCache={key,value:nd.knownMealsFromHistory(habitualMealsHistory(nd.KNOWN_MEALS_DAYS,{from:0,extras:true}),{paused})};
+  return _knownCache.value;
+}
+// Qué comida del usuario toca en cada franja de esa fecha: {franja: comida} o null. Se
+// omite lo que ya no es válido para el perfil (restricción nueva, plato bloqueado o
+// descartado en la sesión) y lo que ya está en el día (taken).
+function habitualBySlotForPrefs(prefs,ds,{taken=[],slots}={}){
+  const nd=window.FITBUD_NUTRITION_DOMAIN;
+  if(!nd||!nd.knownMealsForDate)return null;
+  const date=ds||todayStr();
+  const out=nd.knownMealsForDate(knownMealsFromLog(),{
+    date,taken,turn:_knownTurn,
+    slots:slots||buildDay(date).meals.map(m=>m.id),
+    habits:habitualMealsForGeneration().bySlot||{},
+    allow:(meal,slot)=>!!nd.knownMealMode(meal,slot,prefs,DB),
   });
   return Object.keys(out).length?out:null;
 }
+// Todo lo conocido, para no tratarlo como «comida a no repetir».
 function habitualMealNames(prefs){
-  const h=habitualBySlotForPrefs(prefs);
-  return new Set(h?Object.values(h).map(x=>coachKey(x.nombre)).filter(Boolean):[]);
+  const names=[...Object.values(habitualMealsForGeneration().bySlot||{}),...Object.values(knownMealsFromLog()).flat()];
+  return new Set(names.filter(m=>!window.FITBUD_NUTRITION_DOMAIN.mealPreferenceConflict(m,prefs,DB)).map(m=>coachKey(m.nombre)).filter(Boolean));
 }
 // Formato de comida que espera finalizeNutritionDay() en lockedMeals/proposal,
 // a partir del valor efectivo actual de una comida (base + override si existe).
@@ -15043,24 +15137,19 @@ function lockedMealsForDay(ds,day){
 // determinista) pasa por finalizeNutritionDay() antes de mostrarse/aplicarse.
 // No activa el rechazo estricto del contrato: el "ok" visible sigue dependiendo
 // de que cada slot del día haya quedado cubierto, no de DIET_CONTRACT.
-// REQ-407: la comida propia habitual de una franja (sin plato del catálogo) entra
+// REQ-407: la comida del usuario que el catálogo no puede servir en esa franja entra
 // como comida fija, con la porción ajustada a la meta de la franja; el cierre
 // del día cuadra el resto. No toca el catálogo compartido.
-function customHabitLockedMeals(ds,day,target,prefs,locked){
+function customHabitLockedMeals(ds,day,target,prefs,habits){
   const nd=window.FITBUD_NUTRITION_DOMAIN;
-  if(!nd||!nd.customHabitMeal)return [];
-  const habits=habitualBySlotForPrefs(prefs);if(!habits)return [];
-  const taken=new Set((locked||[]).map(meal=>meal.slot_id));
+  if(!nd||!nd.serveKnownMeal||!habits)return [];
+  const targets=knownSlotTargets(ds,day,target,prefs);
+  return (day.meals||[]).filter(m=>habits[m.id]&&nd.knownMealMode(habits[m.id],m.id,prefs,DB)==="fixed")
+    .map(m=>nd.serveKnownMeal(habits[m.id],m.id,targets.get(m.id),prefs,DB)).filter(Boolean);
+}
+function knownSlotTargets(ds,day,target,prefs){
   const workout=plannedWorkoutId(ds,null);
-  const targets=nutritionSlotTargetsForDay(day,target,prefs,!!workout&&workout!=="descanso");
-  const out=[];
-  (day.meals||[]).forEach(m=>{
-    const h=habits[m.id];
-    if(!h||h.dishSlug||taken.has(m.id))return;
-    const meal=nd.customHabitMeal(h,m.id,(targets.find(t=>t.id===m.id)||{}).target);
-    if(meal)out.push(meal);
-  });
-  return out;
+  return new Map(nutritionSlotTargetsForDay(day,target,prefs,!!workout&&workout!=="descanso").map(t=>[t.id,t.target]));
 }
 function finalizeDayWithGate(ds,day,target,prefs,proposalComidas,extra){
   const nd=window.FITBUD_NUTRITION_DOMAIN;
@@ -15068,18 +15157,25 @@ function finalizeDayWithGate(ds,day,target,prefs,proposalComidas,extra){
   const opts=extra||{};
   const locked=opts.lockedMeals||lockedMealsForDay(ds,day);
   const withHabits=!opts.ignoreHabits&&ds>=todayStr();
+  const lockedSlots=new Set(locked.map(meal=>meal.slot_id));
+  const habits=withHabits?habitualBySlotForPrefs(prefs,ds,{
+    slots:day.meals.map(m=>m.id).filter(id=>!lockedSlots.has(id)),
+    taken:[...locked.flatMap(meal=>[meal.dishSlug,meal.nombre]),...(opts.avoidMeals||[])],
+  }):null;
   const ctx={
     prefs,dayTarget:target,catalog:DB,
     slots:day.meals.map(m=>({id:m.id,slot:m.slot,time:m.time})),
     proposal:proposalComidas||[],
-    lockedMeals:withHabits?[...locked,...customHabitLockedMeals(ds,day,target,prefs,locked)]:locked,
+    lockedMeals:habits?[...locked,...customHabitLockedMeals(ds,day,target,prefs,habits)]:locked,
+    // REQ-429: a un día armado con lo que come el usuario no se le suma un plato ajeno.
+    noComplement:!!habits,
     date:ds,
     varietySeed:uid()||"",
     workoutContext:opts.workoutContext,
     prevDayUsed:opts.prevDayUsed||recentDishSlugs(ds,1),
     recentUsed:opts.recentUsed||recentDishSlugs(ds,3),
     // REQ-360/412: los días futuros repiten lo que el usuario come en cada franja y evitan lo que no cumple.
-    habitualBySlot:withHabits?habitualBySlotForPrefs(prefs):null,
+    habitualBySlot:habits,
     pausedBySlot:ds>=todayStr()&&!opts.keepPaused?pausedMealsForGeneration():null,
   };
   return nd.finalizeNutritionDay(ctx);
@@ -16021,11 +16117,17 @@ async function generateOneDay(ds,coachRequest){
   const dishList=slotDishReferenceLines(slotTargets,prefs,ds);
   // REQ-360/412: lo que el usuario come de verdad en cada franja se
   // pide como base del menú, y deja de figurar entre las comidas a no repetir.
-  const habits=habitualBySlotForPrefs(prefs);
-  const habitNames=new Set(habits?Object.values(habits).map(h=>coachKey(h.nombre)):[]);
+  const habits=habitualBySlotForPrefs(prefs,ds,{taken:lockedMealsForDay(ds,day).flatMap(meal=>[meal.dishSlug,meal.nombre])});
+  // REQ-429: si el día se llena con lo que el usuario ya come, no hace falta pedir ideas.
+  const locked=lockedMealsForDay(ds,day),pendingSlots=day.meals.filter(m=>!locked.some(meal=>meal.slot_id===m.id));
+  if(habits&&pendingSlots.length&&pendingSlots.every(m=>habits[m.id])&&!intakeAdjustments().length){
+    const own=finalizeDayWithGate(ds,day,target,prefs,[],{workoutContext:{isTrainingDay}});
+    if(own&&finalizedDayIsComplete(day,own))return {day,target,reused:false,res:{ok:true,issues:[],warns:[],explicacion:"Armamos el día con comidas que ya registraste.",comidas:own.comidas,totals:own.totals,contract:own.contract}};
+  }
+  const habitNames=habitualMealNames(prefs);
   const recent=[...recentMealNames(ds,5),...((coachRequest&&coachRequest.draftDays)||[]).flatMap(d=>(d.comidas||[]).map(c=>c.nombre))].filter(n=>!habitNames.has(coachKey(n)));
   const habitList=habits?Object.entries(habits).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,h])=>`${slot}: ${h.nombre}`):[];
-  const habitLine=habitList.length?`\nComidas habituales del usuario ${intakeFirstMenuActive()?(nutritionIntakeState().source==="history"?"en sus últimos días registrados":"en sus primeros días registrados"):"en las últimas semanas"} (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
+  const habitLine=habitList.length?`\nComidas que el usuario ya registró (repítelas en su franja, con el mismo nombre, y ajusta solo los gramos): ${habitList.join(" | ")}.`:"";
   const pausedList=Object.entries(pausedMealNames()).filter(([slot])=>day.meals.some(m=>m.id===slot)).map(([slot,names])=>`${slot}: ${names.join(", ")}`);
   const pausedLine=pausedList.length?`\nNo sugieras estos platos en su franja, el usuario los salta o los cambia: ${pausedList.join(" | ")}.`:"";
   const lp=(profile&&profile.prefs&&profile.prefs.learnedPatterns)||null;
@@ -16167,7 +16269,8 @@ function weekDraftVariety(ds,daysData,previous){
       if(previous===d||d.ds===addDays(ds,-1))prevDayUsed.add(slug);
     });
   });
-  return{recentUsed,prevDayUsed,recentMealNames:mealNames,ignoreHabits:!!previous};
+  // REQ-429: al pedir otro día, siguen mandando las comidas del usuario, pero no las que ya estaban.
+  return{recentUsed,prevDayUsed,recentMealNames:mealNames,avoidMeals:previous?(previous.comidas||[]).flatMap(c=>[c.dishSlug,c.nombre]):[]};
 }
 function variedWeekDraftDay(ds,comidas,daysData,previous){
   const day=buildDay(ds),target=effectiveDayTarget();
@@ -16191,7 +16294,7 @@ function generateDeterministicWeek(w,days){
   const target=effectiveDayTarget();
   const prefs=migrateProfilePrefs((profile&&profile.prefs)||{});
   const history=weekDraftVariety(days[0],window._genWeek&&window._genWeek.daysData);
-  const result=nd.planNutritionWeek({prefs,dayTarget:target,catalog:DB,numDays:days.length,startDate:days[0],varietySeed:uid()||"",habitualBySlot:habitualBySlotForPrefs(prefs),pausedBySlot:pausedMealsForGeneration(),recentUsed:history.recentUsed});
+  const result=nd.planNutritionWeek({prefs,dayTarget:target,catalog:DB,numDays:days.length,startDate:days[0],varietySeed:uid()||"",habitualByDay:days.map(ds=>habitualBySlotForPrefs(prefs,ds)),pausedBySlot:pausedMealsForGeneration(),recentUsed:history.recentUsed});
   if(!result||!result.days||!result.days.length)return null;
   // Mapear días del plan a fechas reales de la semana y cerrar cada día por
   // finalizeNutritionDay() (REQ-138) para aplicar el cierre global de macros.
@@ -16225,6 +16328,7 @@ async function aiGenerateWeek(){
   const days=weekPendingDays(allDays);
   const skipped=allDays.length-days.length;
   if(!days.length){toast(skipped?`Los ${allDays.length} días de esta semana ya están registrados.`:"Esta semana está fuera del plan");return;}
+  _knownTurn++; // cada semana pedida en la sesión trae otra combinación de sus comidas
   // Fallback determinista cuando el coach no está disponible
   if(!aiAvailable()||!hasEntitlement()){
     const det=generateDeterministicWeek(w,days);
@@ -16285,12 +16389,12 @@ function deterministicWeekFromModal(){
   if(!draft.daysData.length){toast("No pudimos preparar tu semana ahora. Inténtalo otra vez en unos minutos.");closeModal();return;}
   const el=$("#genwOut");if(el)el.innerHTML=genWeekReviewHtml();
 }
-// REQ-360: marca en el borrador la comida que se repite porque el usuario la come en los días que cumple su meta.
+// REQ-360/429: marca en el borrador la comida que sale de lo que el usuario registró.
 const CUSTOM_PORTION_LABELS={0.5:"media porción",0.75:"¾ de tu porción",1.25:"tu porción y ¼",1.5:"porción y media"};
 function habitMealTag(c){
   if(!c||!c.habit)return "";
   const portion=c.custom&&CUSTOM_PORTION_LABELS[c.portion]?` · ${CUSTOM_PORTION_LABELS[c.portion]}`:"";
-  return ` <span class="muted small" data-habit="1">· Lo que sueles comer${portion}</span>`;
+  return ` <span class="muted small" data-habit="1">· De tus comidas${portion}</span>`;
 }
 function genReviewHtml(res,target){
   const t=res.totals||{kcal:0,p:0,c:0,f:0};
@@ -16569,9 +16673,41 @@ async function regenerateDayInWeekDraft(index){
     </div>`;}
   finally{endCoachAction(actionKey);}
 }
+// REQ-429: «Otra opción» ofrece primero otra comida del usuario para esa franja, sin
+// gastar cambios de opciones. Devuelve false cuando ya no le queda ninguna.
+function swapDraftMealForKnown(draft,slotId){
+  const at=draft.comidas.findIndex(c=>c.slot_id===slotId),current=draft.comidas[at];if(at<0)return false;
+  const prefs=prefsWithSessionRejections(migrateProfilePrefs((profile&&profile.prefs)||{}),draft.ds);
+  const next=knownMealOptions(draft.ds,slotId,prefs,draft.comidas.map(c=>c.nombre)).own[0];
+  if(!next)return false;
+  rememberRejectedMeal(draft.ds,current.nombre);
+  draft.comidas=draft.comidas.map((c,i)=>i===at?next:c);
+  const day=buildDay(draft.ds),target=effectiveDayTarget(),totals=comidasMacroTotals(draft.comidas);
+  const out=$("#genOut");if(out)out.innerHTML=genReviewHtml({ok:true,issues:[],warns:[],explicacion:"",comidas:draft.comidas,totals},target);
+  return true;
+}
+// Comidas del usuario servibles en una franja con su porción ajustada. `own` son las de
+// ese tipo de comida; `other`, extras sin clasificar y almuerzos para la cena (y al revés).
+function knownMealOptions(ds,slotId,prefs,excludeNames){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,out={own:[],other:[]};
+  if(!nd||!nd.serveKnownMeal||!DB.loaded)return out;
+  const known=knownMealsFromLog(),type=nd.mealTypeForSlot(slotId);
+  const target=knownSlotTargets(ds,buildDay(ds),effectiveDayTarget(),prefs).get(slotId);if(!target)return out;
+  const seen=new Set((excludeNames||[]).map(coachKey));
+  const add=(list,meals,fits)=>(meals||[]).forEach(meal=>{
+    if(seen.has(coachKey(meal.nombre))||fits&&!fits(meal))return;
+    const served=nd.serveKnownMeal(meal,slotId,target,prefs,DB);if(!served)return;
+    seen.add(coachKey(meal.nombre));list.push(served);
+  });
+  add(out.own,known[type]);
+  if(type==="almuerzo"||type==="cena")add(out.other,known[type==="almuerzo"?"cena":"almuerzo"]);
+  add(out.other,known.other,meal=>meal.values&&meal.values.kcal>=target.kcal*0.4&&meal.values.kcal<=target.kcal*2);
+  return out;
+}
 // Regenera una sola comida del borrador del día sin afectar las demás.
 async function regenerateGenMeal(slotId){
   const draft=window._genDay;if(!draft)return;
+  if(swapDraftMealForKnown(draft,slotId))return;
   const actionKey="diet_meal_"+slotId;
   const requestId=beginCoachAction(actionKey);if(!requestId)return;
   if(!consumeMealOptionReroll()){

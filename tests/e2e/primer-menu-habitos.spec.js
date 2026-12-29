@@ -65,10 +65,15 @@ for (const [width, offlineCoach] of [[320, true], [390, false], [1280, true]]) t
   const week = await prepareWeek(page);
   expect(week.length).toBeGreaterThan(0);
   expect(new Set(week.map((d) => d.desayuno && d.desayuno.nombre))).toEqual(new Set(["Avena con palta"]));
-  await expect(page.locator("#genwOut")).toContainText("Lo que sueles comer");
+  await expect(page.locator("#genwOut")).toContainText("De tus comidas");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   if (offlineCoach) expect(prompts).toEqual([]);
-  else expect(prompts.find((p) => p.includes("primeros días registrados"))).toContain("desayuno: Avena con palta");
+  else {
+    // La cena no tiene registros: ese día se pide, con lo registrado como base y fuera de «a no repetir».
+    const dayPrompt = prompts.find((p) => p.includes("Comidas que el usuario ya registró"));
+    expect(dayPrompt).toContain("desayuno: Avena con palta");
+    if (dayPrompt.includes("NO repetir:")) expect(dayPrompt.split("NO repetir:")[1].split("\\n")[0]).not.toContain("Avena con palta");
+  }
 
   // Aplicado el primer menú, vuelve a mandar REQ-360.
   await page.locator('#genwOut button[onclick="applyWeekPlan()"]').click();
@@ -94,7 +99,8 @@ test("los cambios aceptados se ven en el menú", async ({ page, context }) => {
 
 test("un plato vetado no vuelve aunque lo comieras", async ({ page, context }) => {
   const { errors } = await boot(page, context, { intake: done(), prefs: { dislikedIngredients: "palta" } });
-  expect(await page.evaluate(() => (habitualBySlotForPrefs(migrateProfilePrefs(profile.prefs)) || {}).desayuno)).toBeFalsy();
+  // REQ-429: en su lugar entra el otro desayuno que registró.
+  expect(await page.evaluate(() => habitualBySlotForPrefs(migrateProfilePrefs(profile.prefs)).desayuno.nombre)).toBe("Yogur con plátano");
   const week = await prepareWeek(page);
   expect(week.map((d) => d.desayuno && d.desayuno.nombre)).not.toContain("Avena con palta");
   expect(errors).toEqual([]);
@@ -126,7 +132,7 @@ for (const [width, offlineCoach] of [[320, true], [390, false]]) test(`REQ-407: 
     expect([0.5, 0.75, 1, 1.25, 1.5]).toContain(lunch.portion);
     expect(lunch.kcal).toBe(Math.round(650 * lunch.portion));
   }
-  await expect(page.locator("#genwOut")).toContainText("Lo que sueles comer");
+  await expect(page.locator("#genwOut")).toContainText("De tus comidas");
   // No entra al catálogo compartido.
   expect(calls.filter((c) => /dishes|dish_ingredients|ingredients/.test(c.table) && c.method !== "GET")).toEqual([]);
   expect(errors).toEqual([]);
@@ -137,7 +143,7 @@ test("REQ-407: tras «No me gusta» deja de sugerirse", async ({ page, context }
   await prepareWeek(page);
   // «No me gusta» sobre la comida del borrador (mismo camino que el botón de la revisión).
   await page.evaluate(async () => { const c = window._genWeek.daysData[0].comidas.find((x) => x.slot_id === "almuerzo"); await blockDishFromProfile(c.nombre, null); });
-  await expect.poll(() => page.evaluate(() => (habitualBySlotForPrefs(migrateProfilePrefs(profile.prefs)) || {}).almuerzo)).toBeFalsy();
+  await expect.poll(() => page.evaluate(() => (habitualBySlotForPrefs(migrateProfilePrefs(profile.prefs)) || {}).almuerzo?.nombre)).toBe("Pollo con arroz y brócoli");
   await page.evaluate(() => closeModal());
   const week = await prepareWeek(page);
   expect(week.map((d) => d.almuerzo && d.almuerzo.nombre)).not.toContain("Arroz con pollo casero");

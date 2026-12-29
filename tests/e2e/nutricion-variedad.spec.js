@@ -15,15 +15,16 @@ for(const width of [390,1280])test(`semanas y regeneración consideran el borrad
   expect(new Set(before).size).toBe(before.length);
   // Explicitly requesting another day must also override learned habits.
   await page.evaluate(()=>{
-    const habits=Object.fromEntries(window._genWeek.daysData[0].comidas.map(c=>[c.slot_id,{dishSlug:c.dishSlug,nombre:c.nombre}]));
-    habitualBySlotForPrefs=()=>habits;
+    const nd=window.FITBUD_NUTRITION_DOMAIN,meals=window._genWeek.daysData[0].comidas;
+    const known=nd.knownMealsFromHistory([{date:addDays(todayStr(),-1),meals}]);
+    knownMealsFromLog=()=>known;
   });
   await overlay.getByRole('button',{name:'Cambiar comidas de este día'}).first().click();
   await expect.poll(()=>page.evaluate(()=>window._genWeek.daysData[0].comidas.map(c=>c.dishSlug).join('|'))).not.toBe(before[0]);
   // Force a reused response for every date: unsaved history must still produce
   // different days, and the explanation must stay in the review after rendering.
   await page.evaluate(async()=>{
-    habitualBySlotForPrefs=()=>null;
+    knownMealsFromLog=()=>({});
     const repeated=structuredClone(window._genWeek.daysData[0].comidas);
     aiAvailable=()=>true;hasEntitlement=()=>true;
     generateOneDay=async()=>({res:{ok:true,comidas:structuredClone(repeated)},reused:true});
