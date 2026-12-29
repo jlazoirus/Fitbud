@@ -97,6 +97,8 @@ Frases propias, ya usadas en la web:
 | Texto | Manrope |
 | Logo | Tres chevrones lima y "evolv" con la v en lima (`assets/og-image.png`) |
 
+**Piezas de redes (29 dic 2026):** títulos y texto van en Inter, con el mismo lima `#D6FF3A`. Manda `docs/redes/backlog-piezas.md`.
+
 El lima se usa poco y a propósito: una palabra, una línea, un dato. Las pantallas que aparecen en video son siempre de la app real.
 
 ---

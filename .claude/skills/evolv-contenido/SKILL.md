@@ -61,7 +61,7 @@ Música: `generate_audio` con `elevenlabs_music_v2_5`, instrumental (`force_inst
 2. `node scripts/social/overlay.cjs escenas.json` renderiza los textos y sale con error si algún bloque cae bajo la interfaz.
 3. `scripts/social/compose.sh salida.mp4 musica.mp3 11.75 "c1.mp4,c2.mp4" "o1.png@0-2.9,o2.png@2.9-5.85,o3.png@5.85-8.8,o4.png@8.8-11.75"`. Cortes limpios, sin fundidos (un fundido deja cuadros en blanco).
 
-Carruseles: láminas de 1080x1350, una idea por lámina, el mismo estilo (Inter, verde `#c8f04a`, texto blanco sobre oscuro).
+Carruseles: láminas de 1080x1350, una idea por lámina, el mismo estilo (Inter, lima de marca `#D6FF3A`, texto blanco sobre oscuro).
 
 ## 3. Revisión cuadro por cuadro (regla obligatoria, 9 dic 2026)
 

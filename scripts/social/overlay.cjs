@@ -21,10 +21,10 @@ const scenes = JSON.parse(fs.readFileSync(file, 'utf8'));
     const html = `<html><head><style>
     html,body{margin:0;background:${scrim};width:1080px;height:1920px;font-family:'Inter Display','Inter',sans-serif}
     .w{position:absolute;left:80px;right:180px;top:${s.top || 420}px}
-    .k{display:inline-block;font-size:34px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#111;background:#c8f04a;padding:10px 18px;border-radius:10px;margin-bottom:22px}
+    .k{display:inline-block;font-size:34px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#111;background:#D6FF3A;padding:10px 18px;border-radius:10px;margin-bottom:22px}
     .t{font-size:${s.size || 88}px;line-height:1.08;font-weight:800;color:#fff;text-shadow:0 4px 24px rgba(0,0,0,.75),0 1px 3px rgba(0,0,0,.9)}
     .s{margin-top:22px;font-size:46px;font-weight:600;color:#fff;opacity:.95;text-shadow:0 3px 16px rgba(0,0,0,.8)}
-    .logo{margin-top:40px;font-size:40px;font-weight:800;letter-spacing:.12em;color:#c8f04a;text-shadow:0 2px 10px rgba(0,0,0,.7)}
+    .logo{margin-top:40px;font-size:40px;font-weight:800;letter-spacing:.12em;color:#D6FF3A;text-shadow:0 2px 10px rgba(0,0,0,.7)}
     </style></head><body><div class="w">${s.k ? `<div class="k">${s.k}</div><br>` : ''}<div class="t">${s.t}</div>${s.s ? `<div class="s">${s.s}</div>` : ''}${s.logo ? '<div class="logo">⌃ EVOLV</div>' : ''}</div></body></html>`;
     await p.setContent(html);
     await p.waitForTimeout(150);
