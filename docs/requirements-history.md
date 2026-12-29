@@ -15323,3 +15323,25 @@ Solo se aprendía un plato por franja y con al menos 2 repeticiones en la mitad 
 Los extras anteriores no tienen tipo de comida; se puede indicar al editarlos. La app nativa aún no tiene Nutrición (NAT-32..35): recibe las funciones puras, no la pantalla.
 ### Verificación
 `scripts/validate-known-meals.mjs` y `tests/e2e/tus-comidas-primero.spec.js` (320/390/1280 px); se actualizaron `comidas-habituales`, `primer-menu-habitos` y `nutricion-variedad`.
+
+## REQ-430 - Nutrición: las sugerencias del catálogo son platos simples
+
+**Estado: implementado (2026-12-29).**
+
+### Origen
+Jonathan, 2026-12-29: «las opciones que ahora mismo está sugiriendo la aplicación son opciones como muy complejas».
+### Problema
+Con nivel «básico» el menú podía traer «Ensalada de lomo fino con rúcula y granada», «Bowl de calamar salteado con pasta de maíz» o «Porridge de trigo sarraceno y amaranto».
+### Causa raíz
+El catálogo creció para dar variedad (199 platos) y el motor elige por macros y novedad: cuanto más raro el plato, menos repetido. El nivel de cocina (REQ-254) mide técnica, no si los ingredientes son comunes.
+### Implementación
+`js/nutrition-domain.js`: `EVERYDAY_INGREDIENTS` (lista de alimentos comunes; todo lo demás es especial, también lo que se agregue luego), `dishEffort()` y `simpleDishes()`. Se aplican en `planDeterministicNutritionDay()` y `attemptContractComplement()`. El margen de rotación se amplía hasta 0,40 solo cuando hay menos de 7 platos comparables. `app/index.html`: `simplePromptDishes()`, `SIMPLE_MEAL_PROMPT` y el orden de «Otra opción».
+### Decisiones
+- No se borra nada del catálogo: lo elaborado sigue al final de «Otra opción» y en la búsqueda.
+- El tofu y similares son comunes para quien no come carne y especiales para quien sí.
+- «Me gusta cocinar» admite más tiempo de preparación, no ingredientes difíciles de conseguir.
+- Los nombres de jerga interna («refeed», «peri-entreno») también bajan.
+### Límites
+Comparado con la versión anterior en 12 perfiles simulados, tres semanas cada uno: igual o más variedad y kcal a menos de 1,5 % de la meta; la grasa se aleja más (8 a 15 % frente a 5 a 7 % en omnívoros). La lista de alimentos comunes está pensada para Perú.
+### Verificación
+`scripts/validate-simple-dishes.mjs` y `tests/e2e/platos-simples.spec.js` (320/390/1280 px).

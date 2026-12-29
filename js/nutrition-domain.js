@@ -563,6 +563,56 @@
   }
 
   // opts.cookingLevel permite relajar el nivel sin tocar las preferencias.
+  // ── REQ-430: platos de todos los días antes que platos elaborados ───────────
+  // Ingredientes que se consiguen en cualquier mercado. Todo lo demás (granada, setas
+  // shiitake, amaranto, calamar...) cuenta como especial, también lo que se agregue
+  // al catálogo más adelante.
+  const EVERYDAY_INGREDIENTS=new RegExp("^("+[
+    "avena","arroz_cocido","arroz_integral","quinua_cocida","pasta_integral","fideos_de_trigo","papa","camote","yuca","choclo","maiz_choclo","cancha",
+    "pan_de_molde","pan_integral$","pan_pita","wrap_integral","tortilla","galletas_de_arroz","cereal","granola",
+    "huevo_entero","claras","pechuga_de_pollo","pollo_deshilachado","pollo_rostizado","pollo_molido","pechuga_de_pavo","jamon_de_pavo","carne_de_res","chuleta_de_cerdo","lomo_de_cerdo",
+    "atun","sardinas","salmon","merluza","tilapia","trucha","camarones",
+    "lentejas","garbanzos_cocidos","frijoles","pallares","hummus",
+    "yogur_griego","queso_fresco","queso_cottage","queso_panela","mozzarella","parmesano","leche_descremada","leche_entera","leche_vegetal","leche_de_soya","leche_evaporada","proteina",
+    "verduras","brocoli","tomate","salsa_de_tomate","salsa_de_soya","cebolla","lechuga","pepino","zanahoria","espinaca","zapallo","zucchini","pimiento","champinones","repollo","coliflor","apio","palta","limon","cilantro","aji_amarillo","aceituna",
+    "platano","fruta","frutos","fresa","manzana","pera","naranja","mango","papaya","pina","sandia","melon","arandanos",
+    "aceite_de_oliva","aceite_de_canola","miel","mermelada","mantequilla_de_mani","mani","almendras","nueces","chia",
+  ].join("|")+")");
+  // Para quien no come carne, estas son su proteína habitual, no un ingrediente raro.
+  const PLANT_PROTEINS=/^(tofu|soya|yogur_de_soya|edamame|tempeh|seitan)/;
+  const JARGON_DISH=/refeed|peri_entreno|diet_break/;
+  const SIMPLE_EFFORT=1,SIMPLE_MIN_OPTIONS=12;
+  // Qué tan lejos está un plato de «lo preparo cualquier día»: 0 es lo más simple.
+  function dishEffort(dish,prefs,catalog,maps){
+    const index=maps||catalogMaps(catalog),lines=dishLines(dish,catalog,index);
+    const diet=Array.isArray(prefs&&prefs.diet)?prefs.diet:[],plant=diet.includes("vegano")||diet.includes("vegetariano");
+    const liked=likedTermsForProfile(prefs);
+    // Un ingrediente especial pesa más si casi ningún otro plato lo usa.
+    const special=lines.reduce((sum,line)=>{
+      const name=line.ingredient&&line.ingredient.name||line.nombre||"",key=solverKey(name);
+      if(!key||EVERYDAY_INGREDIENTS.test(key)||plant&&PLANT_PROTEINS.test(key)||liked.length&&foodTextViolatesTerms(name,liked))return sum;
+      const uses=(Array.isArray(catalog&&catalog.dishIng)?catalog.dishIng:[]).filter(row=>String(row.ingredient_id)===String(line.ingredient&&line.ingredient.id)).length;
+      return sum+(uses<=2?1.5:1);
+    },0);
+    const minutes=num(dish&&dish.prep_minutes)||({none:5,basic:15,cook:35})[dish&&dish.cooking_level]||15;
+    // Quien dijo que le gusta cocinar acepta más tiempo, no ingredientes difíciles de conseguir.
+    const slack=normalizedCookingLevel(prefs&&prefs.cookingLevel)==="cook"?20:0;
+    return special+Math.max(0,lines.length-4)*0.5+(minutes>25+slack?1:0)+(minutes>35+slack?1:0)+(JARGON_DISH.test(solverKey(dish&&dish.name))?1:0);
+  }
+  // Deja los platos simples de una franja. Si son pocos, suma los siguientes más
+  // simples hasta tener variedad para una semana. Los de una cocina que el usuario eligió, sus platos
+  // favoritos y los de `keep` siguen disponibles.
+  function simpleDishes(candidates,prefs,catalog,opts){
+    const list=Array.isArray(candidates)?candidates:[],min=opts&&opts.min||SIMPLE_MIN_OPTIONS;
+    if(list.length<=min)return list;
+    const maps=catalogMaps(catalog),keep=opts&&opts.keep,cuisines=preferredCuisineTags(prefs);
+    const rows=list.map(dish=>({dish,effort:dishEffort(dish,prefs,catalog,maps)}));
+    const cap=Math.max(SIMPLE_EFFORT-0.01,rows.map(row=>row.effort).sort((a,b)=>a-b)[min-1]);
+    const favorites=String(prefs&&prefs.preferredDishes||"").split(/[,;]/).map(solverKey).filter(Boolean);
+    return rows.filter(({dish,effort})=>effort<=cap||keep&&slugFor(dish)===keep||favorites.includes(solverKey(dish.name))
+      ||effort<2&&cuisineTagsForDish(dish).some(tag=>cuisines.includes(tag))).map(row=>row.dish);
+  }
+
   function compatibleDishesForSlot(slot,prefs,catalog,opts){
     const slotId=typeof slot==="string"?slot:(slot&&slot.id)||"";
     const maps=catalogMaps(catalog);
@@ -1292,6 +1342,7 @@
         const active=candidates.filter(dish=>!pausedKeys.has(slugFor(dish))||slugFor(dish)===habits.get(slot.id));
         if(active.length)candidates=active;
       }
+      candidates=simpleDishes(candidates,prefs,catalog,{keep:habits.get(slot.id)});
       if(candidates.length&&level!==userCooking)cookingWarns.push(cookingRelaxedWarn(slot.id,userCooking,level));
       if(!candidates.length){
         causes.push({slot:slot.id,reason:"slot_without_candidates"});
@@ -1363,7 +1414,11 @@
       // Rotate among nutritionally comparable portions; never trade restrictions
       // or a large nutritional error for novelty. Habits remain intentional repeats.
       const minScore=Math.min(...viable.map(candidate=>candidate.rankScore));
-      best=viable.filter(candidate=>candidate.rankScore<=minScore+0.20).sort((a,b)=>
+      // REQ-430: con menos platos para elegir, se admite algo más de margen hasta tener
+      // uno distinto por día de la semana; el cierre del día corrige las porciones.
+      const byScore=[...viable].sort((a,b)=>a.rankScore-b.rankScore);
+      const margin=Math.max(minScore+0.20,Math.min(minScore+0.40,byScore.length?byScore[Math.min(6,byScore.length-1)].rankScore:0));
+      best=viable.filter(candidate=>candidate.rankScore<=margin).sort((a,b)=>
         Number(b.isHabit)-Number(a.isHabit)||a.repeats-b.repeats||
         (a.rankScore+a.similarity*0.15)-(b.rankScore+b.similarity*0.15))[0];
       if(!best){
@@ -1929,13 +1984,11 @@
       f:Math.max(0,residual.f),
     };
     let best=null;
-    dishes.forEach(dish=>{
-      const slug=slugFor(dish);
-      if(usedSlugs.has(slug))return;
-      const compat=compatibleSlotsForDish(dish);
-      if(!compat.some(s=>candidateSlots.has(s)))return;
-      if(!dishDietAllowed(dish,prefs,catalog,maps))return;
-      if(!dishAllowedForCookingLevel(dish,prefs&&prefs.cookingLevel))return;
+    const candidates=dishes.filter(dish=>!usedSlugs.has(slugFor(dish))
+      &&compatibleSlotsForDish(dish).some(s=>candidateSlots.has(s))
+      &&dishDietAllowed(dish,prefs,catalog,maps)
+      &&dishAllowedForCookingLevel(dish,prefs&&prefs.cookingLevel));
+    simpleDishes(candidates,prefs,catalog).forEach(dish=>{
       const solved=solveDishPortion(dish,complementTarget,{catalog});
       if(!solved.ok)return;
       const newTotals=roundMacros(addMacros({...totals},solved.macros));
@@ -2248,7 +2301,7 @@
     dishAllowedForSlotMoment,
     slotMomentTextConflict,
     mealNameBlockedByProfile,
-    compatibleDishesForSlot,
+    compatibleDishesForSlot,dishEffort,simpleDishes,
     COOKING_LEVELS,normalizedCookingLevel,cookingLevelForDish,dishAllowedForCookingLevel,nextCookingLevel,
     textHasAnimalProtein,
     mealHasAnimalProtein,

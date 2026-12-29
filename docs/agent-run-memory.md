@@ -273,3 +273,7 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Una comida registrada una vez ya se sugiere en su tipo de comida; los extras guardan `slot_id`. SW v289, `COACH_PROMPT_VERSION=18`.
 - Aprendizaje: en los E2E, `habitualBySlotForPrefs` ahora depende de la fecha y de lo ya usado; para simular historial, reemplazar `knownMealsFromLog`. Los checks no-E2E del gate corren en 40 s con `xargs -P4`.
 - Verificación: suite E2E completa. Fallan, igual que en `main`, `next-exercise:13` y `registro-extra-visible` (ruta del Mac) y `perfil:14`. `progreso-metrica` falló con la máquina cargada y pasa sola (4/4). Checks no-E2E del gate y detector impeccable OK.
+
+### 2026-12-29T18:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-430
+- Segunda parte del pedido (REQ-429 fue la primera). Platos cotidianos primero. SW v290, `COACH_PROMPT_VERSION=19`. Checks no-E2E del gate y specs de nutrición OK; la suite completa se corre al cerrar REQ-431.
+- Aprendizaje: `attemptContractComplement()` elige platos con su propia lista; un filtro nuevo del catálogo debe aplicarse también ahí.

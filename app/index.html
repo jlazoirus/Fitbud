@@ -10164,6 +10164,12 @@ function promptCompatibleDishesForSlot(slotId,prefs){
   }
   return (DB.dishes||[]).filter(d=>dishSupportsSlot(d,slotId)&&!coachDishBlockedByProfile(d).blocked);
 }
+// REQ-430: el coach parte de platos simples; lo elaborado solo si lo pide el perfil.
+function simplePromptDishes(slotId,prefs){
+  const nd=window.FITBUD_NUTRITION_DOMAIN,list=promptCompatibleDishesForSlot(slotId,prefs);
+  return nd&&nd.simpleDishes?nd.simpleDishes(list,prefs,DB):list;
+}
+const SIMPLE_MEAL_PROMPT="Platos SIMPLES de todos los días: máximo 5 ingredientes, todos comunes en cualquier mercado o supermercado, pocos pasos y un nombre corto y conocido. Evita ingredientes gourmet o difíciles de conseguir. ";
 // Antes la referencia eran los 12 platos más cercanos en kcal: idéntica para todo
 // usuario con metas parecidas (y casi la mitad mexicana en almuerzo), así que el
 // coach proponía lo mismo a todos. Ahora toma los 24 más cercanos, rota el orden
@@ -10176,7 +10182,7 @@ function slotDishReferenceLines(slotTargets,prefs,ds){
   return (slotTargets||[]).map(slot=>{
     const targetKcal=Number(slot&&slot.target&&slot.target.kcal)||0;
     const kcalGap=item=>Math.abs((item.m.kcal||0)-targetKcal);
-    const near=promptCompatibleDishesForSlot(slot.id,prefs)
+    const near=simplePromptDishes(slot.id,prefs)
       .map(d=>({d,m:dishMacros(d.id)}))
       .sort((a,b)=>kcalGap(a)-kcalGap(b))
       .slice(0,24)
@@ -12890,7 +12896,7 @@ function openReplace(ds,id,reason){
   // Opciones desde la base de datos, filtradas por compatibilidad de slot.
   // REQ-429: los platos que el usuario ya registró en este tipo de comida van primero.
   const known=(knownMealsFromLog()[window.FITBUD_NUTRITION_DOMAIN.mealTypeForSlot(id)]||[]).map(m=>m.dishSlug).filter(Boolean);
-  const rank=d=>{const at=known.indexOf(dishBlockKey(d));return at<0?known.length:at;};
+  const nd=window.FITBUD_NUTRITION_DOMAIN,rank=d=>{const at=known.indexOf(dishBlockKey(d));return at<0?known.length+nd.dishEffort(d,profile&&profile.prefs,DB):at;};
   const options=(DB.loaded?DB.dishes.filter(d=>dishSupportsSlot(d,id)).sort((a,b)=>rank(a)-rank(b)):[]).map(d=>({name:d.name,dishName:d.name}));
   const optsHtml=options.map((o,i)=>{
     const d=o.dishName?dishByName(o.dishName):null;const m=d?dishMacros(d.id):null;
@@ -13075,7 +13081,10 @@ function changeMealCandidatePool(ds,id,excludeSlugs,limit,cookingCap){
       ?nd.compatibleDishesForSlot(id,prefs,DB,cookingOpts(prefs))
       :DB.dishes.filter(d=>dishSupportsSlot(d,id)&&!coachDishBlockedByProfile(d).blocked);
     if(mealTarget&&compatible.length){
-      const candidates=nd.rankReplacementCandidates(cv,compatible,mealTarget.target,DB,prefs);
+      // REQ-430: los platos simples van primero; los demás siguen al pedir otras opciones.
+      const simple=new Set(nd.simpleDishes?nd.simpleDishes(compatible,prefs,DB):compatible);
+      const candidates=nd.rankReplacementCandidates(cv,[...simple,...compatible.filter(d=>!simple.has(d))],mealTarget.target,DB,prefs)
+        .sort((a,b)=>Number(simple.has(b.dish))-Number(simple.has(a.dish)));
       const ordered=[
         ...candidates.filter(r=>!excluded.has(r.dish.slug||r.dishSlug||coachKey(r.dish.name))),
         ...candidates.filter(r=>excluded.has(r.dish.slug||r.dishSlug||coachKey(r.dish.name))),
@@ -14771,7 +14780,7 @@ function coachHardRestrictions(){
 // Bump a 11 — referencia de platos rotada por usuario y regla de variedad de cocina.
 // REQ-254: bump a 12 — el prompt incluye el nivel de cocina y los platos se filtran por cooking_level.
 // REQ-360: hábitos; REQ-377: variedad; REQ-378: consejos simples en conversación.
-const COACH_PROMPT_VERSION=18;
+const COACH_PROMPT_VERSION=19;
 function coachCompatibilityContext(action){
   const p=migrateProfilePrefs((profile&&profile.prefs)||{});
   const target=effectiveDayTarget(p);
@@ -16134,7 +16143,7 @@ async function generateOneDay(ds,coachRequest){
   const learnedLine=lp&&lp.topIngredients&&lp.topIngredients.length?`\nEl usuario suele disfrutar ingredientes como: ${lp.topIngredients.join(", ")}. Incorpóralos cuando encajen con las metas.`:"";
   const likesLine=coachLikesLine(prefs);
   const blockedLine=coachBlockedDishesLine(migrateProfilePrefs((profile&&profile.prefs)||{}))+coachRejectedMealsLine(ds);
-  const cookCtx=`${cookingLevelPromptLine(prefs.cookingLevel)}Tiempo por comida: ≤${prefs.cookingMinutes||30} min. Presupuesto: ${FOOD_BUDGET_LABELS[prefs.foodBudget]||"moderado"}.${isTrainingDay?" Día de entrenamiento: prioriza proteína y carbohidratos cerca de la sesión.":""}`;
+  const cookCtx=`${SIMPLE_MEAL_PROMPT}${cookingLevelPromptLine(prefs.cookingLevel)}Tiempo por comida: ≤${prefs.cookingMinutes||30} min. Presupuesto: ${FOOD_BUDGET_LABELS[prefs.foodBudget]||"moderado"}.${isTrainingDay?" Día de entrenamiento: prioriza proteína y carbohidratos cerca de la sesión.":""}`;
   const hardResLine=hardRes.length?`\nNUNCA incluyas en ninguna comida o ingrediente, bajo ninguna circunstancia: ${hardRes.join(", ")}.`:"";
   // Carne/pescado se instruye por prompt (no por término) para no colisionar con substrings como "repollo". REQ-65.
   const dietList=Array.isArray(prefs.diet)?prefs.diet:[];
@@ -16731,7 +16740,7 @@ async function regenerateGenMeal(slotId){
   const profilePrefs=migrateProfilePrefs((profile&&profile.prefs)||{});
   const prefs=prefsWithSessionRejections(profilePrefs,draft.ds);
   const draftNames=new Set(others.map(c=>coachKey(c.nombre)));
-  const slotDishes=promptCompatibleDishesForSlot(slotId,prefs).filter(d=>!draftNames.has(coachKey(d.name)));
+  const slotDishes=simplePromptDishes(slotId,prefs).filter(d=>!draftNames.has(coachKey(d.name)));
   const dishList=slotDishes.length?slotDishes.slice(0,40).map(d=>{const m=dishMacros(d.id);return `${d.name} [${dishSlotMeta(d)}] ${m.kcal}kcal P${m.p}/C${m.c}/G${m.f}`;}).join("; "):"(sin platos compatibles en la base)";
   const likesLine=coachLikesLine(prefs);
   const blockedLine=coachBlockedDishesLine(profilePrefs)+coachRejectedMealsLine(draft.ds);
@@ -16748,7 +16757,7 @@ async function regenerateGenMeal(slotId){
   try{
     const prompt=`Sugiere UNA comida diferente para el slot "${slot.slot}" (id: ${slotId}) del ${prettyDate(draft.ds)}.
 Macros disponibles para este slot: ${remKcal} kcal, ${remP} g proteína, ${remC} g carbos, ${remF} g grasa.
-${cookingLevelPromptLine(prefs.cookingLevel)}Tiempo: ≤${prefs.cookingMinutes||30} min. No repitas: ${draft.comidas.map(c=>c.nombre).join(", ")}.${hardResLine}${vegLine}${animalLine}${slotMomentLine}${likesLine}${blockedLine}
+${SIMPLE_MEAL_PROMPT}${cookingLevelPromptLine(prefs.cookingLevel)}Tiempo: ≤${prefs.cookingMinutes||30} min. No repitas: ${draft.comidas.map(c=>c.nombre).join(", ")}.${hardResLine}${vegLine}${animalLine}${slotMomentLine}${likesLine}${blockedLine}
 Platos de referencia: ${dishList.slice(0,400)}.
 PROHIBIDO inventar nombres genéricos o ficticios. Usa un nombre descriptivo real y ingredientes reales.
 Responde SOLO JSON (formato de un día con un slot): {"explicacion":"breve","comidas":[{"slot_id":"${slotId}","nombre":"...","ingredientes":[{"nombre":"...","gramos":0}],"kcal":0,"proteina_g":0,"carbohidratos_g":0,"grasa_g":0}]}`;
