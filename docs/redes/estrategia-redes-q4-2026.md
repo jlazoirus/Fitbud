@@ -66,7 +66,7 @@ Cuatro temas. La mitad de las piezas repite el patrón que ya funcionó: un prob
 | Nutrición práctica peruana | 35% | Reel o TikTok de 15–25 s con texto en pantalla | "3 tápers con lo mismo que ya compraste" | Guárdalo |
 | Entreno real | 30% | Demostración de 15–20 s y cifras en pantalla | "¿Solo 20 minutos? Haz esto" | Guárdalo o envíaselo a tu compañero de gym |
 | La app en acción | 20% | Grabación de pantalla de 10–15 s con voz o texto | "Así se ve tu día en Evolv" | Enlace en la biografía |
-| Constancia | 15% | Plan B, plantillas, volver a empezar | "Se te cayó la semana. Haz esto el lunes" | Comenta tu plan B |
+| Constancia | 15% | Plan B, plantillas, volver a empezar | "Se te cayó la semana. Haz esto el lunes" | Guárdalo |
 
 Cada pieza lleva un solo llamado y de 3 a 5 hashtags. El nombre de la marca va al final, no al principio.
 
@@ -90,15 +90,17 @@ Vertical 9:16, 5 seconds. Close-up of a Peruvian lunch container (tapper) on a k
 
 Este calendario junta lo mejor de dos versiones. De la del 10 de noviembre toma los consejos prácticos que ya funcionaron, las horas de Metricool, 4 piezas por semana y las piezas de la app. De la del 9 de noviembre (Club del Plan B) toma un tema por semana, las series fijas y el cierre que pide un comentario o una etiqueta. Hoy hay 0 comentarios y 0 compartidos, y eso es lo primero que hay que mover.
 
+> **Cambio del 29 dic 2026 (Claudia):** ninguna pieza pide comentarios ni etiquetar a alguien. Los llamados de esta tabla ya están actualizados.
+
 **La semana tipo:**
 
 | Día y hora (Lima) | Serie | Qué es | Llamado al final |
 | --- | --- | --- | --- |
 | Lunes, 18:00 | Esto / Esto | Carrusel: dos opciones lado a lado | Guárdalo |
-| Martes, 18:00 | Confesiones | Reel de texto con un fallo reconocible | Cuenta la tuya o etiqueta a alguien |
+| Martes, 18:00 | Confesiones | Reel de texto con un fallo reconocible | Mira los planes |
 | Miércoles, 12:00 | Consejo | Reel de 15–25 s: pregunta y respuesta útil | Guárdalo |
-| Jueves, 18:00 | Don Imprevisto | Reel con el personaje | Etiqueta a alguien |
-| Viernes, 18:00 | Detrás del club | Reel de texto: qué aprendimos y qué cambiamos | Comenta |
+| Jueves, 18:00 | Don Imprevisto | Reel con el personaje | Mira los planes |
+| Viernes, 18:00 | Detrás del club | Reel de texto: qué aprendimos y qué cambiamos | Mira los planes |
 | Domingo, 10:00 | Encontré mi Plan B | Grabación de pantalla: la app resuelve el problema de la semana | Enlace del perfil |
 
 Las piezas de los lunes, martes, jueves, viernes y domingos ya estaban hechas y programadas en Metricool desde el 9 de noviembre. El 10 de noviembre se pasaron a estas horas. Los miércoles se suman los consejos, que son el formato que más vistas tuvo. Así sale una pieza por día, nunca más.

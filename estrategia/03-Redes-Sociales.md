@@ -97,7 +97,7 @@ Frases propias, ya usadas en la web:
 | Texto | Manrope |
 | Logo | Tres chevrones lima y "evolv" con la v en lima (`assets/og-image.png`) |
 
-**Piezas de redes (29 dic 2026):** títulos y texto van en Inter, con el mismo lima `#D6FF3A`. Manda `docs/redes/backlog-piezas.md`.
+**Piezas de redes (29 dic 2026):** títulos en Inter, más grandes, y texto en Manrope, con el mismo lima `#D6FF3A`. Manda `docs/redes/backlog-piezas.md`.
 
 El lima se usa poco y a propósito: una palabra, una línea, un dato. Las pantallas que aparecen en video son siempre de la app real.
 
@@ -136,6 +136,8 @@ Seis piezas por semana, sobre todo reels, siempre el mismo día para crear costu
 | Jue | **Don Imprevisto** | Reel de personaje | El humor y la marca que se recuerda |
 | Vie | **Detrás del club** | Reel de texto | Leer lo que escribió la gente y contar cómo se construye |
 | Dom | **Encontré mi Plan B** | Reel con la app real | Mostrar Evolv e invitar a inscribirse |
+
+> **Cambio del 29 dic 2026 (Claudia):** las piezas ya no piden comentarios ni etiquetar a alguien. Manda `docs/redes/backlog-piezas.md`.
 
 **Reglas para que sea comunidad y no solo contenido:**
 
