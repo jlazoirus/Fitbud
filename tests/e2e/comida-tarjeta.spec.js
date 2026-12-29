@@ -75,30 +75,20 @@ test("«Cambiar» una línea usa el editor de ingredientes y conserva el resto d
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });
 
-test("otra opción, volver al plan, ordenar y saltar siguen en «···»", async ({ page, context }) => {
+// REQ-428: «···» se queda en cuatro acciones como máximo.
+test("«···» ofrece solo otra opción, editar, no me gusta y eliminar", async ({ page, context }) => {
   const { errors, card, overlay } = await setup(page, context);
   const more = () => card.getByRole("button", { name: "Más opciones de Almuerzo" }).click();
   await more();
-  for (const name of [/Otra opción/, /Volver al plan/, /Editar valores/, /Saltar esta comida/, /Subir/, /Bajar/]) {
-    await expect(overlay.getByRole("button", { name })).toBeVisible();
+  const labels = await overlay.locator("button.opt").evaluateAll((els) => els.map((el) => el.firstChild.textContent.trim()));
+  expect(labels).toEqual(["⇄ Otra opción", "✎ Editar", "🚫 No me gusta este plato — no lo sugieras más", "🗑 Eliminar comida"]);
+  for (const name of [/Volver al plan/, /Copiar a otro día/, /Saltar esta comida/, /Subir/, /Bajar/, /Deshacer cambio/]) {
+    await expect(overlay.getByRole("button", { name })).toHaveCount(0);
   }
-  // Ordenar: el almuerzo sube un lugar.
-  const order = () => page.evaluate(() => dayEffectiveOrder(todayStr()).filter((it) => it.type === "meal").map((it) => it.id));
-  const before = await order();
-  await overlay.getByRole("button", { name: /Subir/ }).click();
-  const after = await order();
-  expect(after.indexOf("almuerzo")).toBe(before.indexOf("almuerzo") - 1);
   // Otra opción abre la hoja de opciones.
-  await more();
   await overlay.getByRole("button", { name: /Otra opción/ }).click();
   await expect(overlay).toBeVisible();
   await page.evaluate(() => closeModal());
-  // Saltar y deshacer.
-  await more();
-  await overlay.getByRole("button", { name: /Saltar esta comida/ }).click();
-  expect((await meal(page)).skipped).toBe(true);
-  await page.locator(".meal.skipped").getByRole("button", { name: "Deshacer" }).click();
-  expect((await meal(page)).skipped).toBeUndefined();
   // Registrada, «Otra opción» queda deshabilitada y lo explica.
   await card.getByRole("button", { name: "Registrar Almuerzo", exact: true }).click();
   await more();
@@ -136,44 +126,47 @@ test("la tarjeta cabe sin desbordar (320, 390, 1280)", async ({ page, context })
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });
 
-// REQ-426: una comida registrada por error se puede eliminar del todo, con «Deshacer».
-test("eliminar el registro de una comida del plan y deshacerlo", async ({ page, context }) => {
+// REQ-427/428: eliminar quita la comida en un toque; el hueco queda vacío para
+// registrar lo que se comió, y el aviso trae «Deshacer».
+test("eliminar una comida registrada la deja vacía y se puede deshacer", async ({ page, context }) => {
   const { errors, card, overlay } = await setup(page, context, { almuerzo: { ...planned(), done: true } });
   const kcal = () => page.evaluate(() => Math.round(dayTotals(todayStr()).t.kcal));
   expect(await kcal()).toBe(495);
   await card.getByRole("button", { name: "Más opciones de Almuerzo" }).click();
-  await expect(overlay.getByRole("button", { name: /Saltar esta comida/ })).toHaveCount(0);
-  await overlay.getByRole("button", { name: /Eliminar registro/ }).click();
-  await expect(overlay).toContainText("Deja de contar en tus calorías");
-  await overlay.getByRole("button", { name: "Eliminar registro", exact: true }).click();
+  await overlay.getByRole("button", { name: /Eliminar comida/ }).click();
   await expect(overlay).toHaveCount(0);
-  const after = await meal(page);
-  expect(after.done).toBe(false);
-  expect(after.ovr.name).toBe("Bowl de pollo"); // el plato del plan sigue
+  const empty = page.locator(".meal-card", { hasText: "Almuerzo" });
+  await expect(empty.locator(".name")).toHaveText("Nada registrado");
+  await expect(page.locator("#app")).not.toContainText("Bowl de pollo");
   expect(await kcal()).toBe(0);
-  await expect(card.getByRole("button", { name: "Registrar Almuerzo", exact: true })).toBeVisible();
+  expect(await meal(page)).toMatchObject({ done: false, ovr: { cleared: true, userSet: true } });
   const toast = page.locator("#toast");
-  await expect(toast).toContainText("Registro eliminado.");
+  await expect(toast).toContainText("«Bowl de pollo» eliminada.");
   await toast.getByRole("button", { name: "Deshacer", exact: true }).click();
   expect((await meal(page)).done).toBe(true);
+  await expect(page.locator(".meal-card", { hasText: "Bowl de pollo" })).toBeVisible();
   expect(await kcal()).toBe(495);
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });
 
-test("eliminar lo registrado a mano vuelve al plan; «no la haré hoy» la deja saltada", async ({ page, context }) => {
-  const own = { done: true, ovr: { name: "Sánguche de pollo", kcal: 610, p: 32, c: 60, f: 24, userSet: true } };
-  const { overlay } = await setup(page, context, { almuerzo: own });
-  const card = page.locator(".meal-card", { hasText: "Sánguche de pollo" });
+test("en el hueco vacío se registra otra comida y el menú no lo rellena solo", async ({ page, context }) => {
+  const { card, overlay } = await setup(page, context);
   await card.getByRole("button", { name: "Más opciones de Almuerzo" }).click();
-  await overlay.getByRole("button", { name: /Eliminar registro/ }).click();
-  await expect(overlay).toContainText("vuelve lo que tenía tu plan");
-  await overlay.getByRole("button", { name: "Eliminar y no la haré hoy", exact: true }).click();
-  const after = await meal(page);
-  expect(after.done).toBe(false);
-  expect(after.ovr).toBeUndefined();
-  expect(after.skipped).toBe(true);
-  await expect(page.locator(".meal.skipped")).toContainText("Saltada");
-  await expect(page.locator("#app")).not.toContainText("Sánguche de pollo");
-  // Queda en el registro del día para sincronizar.
-  expect(await page.evaluate(() => (dayState(todayStr()).contingencyLog || []).some((e) => e.type === "meal_revert" && e.id === "almuerzo"))).toBe(true);
+  await overlay.getByRole("button", { name: /Eliminar comida/ }).click();
+  const empty = page.locator(".meal-card", { hasText: "Almuerzo" });
+  await expect(empty.locator(".name")).toHaveText("Nada registrado");
+  // El menú del hueco vacío: ver opciones y editar, nada más.
+  await empty.getByRole("button", { name: "Más opciones de Almuerzo" }).click();
+  await expect(overlay).not.toContainText("Origen:");
+  expect(await overlay.locator("button.opt").count()).toBe(2);
+  await page.evaluate(() => closeModal());
+  await empty.getByRole("button", { name: "Registrar Almuerzo", exact: true }).click();
+  await expect(overlay.locator("h3")).toHaveText("Registrar comida");
+  await page.fill("#qpSearch", "avena");
+  await page.fill("#qpGrams0", "80");
+  await page.locator(".qp-food").first().getByRole("button", { name: "Añadir", exact: true }).click();
+  await overlay.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(overlay).toHaveCount(0);
+  expect(await meal(page)).toMatchObject({ done: true, ovr: { name: "Avena 80 g" } });
+  expect(await page.evaluate(() => dayState(todayStr()).extras.length)).toBe(0);
 });

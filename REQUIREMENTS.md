@@ -2395,4 +2395,12 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-426 - Nutrición: eliminar una comida ya registrada
 
-**Estado: implementado. Cliente: web.** En «···» de una comida registrada, «Eliminar registro» (`openDeleteMealRecord()`/`deleteMealRecord()`): confirma, quita `done` y lo registrado a mano (`revertMealState()`, extraído de `revertMeal()`) y ofrece «Eliminar y no la haré hoy». El aviso trae «Deshacer» (`toast()` acepta `action`). PWA v282. ✓ `comida-tarjeta.spec.js`. Detalle en `docs/requirements-history.md`.
+**Estado: implementado; reemplazado por REQ-427. Cliente: web.** En «···» de una comida registrada, «Eliminar registro» (`openDeleteMealRecord()`/`deleteMealRecord()`): confirma, quita `done` y lo registrado a mano (`revertMealState()`, extraído de `revertMeal()`) y ofrece «Eliminar y no la haré hoy». El aviso trae «Deshacer» (`toast()` acepta `action`). PWA v282. ✓ `comida-tarjeta.spec.js`. Detalle en `docs/requirements-history.md`.
+
+## REQ-427 - Nutrición: eliminar una comida la deja vacía para registrar otra
+
+**Estado: implementado. Cliente: web.** Ajusta REQ-426 a pedido de Jonathan (2026-12-28): quitar solo el registro no tenía sentido; eliminar debe quitar la comida. «🗑 Eliminar comida» en «···» de cualquier comida con contenido (`openDeleteMeal()`/`deleteMeal()`): el hueco queda «Nada registrado» (`ovr` vacío con `userSet` y `cleared`, así el menú semanal no lo rellena), deja de contar en el día y la semana, con «Deshacer» (en un toque desde REQ-428). Sin cambios en `js/day-model.js`. PWA v287. ✓ `comida-tarjeta.spec.js`.
+
+## REQ-428 - Nutrición: menú «···» de cada comida con cuatro acciones
+
+**Estado: implementado. Cliente: web.** Pedido de Jonathan (2026-12-29): el menú tenía hasta 9 botones. `openMealMore()` queda en «Otra opción» (o «Ver opciones» si está vacía), «Editar», «No me gusta este plato» y «Eliminar comida» (un toque, con «Deshacer» en el aviso). Salen «Volver al plan» (el plato se recupera en «Otra opción»), «Copiar a otro día» (sigue en el menú de Nutrición), «Saltar» (no registrar ya es saltarla) y «Subir/Bajar». «Deshacer cambio» de una sustitución pasa al aviso. PWA v288. ✓ `comida-tarjeta.spec.js`, `sustitucion.spec.js`, `copiar-comidas.spec.js`, `nutricion.spec.js`.
