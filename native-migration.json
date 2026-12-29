@@ -679,9 +679,9 @@
       "paths": [
         "native/src/data/**"
       ],
-      "status": "pendiente",
-      "owner": null,
-      "claimedAt": null,
+      "status": "en_curso",
+      "owner": "claude-cloud-nat24",
+      "claimedAt": "2026-12-29T16:56:33.636Z",
       "doneAt": null,
       "note": ""
     },
