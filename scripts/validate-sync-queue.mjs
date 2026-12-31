@@ -298,6 +298,37 @@ for (const async of [false, true]) {
     assert.equal((await queue.pushWeight(5, 77, null)).status, "queued", `${mode}: con error se encola`);
   }
 
+  // REQ-433: un peso anotado o borrado mientras baja la lista no se pierde ni reaparece.
+  {
+    const remote = memoryRemote(), hold = (op) => {
+      const original = remote[op]; let release;
+      const gate = new Promise((resolve) => { release = resolve; });
+      remote[op] = async (...args) => {
+        remote[op] = original;
+        if (op === "select") { const result = await original(...args); await gate; return result; }
+        await gate; return original(...args);
+      };
+      return release;
+    };
+    const row = (week, kg) => ({ user_id: A, cycle_start: START, week, kg, bf_pct: null, updated_at: "2026-11-10T11:00:00.000Z" });
+    const { queue } = setup({ async, remote });
+    remote.tables.weight_log.push(row(1, 82), row(2, 81), row(3, 80));
+    let local = { 1: { kg: 82, bf: null }, 2: { kg: 81, bf: null }, 3: { kg: 80, bf: null }, 9: { kg: 70, bf: null } };
+    const release = hold("select"), pull = queue.pullWeights(() => local);
+    local = { ...local, 2: { kg: 79, bf: null }, 4: { kg: 78, bf: null } }; delete local[3];
+    for (const [week, kg] of [[2, 79], [4, 78], [3, null]]) assert.equal((await queue.pushWeight(week, kg, null)).status, "synced");
+    release();
+    assert.deepEqual((await pull).weights, { 1: { kg: 82, bf: null }, 2: { kg: 79, bf: null }, 4: { kg: 78, bf: null } },
+      `${mode}: lo que cambió durante la descarga manda; lo demás sigue al servidor`);
+    // El guardado empezó antes que la descarga y termina después.
+    const sent = hold("upsert"); local = { ...local, 5: { kg: 77, bf: null } };
+    const push = queue.pushWeight(5, 77, null);
+    assert.deepEqual((await queue.pullWeights(() => local)).weights[5], { kg: 77, bf: null }, `${mode}: conserva lo que se está guardando`);
+    sent(); await push;
+    remote.tables.weight_log = remote.tables.weight_log.filter((r) => r.week !== 5);
+    assert.equal((await queue.pullWeights(() => local)).weights[5], undefined, `${mode}: después vuelve a mandar el servidor`);
+  }
+
   // day_log sin la columna plan_version_id (migración pendiente).
   {
     const { queue, remote, env } = setup({ async });

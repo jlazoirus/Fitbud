@@ -286,3 +286,7 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 ### 2026-12-31T15:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-432
 - Las 12 specs con ruta del Mac usan `qaArchive()`; Perfil mide sin el aviso temporal. 12 specs afectadas: 73 OK / 2 con falla, ambas de `progreso-metrica` por un error real de la app (REQ-433).
 - Aprendizaje: una spec nueva que guarde capturas o medidas usa `qaArchive("req-NN")`, nunca una ruta absoluta.
+
+### 2026-12-31T16:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-433
+- `pullWeights()` ya no pisa un peso anotado durante la descarga. SW v292. Suite E2E completa: 558 de 558, sin reintentos. Rama `claude/stoic-gauss-16h6ai`, sin PR.
+- Aprendizaje: una prueba «inestable» puede señalar una carrera real; el módulo compartido debe proteger también lo que se sube sin pasar por la cola.

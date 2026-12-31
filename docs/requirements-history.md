@@ -15385,3 +15385,20 @@ Jonathan, 2026-12-31: «Corrige la ruta para que las pruebas pasen».
 `perfil.spec.js:14` daba 1501 px con un máximo de 1500: restaba la altura del aviso de actividad ligera (REQ-402), pero no sus márgenes. Ahora lo oculta al medir; el contenido fijo mide 1492 px y el límite es el mismo.
 ### Fuera de alcance
 La inestabilidad de `progreso-metrica` venía de un error de la app: REQ-433.
+
+## REQ-433 - Progreso: un peso recién anotado no desaparece
+
+**Estado: implementado (2026-12-31).**
+
+### Origen
+Jonathan, 2026-12-31: «arregla también la prueba de perfil y de Progreso». `progreso-metrica` fallaba a ratos porque la tarjeta de peso desaparecía.
+### Problema
+Al abrir Progreso se descargan los pesos. Si la persona anotaba uno antes de que llegara la respuesta, desaparecía de la pantalla. El servidor sí lo guardaba y volvía en la siguiente carga. Un peso borrado en ese momento reaparecía.
+### Causa raíz
+`pullWeights()` borraba toda semana ausente en la respuesta si no estaba en la cola. Con conexión, el peso se sube directo, sin pasar por la cola, y la respuesta podía ser anterior a él.
+### Implementación
+`js/sync-queue.js` cuenta los cambios de cada semana y los guardados en curso. Si una semana cambió desde que empezó la descarga o se está guardando, manda lo local; el resto sigue al servidor.
+### Verificación
+Las pruebas nuevas de `validate-sync-queue.mjs` y `progreso-metrica.spec.js` fallan sin el arreglo y pasan con él. `progreso-metrica` pasó 40 de 40 en 8 repeticiones con 4 procesos.
+### Límites
+El módulo es compartido con la app nativa; el comportamiento se verificó en la web.

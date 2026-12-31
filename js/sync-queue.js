@@ -413,8 +413,20 @@
       }catch(e){}
       return{ok:false};
     }
-    // kg es NOT NULL: sin peso se borra la fila (last-write-wins, no se encola).
+    // REQ-433: semanas que este dispositivo está guardando y cuántas veces cambiaron.
+    // Una descarga que empezó antes no las pisa ni las borra (como los días en REQ-186).
+    const weightChanges=new Map(),weightsSaving=new Map();
+    const touchWeight=(week,delta)=>{
+      const key=weightKey(week);
+      weightChanges.set(key,(weightChanges.get(key)||0)+1);
+      weightsSaving.set(key,(weightsSaving.get(key)||0)+delta);
+    };
     async function pushWeight(week,kg,bf){
+      touchWeight(week,1);
+      try{return await saveWeight(week,kg,bf);}finally{touchWeight(week,-1);}
+    }
+    // kg es NOT NULL: sin peso se borra la fila (last-write-wins, no se encola).
+    async function saveWeight(week,kg,bf){
       const owner=userId();
       if(!owner)return{status:"skipped"};
       const key=weightKey(week);
@@ -437,17 +449,21 @@
       }
     }
     // Baja los pesos del ciclo sobre la copia local (objeto o función que la
-    // lee al llegar la respuesta); conserva lo pendiente y quita las semanas
-    // que el servidor ya no tiene.
+    // lee al llegar la respuesta); conserva lo pendiente y lo que cambió durante
+    // la lectura, y quita las semanas que el servidor ya no tiene.
     async function pullWeights(current){
       const owner=userId();
       if(!owner)return{ok:false};
+      const before=new Map(weightChanges);
       try{
         let r=await remote.select("weight_log",{columns:"week,kg,bf_pct,updated_at,cycle_start",eq:{user_id:owner,cycle_start:cycleStart()}});
         if(r.error&&isFirstCycle())r=await remote.select("weight_log",{columns:"week,kg,bf_pct,updated_at",eq:{user_id:owner}});
         if(!r.error&&Array.isArray(r.data)){
           const queue=await readQueue();
-          const pending=week=>hasOpen(queue,owner,"weight_log",weightKey(week));
+          const pending=week=>{
+            const key=weightKey(week);
+            return hasOpen(queue,owner,"weight_log",key)||weightsSaving.get(key)>0||weightChanges.get(key)!==before.get(key);
+          };
           const weights={...((typeof current==="function"?current():current)||{})};
           const remoteWeeks=new Set(),seen=[];
           r.data.forEach(x=>{

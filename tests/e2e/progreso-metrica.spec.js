@@ -87,3 +87,25 @@ test("la métrica cabe sin desbordar (320, 390, 1280)", async ({ page, context }
   }
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });
+
+// REQ-433: al abrir Progreso se descargan los pesos; anotar uno en ese momento lo borraba.
+test("un peso anotado mientras cargan los anteriores no desaparece", async ({ page, context }) => {
+  const { errors, card } = await boot(page, context);
+  let release, asked;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const requested = new Promise((resolve) => { asked = resolve; });
+  await context.route("**/rest/v1/weight_log**", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    asked(); await gate;
+    return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "[]" });
+  });
+  await page.evaluate(() => { window._pull = pullWeights().then((ok) => { renderProgress(); return ok; }); });
+  await requested;
+  await page.getByLabel("Peso de la semana 1 en kilogramos").fill("80.5");
+  await page.getByLabel("Peso de la semana 1 en kilogramos").press("Tab");
+  await expect(card.locator(".metric-value")).toHaveText("80.5");
+  release();
+  expect(await page.evaluate(() => window._pull)).toBe(true);
+  await expect(card.locator(".metric-value")).toHaveText("80.5");
+  expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
+});
