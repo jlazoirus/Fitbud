@@ -2419,8 +2419,12 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 
 ## REQ-432 - Pruebas: las capturas no dependen de una ruta del Mac
 
-**Estado: implementado. Cliente: web.** Pedido de Jonathan (2026-12-31): `next-exercise` y `registro-extra-visible` fallaban fuera de su Mac porque 12 specs guardaban evidencia en una ruta absoluta. `qaArchive()` (`tests/e2e/helpers.js`) usa `~/.fitbros/qa-archive` si existe y, si no, `work/qa-archive` (ignorada por Git); `QA_ARCHIVE` la cambia. La prueba de Perfil mide la sección Entrenamiento sin el aviso temporal y sus márgenes; el límite de 1500 px no cambia. Sin tocar la app. Detalle en `docs/requirements-history.md`.
+**Estado: implementado; el lugar de guardado lo reemplaza REQ-434. Cliente: web.** Pedido de Jonathan (2026-12-31): `next-exercise` y `registro-extra-visible` fallaban fuera de su Mac porque 12 specs guardaban evidencia en una ruta absoluta. `qaArchive()` (`tests/e2e/helpers.js`) usa `~/.fitbros/qa-archive` si existe y, si no, `work/qa-archive` (ignorada por Git); `QA_ARCHIVE` la cambia. La prueba de Perfil mide la sección Entrenamiento sin el aviso temporal y sus márgenes; el límite de 1500 px no cambia. Sin tocar la app. Detalle en `docs/requirements-history.md`.
 
 ## REQ-433 - Progreso: un peso recién anotado no desaparece
 
 **Estado: implementado. Cliente: compartido.** Pedido de Jonathan (2026-12-31): arreglar la prueba inestable de Progreso. Era un error de la app: si se anotaba o borraba un peso mientras se descargaban los anteriores, la respuesta lo quitaba de la pantalla (o lo hacía reaparecer) hasta la siguiente carga. `pullWeights()` (`js/sync-queue.js`) respeta las semanas que cambiaron durante la lectura, como ya hacían los días (REQ-186). PWA v292. ✓ `validate-sync-queue.mjs`, `progreso-metrica.spec.js`. Detalle en `docs/requirements-history.md`.
+
+## REQ-434 - Pruebas: las capturas se guardan en GitHub, no en el equipo
+
+**Estado: implementado. Cliente: web.** Pedido de Jonathan (2026-12-31): que no se guarde nada en el Mac. Las pruebas ya no escriben imágenes ni medidas en ningún equipo (tampoco al fallar ni en `/tmp`). El flujo «Capturas web» (`.github/workflows/capturas-web.yml`) corre en cada pull request las pruebas que toman capturas y las conserva 90 días como archivo descargable en Actions. Evidencia solo con `capture()`/`captureData()` (`tests/e2e/helpers.js`). ✓ `validate-e2e-captures.mjs`. Detalle en `docs/requirements-history.md`.

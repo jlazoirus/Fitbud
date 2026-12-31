@@ -1,6 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,completePrefs,USER_ID,daysFromToday,collectConsoleErrors,qaArchive} from './helpers.js';
-const archive=qaArchive('req-329');
+import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,completePrefs,USER_ID,daysFromToday,collectConsoleErrors,capture} from './helpers.js';
 const text=n=>String(Math.round(n*10)/10).replace('.',',');
 async function boot(page,context,opts={}){const mocks=await installMocks(context,opts);const errors=collectConsoleErrors(page);await seedLoggedInUser(page);await autoDismissNudges(page);await gotoApp(page);return {...mocks,errors};}
 async function add(page,query,grams){await page.locator('#qpSearch').fill(query);await page.locator('#qpGrams0').fill(grams);await page.locator('.qp-food').first().getByRole('button',{name:'Añadir',exact:true}).click();}
@@ -9,9 +8,9 @@ async function checkTotal(page){const t=await expected(page);const total=page.lo
 for(const width of [320,360,390,1280])test(`REQ-329: Hoy → alimento y gramos → total → guardar y recargar (${width})`,async({page,context})=>{
  await page.setViewportSize({width,height:844});const {calls,errors}=await boot(page,context,{prefs:completePrefs({savedMeals:[{name:'Favorita',kcal:300,p:20,c:40,f:7}]}),tables:{day_log:{rows:[{user_id:USER_ID,log_date:daysFromToday(-1),state:{meals:{},extras:[{name:'Reciente',kcal:400,p:20,c:50,f:10,done:true}]}}]}}});
  await page.getByRole('button',{name:'Registrar comida',exact:true}).click();await expect(page.locator('.qp-tab[data-tab="food"]')).toHaveAttribute('aria-pressed','true');await expect(page.locator('#f_manual')).not.toHaveAttribute('open','');await expect(page.locator('#f_kcal')).toBeHidden();await expect(page.locator('#f_name')).toBeHidden();await expect(page.locator('#f_fav')).not.toBeChecked();
- expect(await page.locator('#qpSearch').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight)).toBe(true);await page.screenshot({path:archive+`/empty-${width}.png`});
+ expect(await page.locator('#qpSearch').evaluate(el=>el.getBoundingClientRect().bottom<innerHeight)).toBe(true);await capture(page, `req-329/empty-${width}.png`);
  await add(page,'pechuga','150');await add(page,'avena','80');await expect(page.locator('.comp-row')).toHaveCount(2);await expect(page.locator('#f_name')).toHaveValue('Pechuga de pollo 150 g + Avena 80 g');const t=await checkTotal(page);expect(t).toEqual({kcal:558.7,p:60,c:52.8,f:10.9});
- await expect(page.locator('#f_manual')).not.toHaveAttribute('open','');expect(await page.locator('.sheet').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await page.locator('#f_total').scrollIntoViewIfNeeded();await page.screenshot({path:archive+`/gramos-${width}.png`});
+ await expect(page.locator('#f_manual')).not.toHaveAttribute('open','');expect(await page.locator('.sheet').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);await page.locator('#f_total').scrollIntoViewIfNeeded();await capture(page, `req-329/gramos-${width}.png`);
  const target=await page.evaluate(()=>window._editor.target);await page.locator('#overlay').getByRole('button',{name:'Guardar',exact:true}).evaluate(btn=>{btn.click();btn.click();});await expect(page.locator('#overlay')).toHaveCount(0);
  await expect.poll(()=>calls.filter(c=>c.table==='day_log'&&c.method==='POST').some(c=>c.payload?.state?.meals?.[target]?.ovr?.components?.length===2)).toBe(true);
  await page.evaluate(()=>localStorage.removeItem('fitbud_v1'));await gotoApp(page);const saved=await page.evaluate(id=>({v:dayState(todayStr()).meals[id].ovr,totals:dayTotals(todayStr()).t,extras:dayState(todayStr()).extras.length}),target);expect(saved.v).toMatchObject(t);expect(saved.v.components).toHaveLength(2);expect(saved.extras).toBe(0);expect(saved.totals.kcal).toBe(Math.round(t.kcal));expect(errors).toEqual([]);

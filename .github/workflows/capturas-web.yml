@@ -1,0 +1,57 @@
+# REQ-434 — corre las pruebas web que toman capturas y las guarda aquí, no en el equipo de nadie.
+# Descarga: pestaña Actions → «Capturas web» → la corrida → Artifacts. Datos inventados, sin secretos.
+name: Capturas web
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "js/**"
+      - "*.js"
+      - "tests/e2e/**"
+      - "package*.json"
+      - ".github/workflows/capturas-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: capturas-web-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capturas:
+    name: Pruebas con captura
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      QA_ARCHIVE: ${{ github.workspace }}/work/capturas
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Node LTS y caché npm
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci --no-fund
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Correr las pruebas que toman capturas
+        run: npx playwright test $(grep -lE "\bcapture(Data)?\(" tests/e2e/*.spec.js) --fully-parallel --workers=4
+      - name: Guardar capturas
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: capturas-web
+          path: |
+            work/capturas/
+            test-results/
+          if-no-files-found: warn
+          retention-days: 90

@@ -1,6 +1,6 @@
 import {selectOnboardingDays,selectOnboardingKind} from "./onboarding-actions.js";
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,profileFixture,completePrefs,qaArchive} from './helpers.js';
+import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,profileFixture,completePrefs,capture} from './helpers.js';
 async function boot(page,context,prefs={}){
  const result=await installMocks(context,{tables:{profiles:{row:profileFixture(prefs)}}});
  await seedLoggedInUser(page);await autoDismissNudges(page);await gotoApp(page);return result;
@@ -14,7 +14,7 @@ for(const width of [390,1280])test(`REQ-386: asigna fuerza y bici por día desde
  for(const d of [1,2,3,5,6])await selectOnboardingKind(page,d,[1,3,5].includes(d)?'strength':'sport');
  expect(await page.locator('#obDayKinds button').count()).toBe(5);
  await page.locator('#obDayKinds').scrollIntoViewIfNeeded();
- await page.screenshot({path:`${qaArchive('req-386')}/onboarding-${width}.png`});
+ await capture(page, `req-386/onboarding-${width}.png`);
  await page.getByRole('button',{name:'Continuar'}).click();await expect(page.locator('#ob_allergies')).toBeVisible();
  await page.check('#ob_consent_core');await page.selectOption('#ob_diet_pattern','omnivoro');
  for(const s of await page.locator('#app select[id^="ob_safety_"]').all())await s.selectOption('no');
@@ -26,14 +26,14 @@ for(const width of [390,1280])test(`REQ-386: asigna fuerza y bici por día desde
  const versions=calls.filter(c=>c.table==='plan_versions'&&c.method==='POST').map(c=>Array.isArray(c.payload)?c.payload[0]:c.payload);
  expect(versions.some(v=>v.snapshot?.prefs?.trainingDayKinds?.[2]==='sport')).toBeTruthy();
  await page.locator('[data-tab="entreno"]').click();await expect(page.locator('#app')).toContainText('Semana');
- await page.screenshot({path:`${qaArchive('req-386')}/entreno-${width}.png`,fullPage:true});
+ await capture(page, `req-386/entreno-${width}.png`, { fullPage: true });
 });
 test('REQ-386: Perfil conserva asignación y pasado; exige ambos tipos y oculta selector si solo fuerza',async({page,context})=>{
  await boot(page,context,completePrefs({primarySport:'cycling',strengthMode:'gym',strengthPlace:'gym',trainingDays:[1,2,3,5,6],trainingDayKinds:{1:'strength',2:'sport',3:'strength',5:'strength',6:'sport'}}));
  await page.locator('[data-tab="perfil"]').click();await page.locator('#pfSecEntreno > summary').click();
  await expect(page.locator('#pf_kind_2')).toHaveValue('sport');
  await page.locator('#pfDayKinds').scrollIntoViewIfNeeded();
- await page.screenshot({path:`${qaArchive('req-386')}/perfil-390.png`});
+ await capture(page, `req-386/perfil-390.png`);
  const past=await page.evaluate(async()=>{
    const ds=addDays(todayStr(),-1);
    await ensurePlanVersion({prefs:profile.prefs,validFrom:START});

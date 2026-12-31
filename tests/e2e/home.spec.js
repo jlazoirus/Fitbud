@@ -2,7 +2,7 @@
 // El coach queda como una fila con su pregunta (sin chips) y lo que pierde el
 // espacio contextual espera en Avisos.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, screeningFixture, completePrefs, daysFromToday } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, screeningFixture, completePrefs, daysFromToday, capture } from "./helpers.js";
 
 const contextual = ".return-card, .ci-banner, .coach-welcome, .home-technique, section.agenda-card.agenda-state:not(.home-primary)";
 
@@ -157,7 +157,7 @@ test.describe("Home — día cerrado (REQ-258)", () => {
       await page.setViewportSize({ width, height });
       await expect(meals).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      await card.screenshot({ path: `/tmp/req-299-${name}.png` });
+      await capture(card, `home/req-299-${name}.png`);
     }
     await card.getByRole("button", { name: "Ver mañana" }).click();
     await expect.poll(() => page.evaluate(() => current)).toBe(await page.evaluate(() => addDays(todayStr(), 1)));

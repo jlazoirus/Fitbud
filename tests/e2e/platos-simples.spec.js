@@ -1,7 +1,7 @@
 // REQ-430: sin nada registrado, lo sugerido es comida de todos los días. Red simulada.
 import { test, expect } from "@playwright/test";
 import { parseCatalog } from "../../scripts/seed-catalog.mjs";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, todayYmd, collectConsoleErrors } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, todayYmd, collectConsoleErrors, capture } from "./helpers.js";
 
 const catalog = parseCatalog();
 const FANCY = /granada|calamar|mejillones|nopal|amaranto|sarraceno|shiitake|portobello|anchoas|pulpo|codorniz|camu|lúcuma|cáñamo|alcachofa|huacatay|refeed|peri-entreno/i;
@@ -26,7 +26,7 @@ for (const width of [320, 390, 1280]) test(`la semana y «Otra opción» propone
   const names = await page.evaluate(() => window._genWeek.daysData.flatMap((d) => d.comidas.map((c) => c.nombre)));
   expect(names.length).toBeGreaterThan(3);
   expect(names.filter((name) => FANCY.test(name))).toEqual([]);
-  if (process.env.CAPTURE_KNOWN) await page.screenshot({ path: `${process.env.CAPTURE_KNOWN}/semana-simple-${width}.png` });
+  await capture(page, `platos-simples/semana-simple-${width}.png`);
   await page.evaluate(() => closeModal());
   await page.evaluate((ds) => openChangeMeal(ds, "almuerzo"), todayYmd());
   const options = await page.locator("#chg-opts .opt").evaluateAll((els) => els.map((el) => el.firstChild.textContent));

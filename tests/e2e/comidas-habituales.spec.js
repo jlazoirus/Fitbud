@@ -2,7 +2,7 @@
 // (si siempre desayuna lo mismo, se le sugiere lo mismo) y evita lo que no cumple. Red simulada (el coach responde con el mock
 // de helpers.js); cero llamadas pagadas.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, USER_ID, collectConsoleErrors } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, USER_ID, collectConsoleErrors, capture } from "./helpers.js";
 
 const dish=(id,name,slug,slots)=>({id,name,slug,compatible_slots:slots,slot:slots[0],diet_tags:["omnivoro","vegetariano","vegano"],meal_weight:"light",meal_form:"bowl",needs_kitchen:false,cooking_minutes:5});
 const all=["desayuno","almuerzo","cena"];
@@ -61,7 +61,7 @@ for(const [width,offlineCoach] of [[320,true],[390,false],[1280,true]])test(`una
   await expect(page.locator('#genwOut [data-habit="1"]').first()).toBeVisible();
   await expect(page.locator("#genwOut")).toContainText("De tus comidas");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  if(process.env.CAPTURE_HABITS)await page.screenshot({path:`/tmp/req-360-habitos-${width}.png`,fullPage:false});
+  await capture(page, `comidas-habituales/req-360-habitos-${width}.png`);
   await page.locator('#genwOut button[onclick="applyWeekPlan()"]').click();
   await expect(page.locator("#overlay")).toHaveCount(0);
   const tomorrow=daysFromToday(1);

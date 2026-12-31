@@ -2,11 +2,9 @@
 // ingredientes con gramos y kcal, «Cambiar» por línea si la receta está en el
 // catálogo, P/C/G en una fila y un solo «Registrar». Otra opción, volver al
 // plan, ordenar y saltar van en «···»; ninguna acción se pierde.
-import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, USER_ID, todayYmd, qaArchive } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, USER_ID, todayYmd, capture } from "./helpers.js";
 
-const ARCHIVE = qaArchive("req-419");
 const planned = () => ({ done: false, ovr: {
   name: "Bowl de pollo", dishName: "Bowl de pollo", gen: true, kcal: 495, p: 49, c: 56, f: 8,
   ingredientes: [{ nombre: "Pechuga de pollo", gramos: 150 }, { nombre: "Arroz blanco cocido", gramos: 200 }],
@@ -111,7 +109,6 @@ test("una comida vacía registra lo que comiste y ofrece el menú en «···»"
 });
 
 test("la tarjeta cabe sin desbordar (320, 390, 1280)", async ({ page, context }) => {
-  fs.mkdirSync(ARCHIVE, { recursive: true });
   const { errors, card } = await setup(page, context);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -121,7 +118,7 @@ test("la tarjeta cabe sin desbordar (320, 390, 1280)", async ({ page, context })
     expect(overflow).toBe(false);
     const box = await card.boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    await card.screenshot({ path: `${ARCHIVE}/tarjeta-${width}.png` });
+    await capture(card, `req-419/tarjeta-${width}.png`);
   }
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });

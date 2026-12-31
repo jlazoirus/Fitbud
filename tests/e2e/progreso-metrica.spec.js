@@ -2,11 +2,9 @@
 // (peso, y % de grasa si hay datos): cifra, gráfico, Inicio/Actual/Cambio/
 // Registros, una frase de contexto y cada registro con su diferencia.
 // Sin registros, una sola invitación.
-import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, qaArchive } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, capture } from "./helpers.js";
 
-const ARCHIVE = qaArchive("req-420");
 
 async function boot(page, context, weights) {
   await installMocks(context);
@@ -75,7 +73,6 @@ test("solo con peso no hay selector; sin registros, una sola invitación", async
 });
 
 test("la métrica cabe sin desbordar (320, 390, 1280)", async ({ page, context }) => {
-  fs.mkdirSync(ARCHIVE, { recursive: true });
   const { errors, card } = await boot(page, context, THREE);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -83,7 +80,7 @@ test("la métrica cabe sin desbordar (320, 390, 1280)", async ({ page, context }
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     const box = await card.boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    await card.screenshot({ path: `${ARCHIVE}/metrica-${width}.png` });
+    await capture(card, `req-420/metrica-${width}.png`);
   }
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });

@@ -1,7 +1,6 @@
-import { openManualEntry, qaArchive } from "./helpers.js";
+import { openManualEntry, capture } from "./helpers.js";
 import {test,expect} from '@playwright/test';
 import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,completePrefs,todayYmd,collectConsoleErrors} from './helpers.js';
-const archive=qaArchive('req-390');
 async function boot(page,context,overrides={},mockOptions={}){
  await page.clock.install({time:new Date(todayYmd()+'T12:00:00-05:00')});
  const mock=await installMocks(context,{...mockOptions,prefs:completePrefs({diet:['omnivoro'],mealCount:4,mealTimes:['08:00','12:00','16:00','20:00'],onboardingEssentialOnly:true,profileRefinedAt:null,...overrides})});
@@ -25,7 +24,7 @@ for(const width of [390,1280])test(`REQ-390: primera comida, una pregunta, respu
  await register(page);await expect(page.locator('#profileQuestion')).toBeVisible();await expect(page.locator('#profileQuestionTitle')).toContainText('cuánto te mueves');
  expect(await page.locator('#profileQuestion button').evaluateAll(els=>els.every(el=>el.getBoundingClientRect().height>=44))).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.locator('#profileQuestion').scrollIntoViewIfNeeded();await page.screenshot({path:archive+`/activity-${width}.png`});
+ await page.locator('#profileQuestion').scrollIntoViewIfNeeded();await capture(page, `req-390/activity-${width}.png`);
  const logs=await page.evaluate(()=>JSON.stringify(S.days));await page.getByRole('button',{name:'Tengo trabajo físico o mucha actividad diaria',exact:true}).click();
  await expect(page.locator('#profileQuestion')).toHaveCount(0);
  const after=await page.evaluate(()=>({p:profile.prefs,today:buildDay(todayStr()).target,past:JSON.stringify(planPrefsForDate(addDays(todayStr(),-1))),future:planPrefsForDate(addDays(todayStr(),1)),days:JSON.stringify(S.days),notify:notifyAskWanted(1)}));

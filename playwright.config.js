@@ -35,7 +35,8 @@ export default defineConfig({
     viewport: { width: 390, height: 844 }, // móvil: el formato real de la PWA
     locale: "es-PE",
     timezoneId: "America/Lima",
-    screenshot: "only-on-failure",
+    // REQ-434: sin QA_ARCHIVE no se guardan imágenes en el equipo, ni al fallar.
+    screenshot: process.env.QA_ARCHIVE ? "only-on-failure" : "off",
     serviceWorkers: "block", // el SW cachearía y saltaría los mocks de red
 
   },

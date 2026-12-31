@@ -1,4 +1,4 @@
-import { openManualEntry } from "./helpers.js";
+import { openManualEntry, capture } from "./helpers.js";
 // REQ-271: una comida se compone de líneas reales (alimento + gramos decimales)
 // que se pueden editar o quitar; los totales salen de las líneas y la lista de
 // compra usa esas cantidades. Registrar no toca el catálogo global.
@@ -24,7 +24,7 @@ async function addFood(overlay, query, grams) {
 }
 
 for (const width of [320, 1280]) {
-  test(`REQ-362: registrar huevos en unidades y editarlos tras recargar (${width}px)`, async ({ page, context }, testInfo) => {
+  test(`REQ-362: registrar huevos en unidades y editarlos tras recargar (${width}px)`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 });
     const egg = { id: 362, name: "Huevo entero", kcal: 143, protein_g: 13, carbs_g: 1, fat_g: 9.5 };
     const { overlay, errors, calls } = await setup(page, context, {
@@ -50,7 +50,7 @@ for (const width of [320, 1280]) {
     await quantity.fill("2");
     expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     if (process.env.REQ362_SCREENSHOTS === "1") {
-      await overlay.locator(".sheet").screenshot({ path: testInfo.outputPath(`huevos-${width}.png`) });
+      await capture(overlay.locator(".sheet"), `composicion/huevos-${width}.png`);
     }
     await quantity.fill("41");
     await row.getByRole("button", { name: "Añadir" }).click();
@@ -80,7 +80,7 @@ for (const width of [320, 1280]) {
   });
 }
 
-test("REQ-363: configurar unidades privadas del catálogo, recuperar el ajuste y quitarlo sin cambiar registros", async ({ page, context }, testInfo) => {
+test("REQ-363: configurar unidades privadas del catálogo, recuperar el ajuste y quitarlo sin cambiar registros", async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   const { overlay, errors, calls } = await setup(page, context);
   const plantainId = INGREDIENTS.find(f => f.name === "Plátano").id;
@@ -119,7 +119,7 @@ test("REQ-363: configurar unidades privadas del catálogo, recuperar el ajuste y
   expect(patches).toBe(0);
   await weight.fill("118,5");
   if (process.env.REQ363_SCREENSHOTS === "1") {
-    await overlay.locator(".sheet").screenshot({ path: testInfo.outputPath("configurar-unidades-320.png") });
+    await capture(overlay.locator(".sheet"), "composicion/configurar-unidades-320.png");
   }
   await overlay.getByRole("button", { name: "Guardar unidad" }).click();
   await expect(unit).toHaveValue("units");

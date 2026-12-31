@@ -2,7 +2,7 @@
 // porción declarada), buscables en el mismo buscador, editables sin cambiar lo ya
 // registrado y fusionados con lo creado en otro dispositivo.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, capture } from "./helpers.js";
 
 const tenth = (n) => String(Math.round(n * 10) / 10).replace(".", ",");
 async function setup(page, context, prefs) {
@@ -64,7 +64,7 @@ test("yogur por 100 g con pote de 125 g: crear desde la búsqueda, registrar y g
   expect(errors).toEqual([]);
 });
 
-test("REQ-363: definir el peso por unidad de un alimento propio y registrar piezas enteras", async ({ page, context }, testInfo) => {
+test("REQ-363: definir el peso por unidad de un alimento propio y registrar piezas enteras", async ({ page, context }) => {
   await page.setViewportSize({ width: 320, height: 900 });
   const { overlay, calls } = await setup(page, context);
   await overlay.getByRole("button", { name: "＋ Crear alimento propio" }).click();
@@ -76,7 +76,7 @@ test("REQ-363: definir el peso por unidad de un alimento propio y registrar piez
   await expect(row).toContainText("≈ 66,75 g");
   expect(await row.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   if (process.env.REQ363_SCREENSHOTS === "1") {
-    await overlay.locator(".sheet").screenshot({ path: testInfo.outputPath("alimento-propio-320.png") });
+    await capture(overlay.locator(".sheet"), "alimentos-propios/alimento-propio-320.png");
   }
   await row.getByRole("button", { name: "Añadir" }).click();
   await expect(overlay.locator("#f_kcal")).toHaveValue(tenth(250 * 0.6675));

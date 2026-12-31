@@ -2,7 +2,7 @@
 // «Otra opción» antes que el catálogo. Red simulada; cero llamadas pagadas.
 import { test, expect } from "@playwright/test";
 import { parseCatalog } from "../../scripts/seed-catalog.mjs";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, todayYmd, USER_ID, collectConsoleErrors } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, todayYmd, USER_ID, collectConsoleErrors, capture } from "./helpers.js";
 
 const catalog = parseCatalog();
 const own = (name, kcal, p) => ({ done: true, ovr: { name, kcal, p, c: 60, f: 15 } });
@@ -60,7 +60,7 @@ for (const width of [320, 390, 1280]) test(`«Otra opción» muestra primero tus
   expect(names.length).toBeGreaterThan(5);
   expect(new Set(names).size).toBe(names.length);
   await noOverflow(page);
-  if (process.env.CAPTURE_KNOWN) await page.screenshot({ path: `${process.env.CAPTURE_KNOWN}/otra-opcion-${width}.png` });
+  await capture(page, `tus-comidas-primero/otra-opcion-${width}.png`);
   // «Sin cocina» no ofrece comidas de las que no se sabe si se cocinan.
   await page.locator("#chg-no_cook").click();
   await expect(page.locator("#chg-opts")).not.toContainText("Arroz con pollo de casa");

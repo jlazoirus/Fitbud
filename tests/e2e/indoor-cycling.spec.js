@@ -1,6 +1,6 @@
 import {selectOnboardingDays,selectOnboardingKind} from "./onboarding-actions.js";
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,profileFixture,completePrefs,qaArchive} from './helpers.js';
+import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,profileFixture,completePrefs,capture} from './helpers.js';
 for(const width of [390,1280])test(`REQ-387: indoor 3 días y fuerza 2, en casa, sesiones y registro sin duplicar (${width})`,async({page,context})=>{
  await page.setViewportSize({width,height:844});await page.clock.install({time:new Date('2026-11-17T12:00:00-05:00')});
  const {calls,tables}=await installMocks(context,{tables:{profiles:{row:profileFixture({})}}});await seedLoggedInUser(page);await autoDismissNudges(page);await gotoApp(page);
@@ -10,7 +10,7 @@ for(const width of [390,1280])test(`REQ-387: indoor 3 días y fuerza 2, en casa,
  await page.selectOption('#ob_indoor_place','home');
  await selectOnboardingDays(page,[1,2,3,5,6]);
  for(const day of [1,2,3,5,6])await selectOnboardingKind(page,day,[1,5].includes(day)?'strength':'sport');
- await page.locator('#obDayKinds').scrollIntoViewIfNeeded();await page.screenshot({path:`${qaArchive('req-387')}/onboarding-${width}.png`});
+ await page.locator('#obDayKinds').scrollIntoViewIfNeeded();await capture(page, `req-387/onboarding-${width}.png`);
  await page.getByRole('button',{name:'Continuar'}).click();await page.selectOption('#ob_diet_pattern','omnivoro');await page.check('#ob_consent_core');for(const s of await page.locator('#app select[id^="ob_safety_"]').all())await s.selectOption('no');
  await page.getByRole('button',{name:'Guardar mi plan'}).click();await expect(page.locator('#tabs')).toContainText('Hoy');
  const result=await page.evaluate(()=>{
@@ -22,7 +22,7 @@ for(const width of [390,1280])test(`REQ-387: indoor 3 días y fuerza 2, en casa,
  expect(result.validation.every(v=>v.ok),JSON.stringify(result.validation.filter(v=>!v.ok))).toBeTruthy();
  for(const week of result.weeks){const indoor=week.sessions.filter(s=>s.type==='indoor_cycling');expect(indoor).toHaveLength(3);for(const session of indoor){expect(session.location).toBe('home');expect(session.duration_minutes).toBeGreaterThanOrEqual(30);expect(session.duration_minutes).toBeLessThanOrEqual(60);}}
  expect(result.prefs.trainingLocations[2]).toBe('home');
- await page.locator('[data-tab="entreno"]').click();await expect(page.locator('#app')).toContainText('Indoor cycling');await page.screenshot({path:`${qaArchive('req-387')}/entreno-${width}.png`});
+ await page.locator('[data-tab="entreno"]').click();await expect(page.locator('#app')).toContainText('Indoor cycling');await capture(page, `req-387/entreno-${width}.png`);
  const ds=await page.evaluate(()=>todayStr());
  await page.evaluate(ds=>{
    startWorkoutExecution(ds);finishWorkoutCountdown();const ex=normalizedWorkoutExecution(ds);ex.steps.forEach(s=>{s.status='done';});ex.elapsedSeconds=2700;ex.resumedAt=null;persistWorkoutExecution(ds,ex,false);openFinishWorkout(ds,false);

@@ -15402,3 +15402,22 @@ Al abrir Progreso se descargan los pesos. Si la persona anotaba uno antes de que
 Las pruebas nuevas de `validate-sync-queue.mjs` y `progreso-metrica.spec.js` fallan sin el arreglo y pasan con él. `progreso-metrica` pasó 40 de 40 en 8 repeticiones con 4 procesos.
 ### Límites
 El módulo es compartido con la app nativa; el comportamiento se verificó en la web.
+
+## REQ-434 - Pruebas: las capturas se guardan en GitHub, no en el equipo
+
+**Estado: implementado (2026-12-31).**
+
+### Origen
+Jonathan, 2026-12-31: «cambia el test para que no se guarde nada en el Mac, que se guarde en algún repo o en algún otro lugar».
+### Problema
+33 specs escribían capturas o medidas en `~/.fitbros/qa-archive`, `/tmp`, `work/` o `test-results/`.
+### Implementación
+- `capture()` y `captureData()` en `tests/e2e/helpers.js` solo escriben si existe `QA_ARCHIVE`. Reemplazan a `qaArchive()` (REQ-432) y a las variables `CAPTURE_*`.
+- `playwright.config.js`: la captura al fallar también depende de `QA_ARCHIVE`.
+- `.github/workflows/capturas-web.yml`: corre las specs con `capture()` en cada pull request, o a mano, y sube el resultado con 90 días de retención.
+- `scripts/validate-e2e-captures.mjs`: rechaza una spec que escriba por su cuenta y los nombres repetidos.
+### Decisiones
+- Archivo de Actions y no commit: 141 archivos (16 MB) por corrida harían crecer el repositorio y ensuciarían el worktree en cada prueba.
+- El repositorio es público. Las capturas usan una cuenta y datos inventados; se revisaron antes de publicarlas.
+### Límites
+Playwright sigue dejando en `test-results/` un texto con el resultado de la última corrida: el release gate lo usa para repetir solo lo que falló. Las capturas antiguas del Mac no se borran desde aquí.

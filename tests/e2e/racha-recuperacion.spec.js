@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,gotoApp,autoDismissNudges,completePrefs,daysFromToday,USER_ID,collectConsoleErrors} from './helpers.js';
+import {installMocks,seedLoggedInUser,gotoApp,autoDismissNudges,completePrefs,daysFromToday,USER_ID,collectConsoleErrors,capture} from './helpers.js';
 
 const meal=done=>({done,ovr:{name:'Comida registrada',kcal:500,p:30,c:50,f:15}});
 const state=done=>({meals:{desayuno:meal(true),almuerzo:meal(done),cena:meal(false)},extras:[],workoutDone:true});
@@ -20,14 +20,14 @@ for(const [width,gap] of [[390,1],[1280,2]])test(`recuperar tras ${gap} fallos c
   expect(await page.evaluate(()=>streak())).toBe(0);
   await page.locator('#tabs').getByText('Progreso').click();
   await expect(page.locator('#streakPanel')).toContainText('Puedes recuperar tu racha de 7 días');
-  await page.screenshot({path:`/tmp/racha-recuperable-${width}.png`});
+  await capture(page, `racha-recuperacion/racha-recuperable-${width}.png`);
   await page.evaluate(()=>{toggleMeal(todayStr(),'almuerzo');render();});
   await expect(page.locator('#streakPop .sp-card')).toContainText('Racha recuperada');
   await expect(page.locator('#streakPanel .streak-n')).toHaveText('8');
   await expect(page.locator('#streakPanel .streak-unit')).toHaveText('días de racha');
   const values=await page.evaluate(gap=>({today:streak(),stats:streakStats().combCur,best:cycleSummary(todayStr()).bestStreak,social:streakSocialSnapshot().count,engagement:engagementSnapshot().streak,history:Array.from({length:gap},(_,i)=>JSON.stringify(S.days[addDays(todayStr(),-1-i)]))}),gap);
   expect(values).toEqual({today:8,stats:8,best:8,social:8,engagement:8,history:before});
-  await page.screenshot({path:`/tmp/racha-recuperada-${width}.png`});
+  await capture(page, `racha-recuperacion/racha-recuperada-${width}.png`);
   // Deshacer quita la recuperación, sin completar los días que faltaron.
   await page.evaluate(()=>{toggleMeal(todayStr(),'almuerzo');render();});
   await expect(page.locator('#streakPanel .streak-n')).toHaveText('0');

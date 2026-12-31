@@ -290,3 +290,7 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 ### 2026-12-31T16:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-433
 - `pullWeights()` ya no pisa un peso anotado durante la descarga. SW v292. Suite E2E completa: 558 de 558, sin reintentos. Rama `claude/stoic-gauss-16h6ai`, sin PR.
 - Aprendizaje: una prueba «inestable» puede señalar una carrera real; el módulo compartido debe proteger también lo que se sube sin pasar por la cola.
+
+### 2026-12-31T18:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-434
+- Las pruebas no escriben imágenes en ningún equipo; las guarda el flujo «Capturas web» en Actions (90 días). Suite completa 558 de 558 sin archivos nuevos; con `QA_ARCHIVE`, 222 de 222 y 141 archivos. El flujo aún no ha corrido en GitHub: arranca con el primer pull request. Rama `claude/stoic-gauss-16h6ai`, sin PR.
+- Aprendizaje: evidencia nueva solo con `capture("req-NN/…")`; deja sin efecto los apuntes anteriores sobre crear `/Users/jonathan/.fitbros/qa-archive`.

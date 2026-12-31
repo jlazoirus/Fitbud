@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, collectConsoleErrors } from './helpers.js';
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, collectConsoleErrors, capture } from './helpers.js';
 
 async function boot(page,context,{date='2026-11-02',prefs={}}={}){
   await page.clock.install({time:new Date(date+'T12:00:00-05:00')});
@@ -29,7 +29,7 @@ for(const width of [320,390,1280])test(`fechas de Rocío: semana 1 termina hoy y
   const before=await page.evaluate(()=>({prefs:JSON.stringify(profile.prefs),versions:JSON.stringify(PLAN_VERSIONS),days:JSON.stringify(S.days)}));
   const initialWrites=calls.length;
   await page.evaluate(()=>document.querySelector('#app').scrollTop=0);
-  if(width!==320)await page.screenshot({path:`work/plan-weeks-${width}.png`});
+  if(width!==320)await capture(page, `plan-weeks/plan-weeks-${width}.png`);
   await app.locator('.plan-week-notice').getByRole('button',{name:'Ver calendario'}).click();
   const overlay=page.locator('#overlay');
   await overlay.locator('.plan-weeks-details summary').click();
@@ -40,7 +40,7 @@ for(const width of [320,390,1280])test(`fechas de Rocío: semana 1 termina hoy y
   await expect(overlay.locator('[aria-current="step"]')).toContainText('Semana 1');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(await overlay.evaluate(el=>el.querySelector('.sheet').scrollWidth<=el.querySelector('.sheet').clientWidth)).toBe(true);
-  if(width!==320)await page.screenshot({path:`work/plan-calendar-${width}.png`});
+  if(width!==320)await capture(page, `plan-weeks/plan-calendar-${width}.png`);
   expect(await page.evaluate(()=>({prefs:JSON.stringify(profile.prefs),versions:JSON.stringify(PLAN_VERSIONS),days:JSON.stringify(S.days)}))).toEqual(before);
   expect(calls.slice(initialWrites).filter(c=>['profiles','day_log','plan_versions'].includes(c.table)&&c.method!=='GET')).toEqual([]);
   expect(paid).toEqual([]);expect(errors).toEqual([]);

@@ -2,11 +2,9 @@
 // Carga y repeticiones llegan puestas y un solo «Registrar serie» la guarda; el
 // descanso ocupa la pantalla con lo que sigue y «Editar la serie anterior».
 // Técnica, sustituir y molestia son chips; el esfuerzo es opcional.
-import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, registerRemainingSets, qaArchive } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, registerRemainingSets, capture } from "./helpers.js";
 
-const ARCHIVE = qaArchive("req-417");
 
 async function boot(page, context) {
   await installMocks(context);
@@ -184,7 +182,6 @@ test("una sesión guardada con todas las series marcadas pasa al siguiente ejerc
 });
 
 test("la serie en foco y el descanso caben sin desbordar (320, 390, 1280)", async ({ page, context }) => {
-  fs.mkdirSync(ARCHIVE, { recursive: true });
   const errors = await boot(page, context);
   const app = page.locator("#app");
   for (const width of [320, 390, 1280]) {
@@ -199,7 +196,7 @@ test("la serie en foco y el descanso caben sin desbordar (320, 390, 1280)", asyn
     expect(layout.logBottom).toBeLessThan(844);
     expect(layout.sameRow).toBe(true);
     expect(Math.min(...layout.inputHeights)).toBeGreaterThanOrEqual(56);
-    await page.screenshot({ path: `${ARCHIVE}/serie-${width}.png` });
+    await capture(page, `req-417/serie-${width}.png`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Registrar serie", exact: true }).click();
@@ -213,7 +210,7 @@ test("la serie en foco y el descanso caben sin desbordar (320, 390, 1280)", asyn
     expect(layout.overflow).toBe(false);
     expect(layout.full).toBe(true);
     expect(layout.skipBottom).toBeLessThan(844);
-    await page.screenshot({ path: `${ARCHIVE}/descanso-${width}.png` });
+    await capture(page, `req-417/descanso-${width}.png`);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await registerRemainingSets(page);

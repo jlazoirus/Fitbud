@@ -2,7 +2,7 @@
 // una charla sobre qué suele comer. Red simulada; cero llamadas pagadas.
 import { test, expect } from "@playwright/test";
 import { parseCatalog } from "../../scripts/seed-catalog.mjs";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, todayYmd, USER_ID, collectConsoleErrors } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, todayYmd, USER_ID, collectConsoleErrors, capture } from "./helpers.js";
 
 const catalog = parseCatalog();
 const row = (date, meals) => ({ user_id: USER_ID, log_date: date, state: { meals, extras: [], workoutDone: false }, updated_at: "2026-01-01T00:00:00Z" });
@@ -31,7 +31,7 @@ for (const width of [320, 390, 1280]) test(`la primera vez conversa, guarda y si
   await expect(box.getByLabel("Tu respuesta")).toBeInViewport();
   await say(page, "Normalmente avena con plátano o pan con huevo");
   await expect(log).toContainText("Anotado: avena con plátano y pan con huevo.");
-  if (process.env.CAPTURE_KNOWN) await page.screenshot({ path: `${process.env.CAPTURE_KNOWN}/charla-${width}.png` });
+  await capture(page, `charla-inicial/charla-${width}.png`);
   await say(page, "depende");
   await expect(log).toContainText("¿Qué almorzaste ayer?");
   await say(page, "Arroz con pollo");
@@ -46,7 +46,7 @@ for (const width of [320, 390, 1280]) test(`la primera vez conversa, guarda y si
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await box.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(box.getByRole("button", { name: "Guardar y registrar mi comida" })).toBeInViewport();
-  if (process.env.CAPTURE_KNOWN) await page.screenshot({ path: `${process.env.CAPTURE_KNOWN}/charla-resumen-${width}.png` });
+  await capture(page, `charla-inicial/charla-resumen-${width}.png`);
   await box.getByRole("button", { name: "Guardar y registrar mi comida" }).click();
   await expect(page.locator("#overlay h3")).toHaveText("Registrar algo que comí");
   const prefs = lastPrefs(calls);

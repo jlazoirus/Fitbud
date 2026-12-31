@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges } from './helpers.js';
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, capture } from './helpers.js';
 
 for (const width of [390, 1280]) test(`chat espera dentro del hilo y respeta el contexto (${width}px)`, async ({ page, context }) => {
   await page.setViewportSize({ width, height: 844 });
@@ -36,7 +36,7 @@ for (const width of [390, 1280]) test(`chat espera dentro del hilo y respeta el 
   await expect(page.locator('#coachTyping')).toBeVisible();
   expect(await page.evaluate(() => loadCoachChat().some(m => m.text === 'duplicado'))).toBe(false);
   await page.locator('#coachTyping').scrollIntoViewIfNeeded();
-  await page.screenshot({path:`/tmp/coach-thinking-${width}.png`});
+  await capture(page, `coach-conversation/coach-thinking-${width}.png`);
   await page.emulateMedia({reducedMotion:'reduce'});
   expect(await dot.evaluate(el => getComputedStyle(el).animationName)).toBe('none');
   release();

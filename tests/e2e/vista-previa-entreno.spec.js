@@ -2,11 +2,9 @@
 // bloques numerados con miniatura, dosis y «La última vez» por ejercicio;
 // «Iniciar entreno» es la única acción destacada y queda fija abajo. Cambiar,
 // editar, adaptar, registrar otra actividad y personalizar están en «···».
-import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, workoutMore, qaArchive } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, workoutMore, capture } from "./helpers.js";
 
-const ARCHIVE = qaArchive("req-418");
 
 async function boot(page, context, opts) {
   await installMocks(context, opts);
@@ -131,7 +129,6 @@ test("en descanso no hay inicio fijo; cambiar el entreno sigue en «···»", a
 });
 
 test("la vista previa cabe sin desbordar (320, 390, 1280)", async ({ page, context }) => {
-  fs.mkdirSync(ARCHIVE, { recursive: true });
   const errors = await boot(page, context);
   for (const width of [320, 390, 1280]) {
     await page.setViewportSize({ width, height: 844 });
@@ -142,9 +139,9 @@ test("la vista previa cabe sin desbordar (320, 390, 1280)", async ({ page, conte
       return { overflow: document.documentElement.scrollWidth > innerWidth, barInView: bar.top >= 0 && bar.bottom <= innerHeight, rowsFit: rows.every((r) => r.right <= innerWidth && r.height >= 44) };
     });
     expect(layout).toEqual({ overflow: false, barInView: true, rowsFit: true });
-    await page.screenshot({ path: `${ARCHIVE}/vista-previa-${width}.png` });
+    await capture(page, `req-418/vista-previa-${width}.png`);
     await page.evaluate(() => { const el = document.querySelector(".wk-blocks"); el.scrollIntoView({ block: "start" }); });
-    await page.screenshot({ path: `${ARCHIVE}/bloques-${width}.png` });
+    await capture(page, `req-418/bloques-${width}.png`);
   }
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });

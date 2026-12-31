@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { installMocks, seedLoggedInUser, autoDismissNudges, collectConsoleErrors } from './helpers.js';
+import { installMocks, seedLoggedInUser, autoDismissNudges, collectConsoleErrors, capture } from './helpers.js';
 for (const width of [390,1280]) {
   test(`invitaciones: generar, compartir y consultar éxito (${width}px)`,async({page,context})=>{
     await page.setViewportSize({width,height:844});
@@ -32,7 +32,7 @@ for (const width of [390,1280]) {
     await expect(page.locator('#refLink0')).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.evaluate(()=>document.querySelector("#app").scrollTop=0);
-    await page.screenshot({path:`work/referrals-${width}.png`,fullPage:true});
+    await capture(page, `referrals/referrals-${width}.png`, { fullPage: true });
     expect(errors).toEqual([]);
   });
 }

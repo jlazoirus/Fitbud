@@ -2,7 +2,7 @@
 // come. Aceptar cambia las comidas pendientes; lo descartado no vuelve en 28 días.
 // Red simulada; cero llamadas pagadas.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, USER_ID, collectConsoleErrors } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, USER_ID, collectConsoleErrors, capture } from "./helpers.js";
 
 const dish = (id, name, slug, slots) => ({ id, name, slug, compatible_slots: slots, slot: slots[0], diet_tags: ["omnivoro", "vegetariano", "vegano"], meal_weight: "light", meal_form: "bowl", needs_kitchen: false, cooking_minutes: 5 });
 const all = ["desayuno", "almuerzo", "cena"];
@@ -43,7 +43,7 @@ for (const width of [320, 390, 1280]) test(`proteína baja: propone sumar a una 
   await expect(add).toContainText("Pollo con arroz y brócoli");
   for (const button of await add.getByRole("button").all()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => { const s = document.querySelector(".sheet"); return s.scrollWidth <= s.clientWidth && document.documentElement.scrollWidth <= innerWidth; })).toBe(true);
-  if (process.env.CAPTURE_CHECKIN) await page.screenshot({ path: `${process.env.CAPTURE_CHECKIN}/413-${width}.png` });
+  await capture(page, `checkin-mejoras/413-${width}.png`);
   const change = await page.evaluate(() => _ciFood.find((c) => c.type === "add"));
   await add.getByRole("button", { name: "Aceptar", exact: true }).click();
   await expect(block(page)).toContainText("Cambiamos 2 comidas pendientes");

@@ -1,4 +1,4 @@
-import { openManualEntry } from "./helpers.js";
+import { openManualEntry, capture } from "./helpers.js";
 import { test, expect } from "@playwright/test";
 import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, daysFromToday, todayYmd, SUPA_URL, USER_ID, collectConsoleErrors } from "./helpers.js";
 
@@ -49,7 +49,7 @@ for(const width of [320,390,1280])test(`preparación semanal visible y opcional 
   await expect(weekly.getByRole("checkbox")).not.toBeChecked();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(await weekly.getByRole("button").evaluate(b=>b.getBoundingClientRect().bottom<innerHeight)).toBe(true);
-  if(process.env.CAPTURE_NUTRITION_CONTINUITY)await page.screenshot({path:`/tmp/req-349-nutricion-${width}.png`,fullPage:true});
+  await capture(page, `nutricion-continuidad/req-349-nutricion-${width}.png`, { fullPage: true });
   expect(paid).toEqual([]);expect(errors).toEqual([]);
 });
 
@@ -61,7 +61,7 @@ test("guardar sin lácteos repara pendientes y conserva consumo, pasado, saltada
   await page.locator('[data-tab="perfil"]').click();await page.locator("#pfSecComidas > summary").click();
   await page.check("#pf_diet_sin_lacteos");await page.locator("#profileSaveFloat button").click();
   await expect(page.locator(".nutrition-update")).toContainText("Actualizamos 2 comidas pendientes");
-  if(process.env.CAPTURE_NUTRITION_CONTINUITY)await page.screenshot({path:"/tmp/req-349-preferencias.png",fullPage:true});
+  await capture(page, "nutricion-continuidad/req-349-preferencias.png", { fullPage: true });
   expect(saved().diet).toEqual(expect.arrayContaining(["omnivoro","sin_lacteos"]));
   const after=await page.evaluate(d=>JSON.stringify({past:dayState(d.yesterday),done:mealState(d.today,"desayuno"),skip:mealState(d.today,"cena"),chosen:mealState(d.tomorrow,"almuerzo")}),{today,tomorrow,yesterday});
   expect(after).toBe(before);
@@ -88,7 +88,7 @@ test("rechazar tres platos sustituye sin vacíos y Deshacer respeta cambios post
     expect(value.name).toBeTruthy();expect(rejected).not.toContain(value.name);
   }
   expect(saved().blockedDishes).toHaveLength(3);
-  if(process.env.CAPTURE_NUTRITION_CONTINUITY)await page.screenshot({path:"/tmp/req-349-rechazo.png",fullPage:true});
+  await capture(page, "nutricion-continuidad/req-349-rechazo.png", { fullPage: true });
   const eaten=await page.evaluate(()=>{mealState(todayStr(),"desayuno").done=true;commitDay(todayStr());return JSON.stringify(mealState(todayStr(),"desayuno"));});
   await page.locator(".nutrition-update").getByRole("button",{name:"Deshacer",exact:true}).click();
   await expect(page.locator(".nutrition-update")).toContainText("Deshicimos");
@@ -102,7 +102,7 @@ test("sin alternativas explica el hueco, persiste y permite registrar lo realmen
   await page.locator('[data-tab="nutricion"]').click();
   await expect(page.locator("#app")).toContainText("Sin alternativa compatible");
   await expect(page.locator("#app")).toContainText("Tus restricciones siguen activas");
-  if(process.env.CAPTURE_NUTRITION_CONTINUITY)await page.screenshot({path:"/tmp/req-349-sin-alternativa.png",fullPage:true});
+  await capture(page, "nutricion-continuidad/req-349-sin-alternativa.png", { fullPage: true });
   await gotoApp(page);await page.locator('[data-tab="nutricion"]').click();
   await page.getByRole("button",{name:"Registrar lo que comí",exact:true}).first().click();
   await openManualEntry(page);

@@ -163,6 +163,7 @@ run("validate-strength-only-schedule.mjs", "node scripts/validate-strength-only-
 run("validate-training-day-kinds.mjs", "node scripts/validate-training-day-kinds.mjs");
 run("validate-indoor-cycling.mjs", "node scripts/validate-indoor-cycling.mjs");
 run("validate-e2e-training-fixture.mjs", "node scripts/validate-e2e-training-fixture.mjs");
+run("validate-e2e-captures.mjs", "node scripts/validate-e2e-captures.mjs");
 run("test-sync-conflicts.mjs", "node scripts/test-sync-conflicts.mjs");
 run("validate-sync-safe-merge.mjs", "node scripts/validate-sync-safe-merge.mjs");
 run("test-admin-api.mjs", "node scripts/test-admin-api.mjs");

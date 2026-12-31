@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, completePrefs, screeningFixture, startGuidedSession } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, completePrefs, screeningFixture, startGuidedSession, capture } from "./helpers.js";
 
 async function boot(page, context, opts={}) {
   await installMocks(context, opts);
@@ -14,7 +14,7 @@ for(const width of [390,1280]) test(`Coach acompaña y lleva a Entreno (${width}
   await boot(page,context);
   const welcome=page.locator(".coach-welcome");
   await expect(welcome).toContainText("Vamos paso a paso");
-  if(process.env.CAPTURE_COACH_WELCOME)await page.screenshot({path:`/tmp/coach-welcome-${width}.png`});
+  await capture(page, `coach-welcome/coach-welcome-${width}.png`);
   const before=await page.evaluate(()=>JSON.stringify(dayState(todayStr())));
   await welcome.getByRole("button",{name:"¿Cómo entreno hoy?",exact:true}).click();
   const reply=page.locator(".coach-guide-reply").last();

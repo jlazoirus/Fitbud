@@ -1,4 +1,4 @@
-import { openManualEntry } from "./helpers.js";
+import { openManualEntry, capture } from "./helpers.js";
 import { test, expect } from "@playwright/test";
 import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, screeningFixture, startGuidedSession } from "./helpers.js";
 
@@ -44,18 +44,14 @@ for(const width of [320,390,1280]) test(`Hoy prioriza registro, entreno y coach 
   });
   expect(layout.ordered).toBe(true);expect(layout.overflow).toBe(false);
   expect(layout.controls.every(h=>h>=44)).toBe(true);
-  if(process.env.CAPTURE_OPTIONAL_MENU){
-    await page.screenshot({path:`/tmp/req-316-hoy-${width}.png`,fullPage:true});
-    await suggestion.scrollIntoViewIfNeeded();
-    await page.screenshot({path:`/tmp/req-316-suggestion-${width}.png`});
-  }
+  await capture(page, `home-optional-menu/req-316-hoy-${width}.png`, { fullPage: true });
+  await suggestion.scrollIntoViewIfNeeded();
+  await capture(page, `home-optional-menu/req-316-suggestion-${width}.png`);
   await page.locator('[data-tab="nutricion"]').click();
   await expect(app.locator(".mini-macro-dash")).toContainText("Proteínas");
   await expect(app.locator(".nutrition-week").getByRole("button",{name:"Preparar mi semana",exact:true})).toBeVisible();
-  if(process.env.CAPTURE_OPTIONAL_MENU){
-    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-    await page.screenshot({path:`/tmp/req-316-nutrition-${width}.png`});
-  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await capture(page, `home-optional-menu/req-316-nutrition-${width}.png`);
   expect(paid).toEqual([]);expect(errors).toEqual([]);
 });
 

@@ -2,11 +2,9 @@
 // Arriba, nombre, ciclo, semana del plan, cumplimiento de la semana y racha;
 // cada sección dice su estado en una línea, igual a lo guardado. Sin precios
 // para quien tiene acceso beta (REQ-208).
-import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, USER_ID, qaArchive } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, USER_ID, capture } from "./helpers.js";
 
-const ARCHIVE = qaArchive("req-421");
 const days = (n) => new Date(Date.now() + n * 86400000).toISOString();
 
 async function openProfile(page) {
@@ -76,7 +74,6 @@ test("acceso beta: la suscripción dice su vigencia sin precios", async ({ page,
 });
 
 test("el resumen cabe sin desbordar (320, 390, 1280)", async ({ page, context }) => {
-  fs.mkdirSync(ARCHIVE, { recursive: true });
   await installMocks(context);
   await seedLoggedInUser(page);
   await autoDismissNudges(page);
@@ -88,7 +85,7 @@ test("el resumen cabe sin desbordar (320, 390, 1280)", async ({ page, context })
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     const box = await page.locator(".pf-summary").boundingBox();
     expect(box.x + box.width).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: `${ARCHIVE}/perfil-${width}.png` });
+    await capture(page, `req-421/perfil-${width}.png`);
   }
   expect(errors, `Errores de consola:\n${errors.join("\n")}`).toEqual([]);
 });

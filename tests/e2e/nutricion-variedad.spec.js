@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { parseCatalog } from '../../scripts/seed-catalog.mjs';
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, collectConsoleErrors } from './helpers.js';
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, collectConsoleErrors, capture } from './helpers.js';
 const catalog=parseCatalog();
 
 for(const width of [390,1280])test(`semanas y regeneración consideran el borrador sin guardar (${width}px)`,async({page,context})=>{
@@ -37,6 +37,6 @@ for(const width of [390,1280])test(`semanas y regeneración consideran el borrad
   await expect(overlay.getByRole('status')).toContainText('revisar tus preferencias');
   await expect(page.locator('#toast')).not.toContainText('Ya usaste tus opciones nuevas');
   expect(await overlay.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
-  await page.screenshot({path:`/tmp/diet-review-${width}.png`});
+  await capture(page, `nutricion-variedad/diet-review-${width}.png`);
   expect(errors).toEqual([]);
 });

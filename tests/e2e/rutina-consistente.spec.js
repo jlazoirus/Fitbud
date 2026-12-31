@@ -1,9 +1,9 @@
 // REQ-358: la rutina elegida es la misma en Hoy, el resumen, las demos y el reproductor.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, startGuidedSession, workoutMore } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, startGuidedSession, workoutMore, capture } from "./helpers.js";
 
 for (const width of [320, 390, 1280]) {
-  test(`reemplazar una rutina de un plan personalizado actualiza todas las vistas (${width}px)`, async ({ page, context }, testInfo) => {
+  test(`reemplazar una rutina de un plan personalizado actualiza todas las vistas (${width}px)`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 844 });
     const { calls, tables } = await installMocks(context);
     await seedLoggedInUser(page);
@@ -80,9 +80,9 @@ for (const width of [320, 390, 1280]) {
     await page.locator("#tabs").getByText("Entreno").click();
     await assertRoutine("Pull del viernes");
     await title.scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath("rutina.png") });
+    await capture(page, "rutina-consistente/rutina.png");
     await cards.first().scrollIntoViewIfNeeded();
-    await page.screenshot({ path: testInfo.outputPath("visuales.png") });
+    await capture(page, "rutina-consistente/visuales.png");
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     // Iniciar fija el nombre y los ejercicios en el historial, sin tocar el entreno fuente.

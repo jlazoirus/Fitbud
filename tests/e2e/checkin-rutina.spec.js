@@ -1,7 +1,7 @@
 // REQ-414: el check-in semanal propone ajustar la rutina a lo que la persona cumple.
 // Nada cambia sin aceptar; lo descartado no vuelve en 28 días. Red simulada; cero llamadas pagadas.
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, profileFixture, daysFromToday, collectConsoleErrors } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, completePrefs, profileFixture, daysFromToday, collectConsoleErrors, capture } from "./helpers.js";
 
 async function boot(page, context, prefs = {}) {
   const errors = collectConsoleErrors(page);
@@ -67,7 +67,7 @@ for (const width of [320, 390, 1280]) test(`cambia siempre un ejercicio: aceptar
   await expect(block(page)).not.toContainText(/\bIA\b|modelo|prompt/);
   for (const button of await item.getByRole("button").all()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => { const s = document.querySelector(".sheet"); return s.scrollWidth <= s.clientWidth && document.documentElement.scrollWidth <= innerWidth; })).toBe(true);
-  if (process.env.CAPTURE_CHECKIN) await page.screenshot({ path: `${process.env.CAPTURE_CHECKIN}/414-${width}.png` });
+  await capture(page, `checkin-rutina/414-${width}.png`);
   expect(await planIds(page)).toEqual(before);
   await item.getByRole("button", { name: "Aceptar", exact: true }).click();
   await expect(block(page)).toContainText("Ya está en tus próximos entrenos");

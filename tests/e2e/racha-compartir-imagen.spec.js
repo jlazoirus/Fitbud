@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
-import {installMocks,seedLoggedInUser,gotoApp,autoDismissNudges,daysFromToday,USER_ID} from './helpers.js';
+import {installMocks,seedLoggedInUser,gotoApp,autoDismissNudges,daysFromToday,USER_ID,capture} from './helpers.js';
 const meal=()=>({done:true,ovr:{name:'Comida privada',kcal:500,p:30,c:50,f:15}});
 async function boot(page,context,recovered=false){
   const rows=Array.from({length:7},(_,i)=>({user_id:USER_ID,log_date:daysFromToday(-1-i-(recovered?1:0)),state:{meals:{desayuno:meal(),almuerzo:meal(),cena:meal()},workoutDone:true,extras:[]},updated_at:new Date().toISOString()}));
@@ -16,12 +16,11 @@ for(const width of [390,1280])test(`descarga una imagen PNG real de la racha (${
   await boot(page,context);
   await expect(page.getByRole('dialog')).toContainText('Solo se comparte tu número de racha');
   await expect(page.locator('#streakSharePreview')).toHaveAttribute('alt','Mi racha en Evolv: 7 días. Un día a la vez.');
-  await page.screenshot({path:`/tmp/racha-compartir-${width}.png`});
+  await capture(page, `racha-compartir-imagen/racha-compartir-${width}.png`);
   const promise=page.waitForEvent('download');
   await page.getByRole('button',{name:'Descargar imagen',exact:true}).click();
   const download=await promise;expect(download.suggestedFilename()).toBe('evolv-racha-7-dias.png');
-  await download.saveAs(`/tmp/evolv-racha-${width}.png`);
-  const bytes=await readFile(`/tmp/evolv-racha-${width}.png`);
+  const bytes=await readFile(await download.path());
   expect(bytes.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');
   expect(bytes.readUInt32BE(16)).toBe(1080);expect(bytes.readUInt32BE(20)).toBe(1350);
   await page.getByRole('button',{name:'Cerrar',exact:true}).click();

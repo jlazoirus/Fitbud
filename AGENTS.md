@@ -118,6 +118,10 @@ El selector del auditor rota el journey automáticamente (estado en `.git/fitbro
 
 `.claude/skills/impeccable/` es la skill de diseño (pbakaus/impeccable, copia sin editar). En Claude Code, `.claude/settings.json` corre su detector tras cada Edit/Write de UI y una pasada completa al cerrar el turno; los hallazgos reales se corrigen, no se silencian. Cualquier agente puede correrlo a mano: `.claude/skills/impeccable/scripts/impeccable detect app/index.html` (la portada pública es `index.html`, REQ-352). Config compartida en `.impeccable/config.json` (telemetría apagada).
 
+## Evidencia visual de las pruebas
+
+Las pruebas E2E no guardan nada en el equipo (REQ-434). Una spec que necesite evidencia usa `capture(page, "req-NN/pantalla.png")` o `captureData()` de `tests/e2e/helpers.js`; el flujo «Capturas web» de GitHub Actions las guarda. Para verlas en local: `QA_ARCHIVE=<carpeta> npx playwright test <spec>`.
+
 ## Autocomprobación de los selectores
 
 ```bash

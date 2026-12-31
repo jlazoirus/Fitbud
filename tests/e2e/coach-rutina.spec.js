@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, startGuidedSession, completePrefs, workoutMore } from "./helpers.js";
+import { installMocks, seedLoggedInUser, gotoApp, autoDismissNudges, collectConsoleErrors, startGuidedSession, completePrefs, workoutMore, capture } from "./helpers.js";
 
 const exercises=[{exerciseId:"leg-press",sets:3,reps:"10-12",restSeconds:90},{exerciseId:"seated-leg-curl",sets:3,reps:"12",restSeconds:75}];
 async function boot(page,context,options={}){
@@ -35,7 +35,7 @@ async function ask(page){
   await page.locator('#coachInput').press('Enter');
   await expect(page.locator('.coach-msg.coach:not(#coachTyping)').last()).toContainText('Revísala antes de guardar');
 }
-for(const width of [320,390,1280])test(`conversar, revisar y guardar una rutina persistente (${width}px)`,async({page,context},testInfo)=>{
+for(const width of [320,390,1280])test(`conversar, revisar y guardar una rutina persistente (${width}px)`,async({page,context})=>{
   await page.setViewportSize({width,height:844});
   const {calls,tables}=await boot(page,context),errors=collectConsoleErrors(page);
   const {action,requests}=await proposal(page,context);
@@ -50,7 +50,7 @@ for(const width of [320,390,1280])test(`conversar, revisar y guardar una rutina 
   await page.locator('#rc_keep').fill('Quiero conservar los dos ejercicios y evitar el peso libre.');
   await page.locator('#overlay details summary').click();
   await page.locator('[name="rc_preserve"][value="leg-press"]').check();
-  await page.screenshot({path:testInfo.outputPath('conversacion.png')});
+  await capture(page, `coach-rutina/conversacion-${width}.png`);
   await page.getByRole('button',{name:'Preparar propuesta',exact:true}).click();
   const review=page.getByRole('button',{name:'Revisar rutina semanal',exact:true});
   await expect(review).toBeVisible();
@@ -67,7 +67,7 @@ for(const width of [320,390,1280])test(`conversar, revisar y guardar una rutina 
   await expect(page.locator('#overlay')).toContainText('3 × 10-12');
   await expect(page.locator('#overlay')).toContainText('se repite',{ignoreCase:true});
   expect(await page.evaluate(()=>JSON.stringify(profile.prefs))).toBe(before.prefs);
-  await page.screenshot({path:testInfo.outputPath('revision.png')});
+  await capture(page, `coach-rutina/revision-${width}.png`);
   await page.getByRole('button',{name:'Aplicar a mis próximos entrenamientos',exact:true}).evaluate(el=>{el.click();el.click();});
   await expect(page.locator('#overlay')).toHaveCount(0);
   await expect.poll(()=>tables.profiles.row.prefs.weeklyRoutine?.sessions).toEqual(action.sessions);
@@ -79,7 +79,7 @@ for(const width of [320,390,1280])test(`conversar, revisar y guardar una rutina 
     expect(await page.evaluate(()=>workoutPrescription(current).steps.filter(s=>s.type==='strength').map(s=>({id:s.exerciseSlug,sets:s.prescribedSets,reps:s.reps,rest:s.restSeconds})))).toEqual(exercises.map(e=>({id:e.exerciseId,sets:e.sets,reps:e.reps,rest:e.restSeconds})));
   };
   await assertWorkout();
-  await page.screenshot({path:testInfo.outputPath('entreno.png')});
+  await capture(page, `coach-rutina/entreno-${width}.png`);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   expect(await page.evaluate(()=>effectiveWorkout(addDays(todayStr(),7)).workout.name)).toBe('Mi pierna en máquinas');
   await gotoApp(page);
