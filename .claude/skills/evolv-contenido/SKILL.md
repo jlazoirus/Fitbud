@@ -36,7 +36,7 @@ Columnas de la hoja (A–Q): `semana_inicio, red, pieza, fecha_publicacion, pila
 - **Cobro y marca:** nunca la palabra "beta". El cierre de cada texto es "Mira los planes: enlace en el perfil." Nada de precios en las piezas orgánicas.
 - **No se piden comentarios ni etiquetas a otras personas**, tampoco con preguntas de cierre (Claudia, 29 dic 2026). Tampoco se usan símbolos que no se entienden (">"): se escribe en palabras ("Constante le gana a perfecto").
 - **Una idea por escena**, texto grande y corto. Si hay que apretar, sobra texto.
-- **Marcas obligatorias:** Instagram `isAiGenerated: true`; TikTok `isAigc: true` y `commercialContentOwnBrand: true`; YouTube `isAiGeneratedContent: true`.
+- **Marcas obligatorias:** Instagram `isAiGenerated: true`; TikTok `isAigc: true` y `commercialContentOwnBrand: true`; YouTube `isAiGeneratedContent: true`. Los campos de IA van en `false` solo si la pieza es material grabado por el equipo, sin nada generado.
 - **Redes:** Instagram, TikTok y YouTube. Facebook no recibe publicaciones desde el 7 dic 2026.
 - **Nunca borrar** una publicación programada: se pasa a borrador (`draft: true`).
 - **No repetir** clips de Higgsfield ya publicados.

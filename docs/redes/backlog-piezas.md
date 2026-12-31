@@ -40,9 +40,25 @@ Estos lineamientos mandan sobre cualquier otra regla del agente. Corrígelos aqu
 
 - Español de Perú, tuteando, frases cortas.
 - El mensaje central: no necesitas el plan perfecto, necesitas un plan B. Constancia por encima de perfección.
-- Series: Don Imprevisto (el plan se cae y hay plan B), Confesiones (un tropiezo real y cómo se sigue), Esto o Esto (comparaciones y quiz), Consejo (un consejo práctico) y Detrás del club.
+- Enfoque positivo: puedes comer lo que quieras y salir a cenar, y mantener tu plan el resto de los días. Las piezas no giran en torno al fallo ni a la culpa.
 - Cierre del texto de la publicación: "Mira los planes: enlace en el perfil."
 - Nunca la palabra "beta", nunca precios en publicaciones orgánicas, nunca menciones de IA en los textos.
+
+### Series
+
+Enfoque definido por Claudia el 31 dic 2026.
+
+| Serie | Qué es | Estructura |
+| --- | --- | --- |
+| Confesiones | Algo que disfrutaste, contado en primera persona y sin culpa | Lo que disfruté, qué hice con mi plan después, sigo en marcha |
+| Don Imprevisto | Un personaje que trae invitaciones y cambios de planes. Le dices que sí y tu plan sigue | La invitación, el sí, cómo sigue el plan |
+| Esto o Esto | Dos opciones cotidianas lado a lado, sin prohibir nada. También en quiz | Una opción por lado, una comparación por lámina |
+| Consejo | Un problema concreto y una respuesta que se usa hoy | Pregunta, respuesta, pasos |
+| Detrás del club | Un cambio en la app que nació de algo detectado en los usuarios | Qué notamos, qué cambiamos, cómo se ve ahora |
+| Encontré mi Plan B | La app y sus funciones, con grabación real de pantalla | Una situación, la función que la resuelve, el resultado |
+
+- En Confesiones y Don Imprevisto se evita "se me cayó", "fallé", "me rompió la semana" y compensar una comida con ejercicio o ayuno.
+- En Detrás del club, el origen tiene que ser real y estar registrado en el repo. No se nombra a ningún usuario ni se usan sus mensajes o capturas sin su permiso.
 
 ### Formato
 
@@ -57,6 +73,15 @@ Estos lineamientos mandan sobre cualquier otra regla del agente. Corrígelos aqu
 - Todo el texto fuera de lo que tapan la interfaz de Instagram y TikTok: la franja de arriba, la de abajo y los botones de la derecha.
 - Logo de EVOLV en la última escena, bajo el texto.
 - Cortes limpios entre escenas, sin fundidos.
+
+### De dónde sale el contenido nuevo
+
+Decisión de Claudia, 31 dic 2026.
+
+- El contenido nuevo parte de dos fuentes: un avatar propio de Evolv y material grabado por el equipo.
+- El avatar todavía no existe. Falta definir su aspecto, su voz, su papel (coach, usuario o presentador) y en qué series aparece. Hasta entonces no se generan piezas con avatar.
+- Se permiten personas realistas hechas con IA. No se presentan como clientes reales, ni en testimonios, ni en antes y después.
+- Toda pieza con avatar o personas hechas con IA lleva la etiqueta de IA de cada red. El material grabado, sin nada generado, no la lleva.
 
 ### Videos generados
 

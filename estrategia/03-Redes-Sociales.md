@@ -126,6 +126,8 @@ La gente avanza por tres escalones:
 2. **Participa:** comenta, responde la pregunta de la semana, etiqueta a alguien o usa `#MiPlanB`.
 3. **Se inscribe:** deja sus datos en `evolvapp.club/unete`. Desde ahí puede postular a la beta.
 
+> **Cambio del 31 dic 2026 (Claudia):** las series tienen un enfoque positivo y una definición nueva. Manda `docs/redes/backlog-piezas.md`, sección "Series".
+
 Seis piezas por semana, sobre todo reels, siempre el mismo día para crear costumbre:
 
 | Día | Serie | Formato | Para qué |
@@ -172,7 +174,7 @@ Primero lo real. Lo generado solo acompaña.
 **Reglas para lo generado con Higgsfield:**
 
 - No copiar piezas ni personajes de otras marcas. Se toma el formato, no la creatividad.
-- Nunca personas realistas, clientes, testimonios, cuerpos, antes y después, ni coaches inventados.
+- Se permiten personas realistas (Claudia, 31 dic 2026), pero nunca como clientes reales, en testimonios ni en antes y después. El avatar de Evolv está por definir: manda `docs/redes/backlog-piezas.md`.
 - Nunca técnica de ejercicios: un video generado puede enseñar mala ejecución.
 - Nunca pantallas de la app ni logos.
 - Sin texto dentro de la imagen: se agrega en edición, porque los modelos deforman las palabras.

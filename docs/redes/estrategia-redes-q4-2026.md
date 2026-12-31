@@ -91,17 +91,19 @@ Vertical 9:16, 5 seconds. Close-up of a Peruvian lunch container (tapper) on a k
 Este calendario junta lo mejor de dos versiones. De la del 10 de noviembre toma los consejos prácticos que ya funcionaron, las horas de Metricool, 4 piezas por semana y las piezas de la app. De la del 9 de noviembre (Club del Plan B) toma un tema por semana, las series fijas y el cierre que pide un comentario o una etiqueta. Hoy hay 0 comentarios y 0 compartidos, y eso es lo primero que hay que mover.
 
 > **Cambio del 29 dic 2026 (Claudia):** ninguna pieza pide comentarios ni etiquetar a alguien. Los llamados de esta tabla ya están actualizados.
+>
+> **Cambio del 31 dic 2026 (Claudia):** las series pasan a un enfoque positivo. La definición vigente está en `docs/redes/backlog-piezas.md`, sección "Series".
 
 **La semana tipo:**
 
 | Día y hora (Lima) | Serie | Qué es | Llamado al final |
 | --- | --- | --- | --- |
 | Lunes, 18:00 | Esto / Esto | Carrusel: dos opciones lado a lado | Guárdalo |
-| Martes, 18:00 | Confesiones | Reel de texto con un fallo reconocible | Mira los planes |
+| Martes, 18:00 | Confesiones | Reel: algo que disfruté y cómo sigue mi plan | Mira los planes |
 | Miércoles, 12:00 | Consejo | Reel de 15–25 s: pregunta y respuesta útil | Guárdalo |
-| Jueves, 18:00 | Don Imprevisto | Reel con el personaje | Mira los planes |
-| Viernes, 18:00 | Detrás del club | Reel de texto: qué aprendimos y qué cambiamos | Mira los planes |
-| Domingo, 10:00 | Encontré mi Plan B | Grabación de pantalla: la app resuelve el problema de la semana | Enlace del perfil |
+| Jueves, 18:00 | Don Imprevisto | Reel con el personaje: le dices que sí y tu plan sigue | Mira los planes |
+| Viernes, 18:00 | Detrás del club | Reel: un cambio en la app que nació de lo que detectamos en los usuarios | Mira los planes |
+| Domingo, 10:00 | Encontré mi Plan B | Grabación de pantalla: una función de la app en uso | Enlace del perfil |
 
 Las piezas de los lunes, martes, jueves, viernes y domingos ya estaban hechas y programadas en Metricool desde el 9 de noviembre. El 10 de noviembre se pasaron a estas horas. Los miércoles se suman los consejos, que son el formato que más vistas tuvo. Así sale una pieza por día, nunca más.
 
