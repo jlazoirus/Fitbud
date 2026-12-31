@@ -34,7 +34,7 @@ Columnas de la hoja (A–Q): `semana_inicio, red, pieza, fecha_publicacion, pila
 ## Reglas que no se rompen
 
 - **Cobro y marca:** nunca la palabra "beta". El cierre de cada texto es "Mira los planes: enlace en el perfil." Nada de precios en las piezas orgánicas.
-- **Nada de "Comenta yo"** ni símbolos que no se entienden (">"): se escribe en palabras ("Constante le gana a perfecto").
+- **No se piden comentarios ni etiquetas a otras personas**, tampoco con preguntas de cierre (Claudia, 29 dic 2026). Tampoco se usan símbolos que no se entienden (">"): se escribe en palabras ("Constante le gana a perfecto").
 - **Una idea por escena**, texto grande y corto. Si hay que apretar, sobra texto.
 - **Marcas obligatorias:** Instagram `isAiGenerated: true`; TikTok `isAigc: true` y `commercialContentOwnBrand: true`; YouTube `isAiGeneratedContent: true`.
 - **Redes:** Instagram, TikTok y YouTube. Facebook no recibe publicaciones desde el 7 dic 2026.
@@ -61,7 +61,7 @@ Música: `generate_audio` con `elevenlabs_music_v2_5`, instrumental (`force_inst
 2. `node scripts/social/overlay.cjs escenas.json` renderiza los textos y sale con error si algún bloque cae bajo la interfaz.
 3. `scripts/social/compose.sh salida.mp4 musica.mp3 11.75 "c1.mp4,c2.mp4" "o1.png@0-2.9,o2.png@2.9-5.85,o3.png@5.85-8.8,o4.png@8.8-11.75"`. Cortes limpios, sin fundidos (un fundido deja cuadros en blanco).
 
-Carruseles: láminas de 1080x1350, una idea por lámina, el mismo estilo (Inter, verde `#c8f04a`, texto blanco sobre oscuro).
+Carruseles: láminas de 1080x1350, una idea por lámina, el mismo estilo (títulos en Inter, claramente más grandes; texto en Manrope; lima de marca `#D6FF3A`, texto blanco sobre oscuro).
 
 ## 3. Revisión cuadro por cuadro (regla obligatoria, 9 dic 2026)
 
@@ -69,7 +69,7 @@ Toda pieza que sale, incluidas las viejas, reutilizadas y los anuncios:
 
 1. `scripts/social/frame-sheets.sh final.mp4 carpeta`: todos los cuadros a 30 fps con las zonas tapadas en rojo (1080x1920: arriba y<270, abajo y>1520, botones x>940 entre y 1000 y 1700).
 2. **Abre todas las hojas** y al menos un cuadro a tamaño real (`ffmpeg -ss <s> -i final.mp4 -frames:v 1 full.png`).
-3. Falla si: hay texto bajo la interfaz o fuera del lienzo, algo encimado o cortado, texto ilegible a 1:1, más de una idea por escena, "Comenta yo", artefactos de IA (sudor excesivo, manos o caras deformes, objetos que cambian de forma, cortes inventados), cuadros en blanco o el texto de una escena sobre el clip de otra.
+3. Falla si: hay texto bajo la interfaz o fuera del lienzo, algo encimado o cortado, texto ilegible a 1:1, más de una idea por escena, un pedido de comentar o etiquetar, artefactos de IA (sudor excesivo, manos o caras deformes, objetos que cambian de forma, cortes inventados), cuadros en blanco o el texto de una escena sobre el clip de otra.
 4. Si falla un clip: se regenera. Si no hay tiempo, la pieza pasa a borrador y se avisa a Jonathan.
 
 ## 4. Programar en Metricool

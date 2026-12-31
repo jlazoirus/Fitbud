@@ -52,7 +52,8 @@ Estos lineamientos mandan sobre cualquier otra regla del agente. Corrígelos aqu
 
 ### Diseño
 
-- Texto grande y corto, en blanco sobre la imagen. Etiqueta en verde (#c8f04a) con la serie o el paso.
+- Texto grande y corto, en blanco sobre la imagen. Etiqueta en el lima de marca (`#D6FF3A`), con texto oscuro encima, con la serie o el paso.
+- Letra: títulos en Inter y texto (subtítulos y etiquetas) en Manrope. El título va claramente más grande que el texto: en reels, 88 px contra 46 px, sobre 1080 px de ancho.
 - Todo el texto fuera de lo que tapan la interfaz de Instagram y TikTok: la franja de arriba, la de abajo y los botones de la derecha.
 - Logo de EVOLV en la última escena, bajo el texto.
 - Cortes limpios entre escenas, sin fundidos.
@@ -67,5 +68,5 @@ Estos lineamientos mandan sobre cualquier otra regla del agente. Corrígelos aqu
 
 - Texto apretado o tapado por la interfaz.
 - Símbolos que no se entienden, como ">": se escribe en palabras.
-- "Comenta yo" o pedidos de comentario forzados.
+- Pedir comentarios o que etiqueten a alguien, en ninguna serie: ni en la pieza ni en el texto de la publicación. Incluye "Comenta yo" y las preguntas de cierre para que respondan.
 - Sudor exagerado, manos o caras deformes, objetos que cambian de forma.
