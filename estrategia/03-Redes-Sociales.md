@@ -126,6 +126,8 @@ La gente avanza por tres escalones:
 2. **Participa:** comenta, responde la pregunta de la semana, etiqueta a alguien o usa `#MiPlanB`.
 3. **Se inscribe:** deja sus datos en `evolvapp.club/unete`. Desde ahí puede postular a la beta.
 
+> **Cambio del 31 dic 2026 (Claudia):** las series tienen un enfoque positivo y una definición nueva. Manda `docs/redes/backlog-piezas.md`, sección "Series".
+
 Seis piezas por semana, sobre todo reels, siempre el mismo día para crear costumbre:
 
 | Día | Serie | Formato | Para qué |
