@@ -81,5 +81,7 @@ export const syncQueue = namespace<SyncQueueDomain>('FITBUD_SYNC_QUEUE', [
   'countStatuses',
   'hasOpen',
   'weightKey',
+  'prepareDayState',
+  'appendResolutionLog',
 ]);
 export type * from './types/sync-queue';

@@ -166,4 +166,11 @@ export interface SyncQueueDomain {
     entityKey: string,
   ): boolean;
   weightKey(week: number | string): string;
+  prepareDayState(conflicts: SyncDomain, state: unknown): DayState;
+  appendResolutionLog(
+    payload: SyncPayload,
+    kind: string,
+    details: Record<string, unknown>,
+    context: { at: string; clientId: string },
+  ): SyncPayload;
 }
