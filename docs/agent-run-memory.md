@@ -282,3 +282,7 @@ Formato: una entrada por corrida, la más reciente al final. Incluye timestamp I
 - Tercera y última parte del pedido. Charla inicial guiada por reglas, sin llamadas pagadas. SW v291, `COACH_PROMPT_VERSION=20`. Rama `claude/stoic-gauss-16h6ai`, sin PR.
 - Verificación: suite E2E completa 543 OK / 14 con falla. `next-exercise:13` y `registro-extra-visible` escriben en una ruta del Mac: con la ruta corregida pasan 12/12. `perfil:14` falla igual en `main`. `progreso-metrica:77` agotó el tiempo en la suite completa y pasa sola. 124 checks no-E2E del gate OK.
 - Aprendizaje: `completePrefs()` marca `foodChat` como visto; una spec que pruebe el primer registro real debe quitarlo.
+
+### 2026-12-31T15:00Z · desarrollador (pedido directo) · Claude Code (nube) · REQ-432
+- Las 12 specs con ruta del Mac usan `qaArchive()`; Perfil mide sin el aviso temporal. 12 specs afectadas: 73 OK / 2 con falla, ambas de `progreso-metrica` por un error real de la app (REQ-433).
+- Aprendizaje: una spec nueva que guarde capturas o medidas usa `qaArchive("req-NN")`, nunca una ruta absoluta.

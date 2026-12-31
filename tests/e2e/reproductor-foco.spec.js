@@ -4,9 +4,9 @@
 // Técnica, sustituir y molestia son chips; el esfuerzo es opcional.
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, registerRemainingSets } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, startGuidedSession, registerRemainingSets, qaArchive } from "./helpers.js";
 
-const ARCHIVE = "/Users/jonathan/.fitbros/qa-archive/req-417";
+const ARCHIVE = qaArchive("req-417");
 
 async function boot(page, context) {
   await installMocks(context);

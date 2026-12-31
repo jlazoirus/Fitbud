@@ -4,9 +4,9 @@
 // Sin registros, una sola invitación.
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, qaArchive } from "./helpers.js";
 
-const ARCHIVE = "/Users/jonathan/.fitbros/qa-archive/req-420";
+const ARCHIVE = qaArchive("req-420");
 
 async function boot(page, context, weights) {
   await installMocks(context);

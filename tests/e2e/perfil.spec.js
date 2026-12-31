@@ -48,7 +48,14 @@ test.describe("Perfil", () => {
     expect(await detailsOpen(entreno)).toBe(true);
     expect(await detailsOpen(comidas)).toBe(false);
     // REQ-402: la tarjeta de actividad ligera es temporal (se va al descartarla); el límite mide el contenido fijo.
-    expect(await entreno.evaluate((el) => el.scrollHeight - (el.querySelector("#cardioNudgeCard")?.getBoundingClientRect().height || 0))).toBeLessThanOrEqual(1500);
+    // Se oculta al medir: restar su altura dejaba contados sus márgenes.
+    expect(await entreno.evaluate((el) => {
+      const card = el.querySelector("#cardioNudgeCard");
+      if (card) card.style.display = "none";
+      const height = el.scrollHeight;
+      if (card) card.style.display = "";
+      return height;
+    })).toBeLessThanOrEqual(1500);
 
     await comidas.locator("> summary").click();
     expect(await detailsOpen(comidas)).toBe(true);

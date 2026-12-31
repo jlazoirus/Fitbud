@@ -15368,3 +15368,20 @@ REQ-429 necesita al menos un registro. Quien empieza de cero solo recibía plato
 Los valores de un plato contado son aproximados (porciones típicas del catálogo). Quien ya tiene comidas registradas no ve la charla sola.
 ### Verificación
 `scripts/validate-food-chat.mjs` y `tests/e2e/charla-inicial.spec.js` (320/390/1280 px).
+
+## REQ-432 - Pruebas: las capturas no dependen de una ruta del Mac
+
+**Estado: implementado (2026-12-31).**
+
+### Origen
+Jonathan, 2026-12-31: «Corrige la ruta para que las pruebas pasen».
+### Problema
+12 pruebas fallaban en la nube con `ENOENT` al escribir en `/Users/jonathan/.fitbros/qa-archive`.
+### Causa raíz
+12 specs llevaban la ruta absoluta escrita. Las que solo hacen capturas pasaban porque Playwright crea la carpeta; las que escriben medidas con `fs.writeFileSync` antes, no.
+### Implementación
+`qaArchive(req)` en `tests/e2e/helpers.js` elige y crea la carpeta. Las 12 specs la usan; ninguna aserción cambia.
+### Perfil
+`perfil.spec.js:14` daba 1501 px con un máximo de 1500: restaba la altura del aviso de actividad ligera (REQ-402), pero no sus márgenes. Ahora lo oculta al medir; el contenido fijo mide 1492 px y el límite es el mismo.
+### Fuera de alcance
+La inestabilidad de `progreso-metrica` venía de un error de la app: REQ-433.

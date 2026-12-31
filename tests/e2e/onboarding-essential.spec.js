@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,profileFixture,completePrefs} from './helpers.js';
+import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,profileFixture,completePrefs,qaArchive} from './helpers.js';
 import {selectOnboardingDays,selectOnboardingKind} from './onboarding-actions.js';
 for(const width of [390,1280])test(`REQ-389: tres pantallas compactas, ≤20 campos y semana segura (${width})`,async({page,context})=>{
  await page.setViewportSize({width,height:844});const {calls}=await installMocks(context,{tables:{profiles:{row:profileFixture({})}}});
@@ -13,7 +13,7 @@ for(const width of [390,1280])test(`REQ-389: tres pantallas compactas, ≤20 cam
   const size=await page.locator('.onboarding').evaluate(el=>({height:el.scrollHeight,overflow:el.scrollWidth>el.clientWidth}));
   measurements.push({step,fields:await page.locator('.onboarding input,.onboarding select,.onboarding textarea').count(),...size});
   expect(size.height).toBeLessThanOrEqual(844*1.5);expect(size.overflow).toBe(false);
-  await page.screenshot({path:`/Users/jonathan/.fitbros/qa-archive/req-389/step-${step}-${width}.png`});
+  await page.screenshot({path:`${qaArchive('req-389')}/step-${step}-${width}.png`});
  }
  await inspect(1);await page.fill('#ob_name','Ana privada');await page.selectOption('#ob_sex','female');await page.fill('#ob_age','30');await page.fill('#ob_height','165');await page.fill('#ob_weight','65');
  await page.getByRole('button',{name:'Continuar',exact:true}).click();
@@ -21,7 +21,7 @@ for(const width of [390,1280])test(`REQ-389: tres pantallas compactas, ≤20 cam
  for(const day of [1,2,3,4,5,6])await selectOnboardingKind(page,day,[1,3,5].includes(day)?'strength':'sport');
  await inspect(2);await page.getByRole('button',{name:'Continuar',exact:true}).click();
  await inspect(3);expect(fields).toBeLessThanOrEqual(20);
- fs.writeFileSync(`/Users/jonathan/.fitbros/qa-archive/req-389/layout-${width}.json`,JSON.stringify({fields,measurements},null,2));
+ fs.writeFileSync(`${qaArchive('req-389')}/layout-${width}.json`,JSON.stringify({fields,measurements},null,2));
  // REQ-398: one attempt marks every missing field, with its message, focus and summary.
  await page.check('#ob_diet_sin_lacteos');await page.uncheck('#ob_consent_core');await page.getByRole('button',{name:'Guardar mi plan'}).click();
  const invalid=['#ob_diet_pattern','#ob_consent_core',...await page.locator('#app select[id^="ob_safety_"]').evaluateAll(els=>els.map(el=>'#'+el.id))];

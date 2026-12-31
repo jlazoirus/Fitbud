@@ -2416,3 +2416,7 @@ Script nuevo de `analyzeIntakeDays`, `primeros-dias.spec.js` y release gate.
 ## REQ-431 - Nutrición: charla inicial sobre lo que sueles comer
 
 **Estado: implementado. Cliente: web.** Pedido de Jonathan (2026-12-29): si no hay nada registrado, la primera vez que la persona registra comida se abre una charla que pregunta qué suele desayunar, almorzar, cenar y picar, y qué no quiere ver. Lo contado se guarda en privado (`prefs.usualMeals`, `prefs.foodChat`) y se sugiere como «Tus comidas» hasta que registre las reales. Se puede saltar, no se repite sola y se reabre en Nutrición → «Más opciones». PWA v291, `COACH_PROMPT_VERSION=20`. ✓ `validate-food-chat.mjs`, `charla-inicial.spec.js`. Detalle en `docs/requirements-history.md`.
+
+## REQ-432 - Pruebas: las capturas no dependen de una ruta del Mac
+
+**Estado: implementado. Cliente: web.** Pedido de Jonathan (2026-12-31): `next-exercise` y `registro-extra-visible` fallaban fuera de su Mac porque 12 specs guardaban evidencia en una ruta absoluta. `qaArchive()` (`tests/e2e/helpers.js`) usa `~/.fitbros/qa-archive` si existe y, si no, `work/qa-archive` (ignorada por Git); `QA_ARCHIVE` la cambia. La prueba de Perfil mide la sección Entrenamiento sin el aviso temporal y sus márgenes; el límite de 1500 px no cambia. Sin tocar la app. Detalle en `docs/requirements-history.md`.

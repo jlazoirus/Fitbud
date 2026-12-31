@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,profileFixture,completePrefs} from './helpers.js';
+import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,profileFixture,completePrefs,qaArchive} from './helpers.js';
 async function boot(page,context,prefs={},dismiss=true){
  const mocks=await installMocks(context,{tables:{profiles:{row:profileFixture(prefs)}}});
  await seedLoggedInUser(page);if(dismiss)await autoDismissNudges(page);await gotoApp(page);return mocks;
@@ -16,7 +16,7 @@ for(const width of [390,1280])test(`REQ-388: atrás arriba y del navegador conse
  await page.selectOption('#ob_sport','cycling');await page.selectOption('#ob_strength','none');await next(page);await visibleBack(page);
  await page.fill('#ob_allergies','maní');await page.selectOption('#ob_diet_pattern','omnivoro');await page.check('#ob_diet_sin_huevo');await page.check('#ob_consent_core');await page.selectOption('#ob_safety_chest_pain','no');
  await page.evaluate(()=>{document.querySelector('#app').scrollTop=800;});await visibleBack(page);
- await page.screenshot({path:`/Users/jonathan/.fitbros/qa-archive/req-388/sticky-${width}.png`});
+ await page.screenshot({path:`${qaArchive('req-388')}/sticky-${width}.png`});
  await page.goBack();await expect(page.locator('#ob_sport')).toHaveValue('cycling');await expect(page.locator('#ob_strength')).toHaveValue('none');
  await next(page);await expect(page.locator('#ob_allergies')).toHaveValue('maní');await expect(page.locator('#ob_diet_sin_huevo')).toBeChecked();await expect(page.locator('#ob_consent_core')).toBeChecked();
  await page.locator('[data-onboarding-back]').click();await expect(page.locator('#ob_sport')).toBeVisible();

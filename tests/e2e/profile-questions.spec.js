@@ -1,7 +1,7 @@
-import { openManualEntry } from "./helpers.js";
+import { openManualEntry, qaArchive } from "./helpers.js";
 import {test,expect} from '@playwright/test';
 import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,completePrefs,todayYmd,collectConsoleErrors} from './helpers.js';
-const archive='/Users/jonathan/.fitbros/qa-archive/req-390';
+const archive=qaArchive('req-390');
 async function boot(page,context,overrides={},mockOptions={}){
  await page.clock.install({time:new Date(todayYmd()+'T12:00:00-05:00')});
  const mock=await installMocks(context,{...mockOptions,prefs:completePrefs({diet:['omnivoro'],mealCount:4,mealTimes:['08:00','12:00','16:00','20:00'],onboardingEssentialOnly:true,profileRefinedAt:null,...overrides})});

@@ -4,9 +4,9 @@
 // plan, ordenar y saltar van en «···»; ninguna acción se pierde.
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, USER_ID, todayYmd } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, USER_ID, todayYmd, qaArchive } from "./helpers.js";
 
-const ARCHIVE = "/Users/jonathan/.fitbros/qa-archive/req-419";
+const ARCHIVE = qaArchive("req-419");
 const planned = () => ({ done: false, ovr: {
   name: "Bowl de pollo", dishName: "Bowl de pollo", gen: true, kcal: 495, p: 49, c: 56, f: 8,
   ingredientes: [{ nombre: "Pechuga de pollo", gramos: 150 }, { nombre: "Arroz blanco cocido", gramos: 200 }],

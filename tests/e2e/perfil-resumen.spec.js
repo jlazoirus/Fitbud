@@ -4,9 +4,9 @@
 // para quien tiene acceso beta (REQ-208).
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, USER_ID } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, USER_ID, qaArchive } from "./helpers.js";
 
-const ARCHIVE = "/Users/jonathan/.fitbros/qa-archive/req-421";
+const ARCHIVE = qaArchive("req-421");
 const days = (n) => new Date(Date.now() + n * 86400000).toISOString();
 
 async function openProfile(page) {

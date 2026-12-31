@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,startGuidedSession,collectConsoleErrors,registerRemainingSets} from './helpers.js';
-const archive='/Users/jonathan/.fitbros/qa-archive/req-328';
+import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,startGuidedSession,collectConsoleErrors,registerRemainingSets,qaArchive} from './helpers.js';
+const archive=qaArchive('req-328');
 async function boot(page,context){const mocks=await installMocks(context);const errors=collectConsoleErrors(page);await seedLoggedInUser(page);await autoDismissNudges(page);await gotoApp(page);await page.locator('[data-tab="entreno"]').click();await startGuidedSession(page);await page.getByRole('button',{name:'Ahora no',exact:true}).click();return {...mocks,errors};}
 // REQ-417: una serie a la vez; registrar la última pasa al siguiente ejercicio.
 async function advance(page,opts){await registerRemainingSets(page,opts);}

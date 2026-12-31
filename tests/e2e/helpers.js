@@ -8,11 +8,21 @@
 // autenticado a cualquier pantalla durante su verificación funcional.
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { INGREDIENTS, buildMealsForTargets } from "./fixtures/catalog.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+
+// REQ-432: carpeta de capturas y medidas. En el Mac, el archivo de QA de siempre;
+// donde no exista (nube, otro equipo), work/qa-archive, que Git ignora.
+export function qaArchive(req) {
+  const home = path.join(os.homedir(), ".fitbros", "qa-archive");
+  const dir = path.join(process.env.QA_ARCHIVE || (fs.existsSync(home) ? home : path.join(HERE, "../../work/qa-archive")), req);
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
 const SUPA_REF = "e2emock";
 export const SUPA_URL = `https://${SUPA_REF}.supabase.co`;
 export const STORAGE_KEY = `sb-${SUPA_REF}-auth-token`;

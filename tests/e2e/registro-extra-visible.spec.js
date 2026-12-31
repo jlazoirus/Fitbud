@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,USER_ID,todayYmd,completePrefs,collectConsoleErrors} from './helpers.js';
-const archive='/Users/jonathan/.fitbros/qa-archive/req-330';
+import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,USER_ID,todayYmd,completePrefs,collectConsoleErrors,qaArchive} from './helpers.js';
+const archive=qaArchive('req-330');
 async function boot(page,context,prepared=false){const errors=collectConsoleErrors(page),paid=[];page.on('request',r=>{if(r.url().includes('/api/claude'))paid.push(r.url());});const mocks=await installMocks(context,{prefs:completePrefs({mealCount:6,savedMeals:[{name:'Mi favorita',kcal:300,p:20,c:40,f:7}]}),tables:{day_log:{rows:prepared?[{user_id:USER_ID,log_date:todayYmd(),state:{meals:{desayuno:{done:false,ovr:{name:'Pollo con arroz',dishName:'Pollo con arroz',gen:true,kcal:500,p:35,c:60,f:13}}},extras:[]}}]:[]}}});await seedLoggedInUser(page);await autoDismissNudges(page);await gotoApp(page);await page.locator('[data-tab="nutricion"]').click();return {...mocks,errors,paid};}
 for(const width of [320,360,390,1280])for(const prepared of [false,true])test(`REQ-330: acceso sobre lista, gramos como extra y recarga (${width}, menú ${prepared})`,async({page,context})=>{
  await page.setViewportSize({width,height:844});const {calls,errors,paid}=await boot(page,context,prepared);const button=page.locator('.nutrition-register').getByRole('button',{name:'Registrar algo que comí',exact:true});await expect(button).toBeInViewport();await expect(button).toHaveClass(/btn-accent/);

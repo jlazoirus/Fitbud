@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
-import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,completePrefs,USER_ID,daysFromToday,collectConsoleErrors} from './helpers.js';
-const archive='/Users/jonathan/.fitbros/qa-archive/req-329';
+import {installMocks,seedLoggedInUser,autoDismissNudges,gotoApp,completePrefs,USER_ID,daysFromToday,collectConsoleErrors,qaArchive} from './helpers.js';
+const archive=qaArchive('req-329');
 const text=n=>String(Math.round(n*10)/10).replace('.',',');
 async function boot(page,context,opts={}){const mocks=await installMocks(context,opts);const errors=collectConsoleErrors(page);await seedLoggedInUser(page);await autoDismissNudges(page);await gotoApp(page);return {...mocks,errors};}
 async function add(page,query,grams){await page.locator('#qpSearch').fill(query);await page.locator('#qpGrams0').fill(grams);await page.locator('.qp-food').first().getByRole('button',{name:'Añadir',exact:true}).click();}

@@ -4,9 +4,9 @@
 // editar, adaptar, registrar otra actividad y personalizar están en «···».
 import fs from "node:fs";
 import { test, expect } from "@playwright/test";
-import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, workoutMore } from "./helpers.js";
+import { installMocks, seedLoggedInUser, collectConsoleErrors, gotoApp, autoDismissNudges, completePrefs, workoutMore, qaArchive } from "./helpers.js";
 
-const ARCHIVE = "/Users/jonathan/.fitbros/qa-archive/req-418";
+const ARCHIVE = qaArchive("req-418");
 
 async function boot(page, context, opts) {
   await installMocks(context, opts);
