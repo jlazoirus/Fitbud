@@ -53,7 +53,7 @@ Estos lineamientos mandan sobre cualquier otra regla del agente. Corrígelos aqu
 ### Diseño
 
 - Texto grande y corto, en blanco sobre la imagen. Etiqueta en el lima de marca (`#D6FF3A`), con texto oscuro encima, con la serie o el paso.
-- Letra: títulos en Inter y texto (subtítulos y etiquetas) en Manrope. El título va claramente más grande que el texto: en reels, 104 px contra 46 px, sobre 1080 px de ancho.
+- Letra: títulos en Inter y texto (subtítulos y etiquetas) en Manrope. El título va claramente más grande que el texto: en reels, 88 px contra 46 px, sobre 1080 px de ancho.
 - Todo el texto fuera de lo que tapan la interfaz de Instagram y TikTok: la franja de arriba, la de abajo y los botones de la derecha.
 - Logo de EVOLV en la última escena, bajo el texto.
 - Cortes limpios entre escenas, sin fundidos.
