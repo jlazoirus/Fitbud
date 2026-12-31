@@ -58,6 +58,15 @@ Estos lineamientos mandan sobre cualquier otra regla del agente. Corrígelos aqu
 - Logo de EVOLV en la última escena, bajo el texto.
 - Cortes limpios entre escenas, sin fundidos.
 
+### De dónde sale el contenido nuevo
+
+Decisión de Claudia, 31 dic 2026.
+
+- El contenido nuevo parte de dos fuentes: un avatar propio de Evolv y material grabado por el equipo.
+- El avatar todavía no existe. Falta definir su aspecto, su voz, su papel (coach, usuario o presentador) y en qué series aparece. Hasta entonces no se generan piezas con avatar.
+- Se permiten personas realistas hechas con IA. No se presentan como clientes reales, ni en testimonios, ni en antes y después.
+- Toda pieza con avatar o personas hechas con IA lleva la etiqueta de IA de cada red. El material grabado, sin nada generado, no la lleva.
+
 ### Videos generados
 
 - Primero una imagen fija revisada; después se anima en una sola toma, sin que los objetos cambien de forma.

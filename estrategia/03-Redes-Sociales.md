@@ -172,7 +172,7 @@ Primero lo real. Lo generado solo acompaña.
 **Reglas para lo generado con Higgsfield:**
 
 - No copiar piezas ni personajes de otras marcas. Se toma el formato, no la creatividad.
-- Nunca personas realistas, clientes, testimonios, cuerpos, antes y después, ni coaches inventados.
+- Se permiten personas realistas (Claudia, 31 dic 2026), pero nunca como clientes reales, en testimonios ni en antes y después. El avatar de Evolv está por definir: manda `docs/redes/backlog-piezas.md`.
 - Nunca técnica de ejercicios: un video generado puede enseñar mala ejecución.
 - Nunca pantallas de la app ni logos.
 - Sin texto dentro de la imagen: se agrega en edición, porque los modelos deforman las palabras.
